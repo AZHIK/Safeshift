@@ -21,7 +21,8 @@ export function coerceValue(field: ConfigField, value: unknown): unknown {
   switch (field.type) {
     case 'number': {
       const parsed = Number(value);
-      return Number.isFinite(parsed) ? parsed : null;
+      if (!Number.isFinite(parsed)) return null;
+      return field.scale ? roundScaled(parsed / field.scale) : parsed;
     }
     case 'checkbox':
       return value === true || value === 'true' || value === 'on';
@@ -54,6 +55,11 @@ export function coerceValue(field: ConfigField, value: unknown): unknown {
   }
 }
 
+/** Removes floating-point noise: 18 / 100 is 0.18, not 0.18000000000000002. */
+function roundScaled(value: number): number {
+  return Math.round(value * 1e9) / 1e9;
+}
+
 /** Turns a database row into the form values the dialog starts from. */
 export function rowToValues(resource: FieldSet, row: Record<string, unknown>): ConfigFieldValues {
   const values: ConfigFieldValues = {};
@@ -70,6 +76,8 @@ export function rowToValues(resource: FieldSet, row: Record<string, unknown>): C
       values[field.name] = new Date(raw).toISOString().slice(0,-1);
     } else if (field.type === 'date' && typeof raw === 'string') {
       values[field.name] = raw.slice(0, 10);
+    } else if (field.type === 'number' && field.scale && raw !== null && raw !== undefined && raw !== '') {
+      values[field.name] = roundScaled(Number(raw) * field.scale);
     } else {
       values[field.name] = raw ?? null;
     }

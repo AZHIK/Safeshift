@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { QuickCreateButton } from '@/components/quick-create';
 import type { ReferenceChoices, ReferenceOption } from '@/lib/record-labels';
 
 /**
  * A dropdown for a reference field, showing names instead of ids. Large
  * tables get a search box that loads matching choices from the server.
+ * When the caller may add to the referenced table, a "+" beside it adds a
+ * new row and selects it.
  */
 export function ReferenceSelect({
   id,
@@ -36,25 +39,34 @@ export function ReferenceSelect({
   const [query, setQuery] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   // The chosen option stays available while the search changes the list.
-  const selected = useRef<ReferenceOption | undefined>(choices.options.find((o) => o.value === defaultValue));
+  const selected = useRef<ReferenceOption | undefined>(
+    choices.options.find((o) => o.value === defaultValue),
+  );
   const searchable = choices.more;
 
   useEffect(() => {
     if (!searchable || query === null) return;
     let cancelled = false;
-    const timer = setTimeout(async () => {
-      setStatus('loading');
-      try {
-        const next = await search(table, column, query);
-        if (cancelled) return;
-        const keep = selected.current;
-        setOptions(keep && !next.options.some((o) => o.value === keep.value) ? [keep, ...next.options] : next.options);
-        setMore(next.more);
-        setStatus('idle');
-      } catch {
-        if (!cancelled) setStatus('error');
-      }
-    }, query ? 300 : 0);
+    const timer = setTimeout(
+      async () => {
+        setStatus('loading');
+        try {
+          const next = await search(table, column, query);
+          if (cancelled) return;
+          const keep = selected.current;
+          setOptions(
+            keep && !next.options.some((o) => o.value === keep.value)
+              ? [keep, ...next.options]
+              : next.options,
+          );
+          setMore(next.more);
+          setStatus('idle');
+        } catch {
+          if (!cancelled) setStatus('error');
+        }
+      },
+      query ? 300 : 0,
+    );
     return () => {
       cancelled = true;
       clearTimeout(timer);
@@ -73,28 +85,44 @@ export function ReferenceSelect({
           onChange={(e) => setQuery(e.target.value)}
         />
       ) : null}
-      <select
-        className="input"
-        id={id}
-        name={name}
-        value={value}
-        required={required}
-        onChange={(e) => {
-          setValue(e.target.value);
-          selected.current = options.find((o) => o.value === e.target.value);
-        }}
-      >
-        <option value="">{blankLabel}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <div className="select-with-add">
+        <select
+          className="input"
+          id={id}
+          name={name}
+          value={value}
+          required={required}
+          onChange={(e) => {
+            setValue(e.target.value);
+            selected.current = options.find((o) => o.value === e.target.value);
+          }}
+        >
+          <option value="">{blankLabel}</option>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        {choices.createTable ? (
+          <QuickCreateButton
+            table={choices.createTable}
+            onCreated={(option) => {
+              selected.current = option;
+              setOptions((current) => [option, ...current.filter((o) => o.value !== option.value)]);
+              setValue(option.value);
+            }}
+          />
+        ) : null}
+      </div>
       {status === 'loading' ? <span className="small muted">Searching…</span> : null}
-      {status === 'error' ? <span className="small muted">Could not search. Try again.</span> : null}
+      {status === 'error' ? (
+        <span className="small muted">Could not search. Try again.</span>
+      ) : null}
       {status === 'idle' && more ? (
-        <span className="small muted">Showing the first {options.length}. Type to find others.</span>
+        <span className="small muted">
+          Showing the first {options.length}. Type to find others.
+        </span>
       ) : null}
     </div>
   );

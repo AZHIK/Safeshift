@@ -24,13 +24,27 @@ async function rows(
 }
 
 const loaders: Record<string, OptionLoader> = {
-  fleets: async client => (await rows(client, 'fleets','id,name','name')).map(row=>({value:String(row.id),label:String(row.name)})),
-  pricing_versions: async client => (await rows(client, 'pricing_plan_versions','id,version_number,pricing_plans(name)','version_number')).map(row=>({
-    value:String(row.id), label:`${(row.pricing_plans as {name:string}).name} · v${row.version_number}`,
-  })),
+  fleets: async (client) =>
+    (await rows(client, 'fleets', 'id,name', 'name')).map((row) => ({
+      value: String(row.id),
+      label: String(row.name),
+    })),
+  pricing_versions: async (client) =>
+    (
+      await rows(
+        client,
+        'pricing_plan_versions',
+        'id,version_number,pricing_plans(name)',
+        'version_number',
+      )
+    ).map((row) => ({
+      value: String(row.id),
+      label: `${(row.pricing_plans as { name: string }).name} · v${row.version_number}`,
+    })),
   role_definitions: async (client) =>
-    (await rows(client, 'admin_role_definitions', 'role_name,label', 'label')).map(row => ({
-      value: String(row.role_name), label: String(row.label),
+    (await rows(client, 'admin_role_definitions', 'role_name,label', 'label')).map((row) => ({
+      value: String(row.role_name),
+      label: String(row.label),
     })),
   countries: async (client) =>
     (await rows(client, 'countries', 'id, name, iso_code', 'name')).map((row) => ({
@@ -59,16 +73,16 @@ const loaders: Record<string, OptionLoader> = {
     ),
 
   regions: async (client) =>
-    (await rows(client, 'regions', 'id, name, code, country_id, countries(name, iso_code)', 'name')).map(
-      (row) => {
-        const country = row.countries as { name?: string; iso_code?: string } | null;
-        return {
-          value: String(row.id),
-          label: String(row.name),
-          secondary: country ? `${country.name} (${country.iso_code})` : String(row.code ?? ''),
-        };
-      },
-    ),
+    (
+      await rows(client, 'regions', 'id, name, code, country_id, countries(name, iso_code)', 'name')
+    ).map((row) => {
+      const country = row.countries as { name?: string; iso_code?: string } | null;
+      return {
+        value: String(row.id),
+        label: String(row.name),
+        secondary: country ? `${country.name} (${country.iso_code})` : String(row.code ?? ''),
+      };
+    }),
 
   service_zones: async (client) =>
     (await rows(client, 'service_zones', 'id, name, city_id, cities(name)', 'name')).map((row) => {
@@ -174,21 +188,30 @@ const loaders: Record<string, OptionLoader> = {
       secondary: String(row.description ?? ''),
     })),
 
-  profiles: async (client) =>
-    (
-      await rows(
-        client,
-        'profiles',
-        'id, full_name, display_name, email, primary_role',
-        'full_name',
-      )
-    )
-      .filter((row) => row.primary_role === 'admin')
-      .map((row) => ({
-        value: String(row.id),
-        label: String(row.full_name ?? row.display_name ?? row.email ?? row.id),
-        secondary: String(row.email ?? ''),
-      })),
+  // Accounts to try a feature flag with. Read through the logged search
+  // function: a plain profiles query fails, because its access log cannot be
+  // written in a read-only query.
+  profiles: async (client) => {
+    const { data, error } = await client.rpc('admin_search_profiles', {
+      p_query: '',
+      p_limit: 100,
+    });
+    if (error) return [];
+    return (
+      (data ?? []) as {
+        profile_id: string;
+        full_name: string | null;
+        display_name: string | null;
+        email: string | null;
+        phone: string | null;
+        primary_role: string | null;
+      }[]
+    ).map((row) => ({
+      value: String(row.profile_id),
+      label: String(row.full_name ?? row.display_name ?? row.email ?? row.phone ?? row.profile_id),
+      secondary: [row.primary_role, row.email ?? row.phone].filter(Boolean).join(' · '),
+    }));
+  },
 };
 
 /** The option keys a resource's form needs. */

@@ -43,6 +43,14 @@ export function ConfigCell({ column, row }: { column: ConfigColumn; row: ConfigR
           {value === null || value === undefined || value === '' ? '—' : String(value)}
         </span>
       );
+    case 'percent':
+      return (
+        <span className="small mono">
+          {value === null || value === undefined || value === ''
+            ? '—'
+            : `${Math.round(Number(value) * 100 * 1e6) / 1e6}%`}
+        </span>
+      );
     case 'boolean':
       if (column.key === 'is_enabled') {
         return (

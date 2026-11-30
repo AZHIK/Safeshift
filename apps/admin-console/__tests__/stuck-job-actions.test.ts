@@ -19,6 +19,8 @@ vi.mock('next/navigation', () => ({
 }));
 
 let currentClient: MockClient;
+const requireArea = vi.hoisted(() => vi.fn(async () => ({ userId: 'staff', role: 'operations' })));
+vi.mock('@/lib/guard', () => ({ requireArea }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(async () => currentClient) }));
 
 async function run(action: (fd: FormData) => Promise<void>, fields: Record<string, string>) {
@@ -46,7 +48,8 @@ describe('stuck job actions', () => {
     const { redispatchJobAction } = await import('@/app/actions/jobs');
     const url = await run(redispatchJobAction, { job_id: JOB_ID });
     expect(c.rpcCalls).toEqual([{ name: 'job_request_dispatch', args: { p_job_id: JOB_ID } }]);
-    expect(url).toBe('/jobs/stuck?ok=Offered to 2 drivers.');
+    // The person lands back on the row they acted on.
+    expect(url).toBe(`/jobs/stuck?ok=Offered to 2 drivers.#job-${JOB_ID}`);
   });
 
   it('explains when no driver could be offered', async () => {
@@ -85,7 +88,7 @@ describe('stuck job actions', () => {
       p_reason: 'Customer unreachable',
     });
     expect(typeof c.rpcCalls[0].args.p_cancelled_by).toBe('string');
-    expect(url).toBe('/jobs/stuck?ok=Job cancelled.');
+    expect(url).toBe(`/jobs/stuck?ok=Job cancelled.#job-${JOB_ID}`);
   });
 
   it('surfaces server errors and rejects malformed ids', async () => {
@@ -100,5 +103,19 @@ describe('stuck job actions', () => {
     expect(await run(releaseDriverAction, { job_id: 'nope' })).toContain(
       'error=Missing or invalid job id',
     );
+  });
+});
+
+describe('area guard', () => {
+  it('checks the jobs area before touching the database', async () => {
+    const { redispatchJobAction } = await import('@/app/actions/jobs');
+    const rpc = vi.fn(() => ({ data: { count: 1 }, error: null }));
+    client(rpc as unknown as MockRpcHandler);
+    requireArea.mockImplementationOnce(async () => {
+      throw new Redirect('/dashboard');
+    });
+    expect(await run(redispatchJobAction, { job_id: JOB_ID })).toBe('/dashboard');
+    expect(requireArea).toHaveBeenCalledWith('jobs');
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

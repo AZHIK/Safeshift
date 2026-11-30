@@ -4,12 +4,17 @@
  * admin_record_labels / admin_record_display, migration 0184).
  */
 
-import type { RecordColumn } from '@/lib/data-records';
+import { quickCreateTables, type RecordColumn } from '@/lib/data-records';
 import { entityTable } from '@/lib/entity-links';
 import { createClient } from '@/lib/supabase/server';
 
 export type ReferenceOption = { value: string; label: string };
-export type ReferenceChoices = { options: ReferenceOption[]; more: boolean };
+export type ReferenceChoices = {
+  options: ReferenceOption[];
+  more: boolean;
+  /** The referenced table, when the caller may add a row to it in place. */
+  createTable?: string | null;
+};
 /** column → value → name */
 export type ReferenceLabels = Record<string, Record<string, string>>;
 
@@ -85,8 +90,9 @@ export async function loadReferenceChoices(
   current: Record<string, unknown> = {},
 ): Promise<Record<string, ReferenceChoices>> {
   const refs = referenceColumns(columns);
-  const [labels, ...choices] = await Promise.all([
+  const [labels, creatable, ...choices] = await Promise.all([
     loadReferenceLabels(table, refs, [current]),
+    quickCreateTables(refs.map((c) => referencedTable(c)).filter((t): t is string => Boolean(t))),
     ...refs.map((c) =>
       searchReferenceOptions(table, c.column_name, null).catch((): ReferenceChoices => ({ options: [], more: true })),
     ),
@@ -101,7 +107,8 @@ export async function loadReferenceChoices(
         choice.options = [{ value: v, label: labels[c.column_name]?.[v] ?? v }, ...choice.options];
       }
     }
-    result[c.column_name] = choice;
+    const target = referencedTable(c);
+    result[c.column_name] = { ...choice, createTable: target && creatable.includes(target) ? target : null };
   });
   return result;
 }

@@ -15,18 +15,16 @@ import { createClient } from '@/lib/supabase/server';
 
 export type RecordKey = Record<string, string>;
 
-export type RecordColumn = {
-  column_name: string;
-  data_type: string;
-  is_nullable: boolean;
-  has_default: boolean;
-  is_primary_key: boolean;
-  is_generated: boolean;
-  references_table: string | null;
-  enum_values: string[] | null;
-};
-
-export type InputKind = 'boolean' | 'enum' | 'json' | 'number' | 'date' | 'timestamp' | 'longtext' | 'text';
+export {
+  fieldLabel,
+  formValue,
+  FormValueError,
+  type InputKind,
+  inputKind,
+  isSystemColumn,
+  parseRecordForm,
+  type RecordColumn,
+} from '@/lib/record-fields';
 
 const TABLE_RE = /^[a-z_][a-z0-9_]{0,62}$/;
 
@@ -59,80 +57,6 @@ export function keyOf(row: Record<string, unknown>, primaryKey: string[]): Recor
 export function recordHref(table: string, key: RecordKey | string, suffix = ''): string {
   const k = typeof key === 'string' ? { id: key } : key;
   return `/data/${table}/${encodeKey(k)}${suffix}`;
-}
-
-/** "country_id" → "Country", "owner_profile_id" → "Owner profile". */
-export function fieldLabel(column: string): string {
-  const base = column.replace(/_id$/, '').replace(/_/g, ' ');
-  return base.charAt(0).toUpperCase() + base.slice(1);
-}
-
-export function inputKind(column: RecordColumn): InputKind {
-  const t = column.data_type.toLowerCase();
-  if (t === 'boolean') return 'boolean';
-  if (column.enum_values?.length) return 'enum';
-  if (t === 'json' || t === 'jsonb' || t.endsWith('[]')) return 'json';
-  if (/^(smallint|integer|bigint|numeric|real|double precision|decimal)/.test(t)) return 'number';
-  if (t === 'date') return 'date';
-  if (t.startsWith('timestamp')) return 'timestamp';
-  if (t === 'text' && !column.is_primary_key) return 'longtext';
-  return 'text';
-}
-
-/** A value as the form shows it. */
-export function formValue(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'object') return JSON.stringify(value, null, 2);
-  return String(value);
-}
-
-export class FormValueError extends Error {}
-
-/**
- * Turns submitted fields ("f:<column>") into the JSON object the database
- * functions take. On create, blank fields are left out so defaults apply;
- * on edit, a blank nullable field becomes null and a blank required field
- * is left unchanged. Keys and generated columns are never sent on edit.
- */
-export function parseRecordForm(
-  columns: RecordColumn[],
-  formData: FormData,
-  mode: 'create' | 'edit',
-): Record<string, unknown> {
-  const values: Record<string, unknown> = {};
-  for (const column of columns) {
-    if (column.is_generated) continue;
-    if (mode === 'edit' && column.is_primary_key) continue;
-    const name = `f:${column.column_name}`;
-    if (!formData.has(name)) continue;
-    const raw = String(formData.get(name) ?? '');
-    const kind = inputKind(column);
-    if (raw.trim() === '') {
-      if (mode === 'edit' && column.is_nullable) values[column.column_name] = null;
-      continue;
-    }
-    switch (kind) {
-      case 'boolean':
-        values[column.column_name] = raw === 'true';
-        break;
-      case 'number': {
-        const n = Number(raw);
-        if (!Number.isFinite(n)) throw new FormValueError(`${column.column_name} must be a number`);
-        values[column.column_name] = n;
-        break;
-      }
-      case 'json':
-        try {
-          values[column.column_name] = JSON.parse(raw);
-        } catch {
-          throw new FormValueError(`${column.column_name} must be valid JSON`);
-        }
-        break;
-      default:
-        values[column.column_name] = raw;
-    }
-  }
-  return values;
 }
 
 /**
@@ -184,3 +108,28 @@ export async function requireRecordTable(table: string): Promise<void> {
   if (!(await getAdminSession())) redirect('/login?error=Sign in with an admin account.');
   if (!(await getRecordAccess()).allowed(table)) redirect('/dashboard');
 }
+
+/**
+ * Tables whose rows come from their own flow (an account is made by signing
+ * up or by inviting staff), so a form never offers to add one in place.
+ */
+const OWN_FLOW_TABLES = new Set(['profiles']);
+
+/**
+ * Whether the caller may add a row to a table from a dropdown's + button:
+ * they can edit the table and it is not append-only.
+ */
+export async function canQuickCreate(table: string | null | undefined): Promise<boolean> {
+  if (!table || !isTableName(table) || OWN_FLOW_TABLES.has(table)) return false;
+  if (!(await getAdminSession())) return false;
+  const access = await getRecordAccess();
+  return access.allowed(table) && !access.blocked.has(table);
+}
+
+/** canQuickCreate for several tables: the ones that may be added to. */
+export async function quickCreateTables(tables: string[]): Promise<string[]> {
+  const unique = [...new Set(tables)];
+  const allowed = await Promise.all(unique.map((t) => canQuickCreate(t)));
+  return unique.filter((_, i) => allowed[i]);
+}
+

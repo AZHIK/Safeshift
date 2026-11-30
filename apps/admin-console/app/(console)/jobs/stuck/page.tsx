@@ -1,6 +1,8 @@
+import { friendlyError } from '@/lib/errors';
 import Link from 'next/link';
 
 import { cancelJobAsOpsAction, redispatchJobAction, releaseDriverAction } from '@/app/actions/jobs';
+import { ConfirmSubmit } from '@/components/confirm-submit';
 import { DataTable } from '@/components/data-table';
 import { Notice } from '@/components/notice';
 import { PageHeader } from '@/components/page-header';
@@ -43,12 +45,13 @@ export default async function StuckJobsPage({
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('admin_stuck_jobs', { p_limit: 200 });
   const rows = (data ?? []) as StuckJob[];
+  const selected = typeof params.job === 'string' ? `job-${params.job}` : undefined;
 
   return (
     <>
       <PageHeader
-        title="Stuck jobs"
-        description="Live moves over the time limit for their stage, or with a driver whose GPS has gone quiet. Oldest first."
+        title="Jobs that need help"
+        description="Live moves over the time limit for their stage, or with a driver whose GPS has gone quiet. Oldest first. Each row shows the reason and the next step."
         actions={
           <Link className="btn" href="/jobs">
             All jobs
@@ -56,10 +59,17 @@ export default async function StuckJobsPage({
         }
       />
       <Notice searchParams={params} />
-      {error ? <div className="notice notice-error">{error.message}</div> : null}
+      {error ? (
+        <div className="notice notice-error" role="alert">
+          We could not load the jobs that need help ({friendlyError(error.message)}).{' '}
+          <Link className="btn btn-sm" href="/jobs/stuck">
+            Try again
+          </Link>
+        </div>
+      ) : null}
       <div className="card">
         <DataTable
-          columns={['Job', 'Issue', 'Status', 'For', 'Customer', 'Driver']}
+          columns={['Job', 'Why it needs help', 'Status', 'For', 'Customer', 'Driver']}
           rows={rows.map((job) => [
             <Link className="mono" key="j" href={`/jobs/${job.job_id}`}>
               {shortId(job.job_id)}
@@ -82,38 +92,57 @@ export default async function StuckJobsPage({
               ) : null}
             </span>,
           ])}
+          rowIds={rows.map((job) => `job-${job.job_id}`)}
+          selectedId={selected}
           actions={rows.map((job) => (
-            <RecordActions
-              key={job.job_id}
-              table="jobs"
-              id={job.job_id}
-              viewHref={`/jobs/${job.job_id}`}
-              items={[
-                ...(job.suggested_action === 'redispatch'
-                  ? [{ kind: 'form' as const, label: 'Search again', action: redispatchJobAction, fields: { job_id: job.job_id } }]
-                  : []),
-                ...(job.suggested_action === 'release'
-                  ? [{
-                      kind: 'form' as const,
-                      label: 'Reassign driver',
-                      action: releaseDriverAction,
-                      fields: { job_id: job.job_id, reason: `Released by operations: ${job.issue}` },
-                      confirm: 'The driver is released and the job goes back to dispatch.',
-                    }]
-                  : []),
-                {
-                  kind: 'form',
-                  label: 'Cancel job',
-                  action: cancelJobAsOpsAction,
-                  fields: { job_id: job.job_id },
-                  reason: 'Reason to cancel',
-                  confirm: 'The customer and driver are told the job was cancelled by operations.',
-                  danger: true,
-                },
-              ]}
-            />
+            <div className="row-actions" key={job.job_id}>
+              {/* The suggested next step is a visible button, not a menu item. */}
+              {job.suggested_action === 'redispatch' ? (
+                <form action={redispatchJobAction}>
+                  <input type="hidden" name="job_id" value={job.job_id} />
+                  <input type="hidden" name="return_to" value="/jobs/stuck" />
+                  <button className="btn btn-sm btn-primary" type="submit">
+                    Search for a driver
+                  </button>
+                </form>
+              ) : job.suggested_action === 'release' ? (
+                <form action={releaseDriverAction}>
+                  <input type="hidden" name="job_id" value={job.job_id} />
+                  <input type="hidden" name="return_to" value="/jobs/stuck" />
+                  <input type="hidden" name="reason" value={`Released by operations: ${job.issue}`} />
+                  <ConfirmSubmit
+                    className="btn btn-sm btn-primary"
+                    message="Release the driver? The job goes back to dispatch to find someone else."
+                  >
+                    Find another driver
+                  </ConfirmSubmit>
+                </form>
+              ) : (
+                <Link className="btn btn-sm btn-primary" href={`/jobs/${job.job_id}`}>
+                  Contact the driver
+                </Link>
+              )}
+              <RecordActions
+                table="jobs"
+                id={job.job_id}
+                generic="view"
+                label={`More actions for job ${shortId(job.job_id)}`}
+                viewHref={`/jobs/${job.job_id}`}
+                items={[
+                  {
+                    kind: 'form',
+                    label: 'Cancel job',
+                    action: cancelJobAsOpsAction,
+                    fields: { job_id: job.job_id, return_to: '/jobs/stuck' },
+                    reason: 'Why are you cancelling this job?',
+                    confirm: 'The customer and driver are told the job was cancelled by operations.',
+                    danger: true,
+                  },
+                ]}
+              />
+            </div>
           ))}
-          empty="Nothing is stuck right now."
+          empty={error ? '' : 'No jobs need help right now.'}
         />
       </div>
     </>

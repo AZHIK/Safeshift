@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/errors';
 import Link from 'next/link';
 
 import { DataTable } from '@/components/data-table';
@@ -116,8 +117,8 @@ export default async function PricingPage({
         }
       />
       <Notice searchParams={params} />
-      {planError ? <div className="notice notice-error">{planError.message}</div> : null}
-      {tariffError ? <div className="notice notice-error">{tariffError.message}</div> : null}
+      {planError ? <div className="notice notice-error">{friendlyError(planError.message)}</div> : null}
+      {tariffError ? <div className="notice notice-error">{friendlyError(tariffError.message)}</div> : null}
 
       <div className="card">
         <div className="card-pad config-toolbar">

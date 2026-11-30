@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/errors';
 import { randomUUID } from 'node:crypto';
 
 import Link from 'next/link';
@@ -14,6 +15,8 @@ import { createClient } from '@/lib/supabase/server';
 
 import { completeRefundAction, failRefundAction, refundPaymentAction } from '../actions';
 import { RecordActions } from '@/components/record-actions';
+import { RefundSubmit } from '@/components/refund-submit';
+import { loadProfileSummaries } from '@/lib/profile-summaries';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +58,7 @@ export default async function PaymentDetailPage({
     return (
       <>
         <PageHeader title="Payment" />
-        <div className="notice notice-error">{error.message}</div>
+        <div className="notice notice-error">{friendlyError(error.message)}</div>
       </>
     );
   }
@@ -71,6 +74,14 @@ export default async function PaymentDetailPage({
   const canRefund =
     payment.payment_type === 'charge' && payment.provider_status === 'succeeded' && provider?.supports_refunds && refundable > 0;
   const currency = payment.currency_code;
+  const people = await loadProfileSummaries(supabase, [payment.customer_id]);
+  const person = people.get(payment.customer_id);
+  const customerName = person?.full_name ?? person?.display_name ?? person?.phone ?? 'the customer';
+  // A link from Home opens a waiting refund with that refund in view.
+  const selectedRefund = typeof query.refund === 'string' ? query.refund : undefined;
+  const referenceError =
+    query.field === 'reference' && typeof query.error === 'string' ? query.error : null;
+  const notice = referenceError ? { ...query, error: undefined } : query;
 
   return (
     <>
@@ -86,8 +97,8 @@ export default async function PaymentDetailPage({
           </>
         }
       />
-      <Notice searchParams={query} />
-      {refundError ? <div className="notice notice-error">{refundError.message}</div> : null}
+      <Notice searchParams={notice} />
+      {refundError ? <div className="notice notice-error">{friendlyError(refundError.message)}</div> : null}
 
       <div className="grid grid-4" style={{ marginBottom: 16 }}>
         <div className="metric">
@@ -108,8 +119,13 @@ export default async function PaymentDetailPage({
           <div className="metric-note">{refunds.filter((r) => r.status !== 'failed').length} refunds so far</div>
         </div>
         <div className="metric">
-          <div className="metric-label">Job</div>
-          <div className="metric-value mono small">{shortId(payment.job_id)}</div>
+          <div className="metric-label">Customer and job</div>
+          <div className="metric-value small">
+            <Link href={`/users/${payment.customer_id}`}>{customerName}</Link>
+          </div>
+          <div className="metric-note">
+            Job <Link className="mono" href={`/jobs/${payment.job_id}`}>{shortId(payment.job_id)}</Link>
+          </div>
         </div>
       </div>
 
@@ -122,7 +138,9 @@ export default async function PaymentDetailPage({
           <DataTable
             columns={['When', 'Amount', 'Status', 'Reason', 'By', '']}
             empty="No refunds."
-            actions={refunds.map((r) => <RecordActions key={r.id} table="refunds" id={r.id} />)}
+            rowIds={refunds.map((r) => `refund-${r.id}`)}
+            selectedId={selectedRefund ? `refund-${selectedRefund}` : undefined}
+            actions={refunds.map((r) => <RecordActions generic="view" key={r.id} table="refunds" id={r.id} />)}
             rows={refunds.map((r) => [
               <span key="w" className="small nowrap">
                 {formatDate(r.created_at)}
@@ -142,12 +160,31 @@ export default async function PaymentDetailPage({
               r.requested_by_name,
               r.status === 'processing' ? (
                 <div key="x" className="section-stack">
-                  <form action={completeRefundAction} className="inline">
+                  <form action={completeRefundAction} className="form refund-paid">
                     <input type="hidden" name="payment_id" value={payment.id} />
                     <input type="hidden" name="refund_id" value={r.id} />
-                    <input className="input input-sm" name="reference" placeholder="Transfer ref" required minLength={3}
-                      aria-label="Transfer reference" />
-                    <button className="btn btn-sm" type="submit">Mark paid</button>
+                    <label className="field small" htmlFor={`reference-${r.id}`}>
+                      Transfer reference
+                    </label>
+                    <input
+                      aria-describedby={referenceError && selectedRefund === r.id ? `reference-${r.id}-error` : undefined}
+                      aria-invalid={referenceError && selectedRefund === r.id ? true : undefined}
+                      autoFocus={selectedRefund === r.id}
+                      className="input input-sm"
+                      id={`reference-${r.id}`}
+                      minLength={3}
+                      name="reference"
+                      placeholder="From your payment receipt"
+                      required
+                    />
+                    {referenceError && selectedRefund === r.id ? (
+                      <span className="field-error" id={`reference-${r.id}-error`}>
+                        {referenceError}
+                      </span>
+                    ) : null}
+                    <button className="btn btn-sm btn-primary" type="submit">
+                      Mark refund as paid
+                    </button>
                   </form>
                   <form action={failRefundAction} className="inline">
                     <input type="hidden" name="payment_id" value={payment.id} />
@@ -155,7 +192,7 @@ export default async function PaymentDetailPage({
                     <input className="input input-sm" name="reason" placeholder="Why it failed" required minLength={3}
                       aria-label="Reason the refund failed" />
                     <ConfirmSubmit className="btn btn-sm" message="Cancel this refund? Clawbacks are returned to the driver and platform.">
-                      Cancel
+                      Cancel refund
                     </ConfirmSubmit>
                   </form>
                 </div>
@@ -198,9 +235,10 @@ export default async function PaymentDetailPage({
                 The driver&apos;s share and the platform commission are clawed back in proportion. If the provider rejects the
                 refund, both are returned automatically.
               </p>
-              <ConfirmSubmit className="btn btn-primary" message="Send this refund to the customer?">
-                Refund
-              </ConfirmSubmit>
+              <p className="small">
+                Refunding <strong>{customerName}</strong> in <strong>{currency}</strong>.
+              </p>
+              <RefundSubmit currency={currency} customer={customerName} />
             </form>
           ) : (
             <p className="small muted" style={{ marginTop: 8 }}>

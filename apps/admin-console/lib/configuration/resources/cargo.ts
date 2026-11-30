@@ -168,7 +168,7 @@ export const cargoRestrictionsResource: ConfigResource = {
   group: 'Cargo',
   softDelete: true,
   selectSpec:
-    'id, cargo_type_id, restriction_type, restricted_with_cargo_type_id, restriction_details, description, is_active, created_at, updated_at, cargo_types(id, code, name)',
+    'id, cargo_type_id, restriction_type, restricted_with_cargo_type_id, restriction_details, description, is_active, created_at, updated_at, cargo_types!cargo_type_id(id, code, name)',
   augment: async (rows, ctx) => {
     if (rows.length === 0) return;
     const { data } = await ctx.client.from('cargo_types').select('id, code, name');

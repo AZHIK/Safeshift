@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/errors';
 import { FleetOnboarding,FleetReview } from './operations';
 import { setFleetActiveAction } from '@/app/(console)/users/actions';
 import { ConfirmSubmit } from '@/components/confirm-submit';
@@ -84,7 +85,7 @@ export default async function FleetsPage({ searchParams }: { searchParams: Promi
       />
       <Notice searchParams={await searchParams} />
       {manage && <FleetOnboarding/>}
-      {error ? <div className="notice notice-error">{error.message}</div> : null}
+      {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
       {(fleets ?? []).length === 0 ? (
         <div className="card table-empty">No fleets found.</div>
       ) : null}

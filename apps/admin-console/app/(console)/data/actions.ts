@@ -47,6 +47,16 @@ async function referrerPath(fallback: string): Promise<string> {
   }
 }
 
+/**
+ * The list a dialog was opened over (sent by ReturnToField), so a save made
+ * in the dialog lands back on that list. Only a path on this console.
+ */
+function listPath(formData: FormData): string | null {
+  const value = field(formData, 'return_to');
+  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return null;
+  return value;
+}
+
 async function target(formData: FormData) {
   const table = field(formData, 'table');
   if (!isTableName(table)) redirect(withFlash('/data', 'failed', 'Unknown table.'));
@@ -76,7 +86,7 @@ export async function createRecordAction(formData: FormData) {
   const pk = columns.filter((c) => c.is_primary_key).map((c) => c.column_name);
   revalidatePath('/', 'layout');
   const key = Object.fromEntries(pk.map((c) => [c, String(row[c] ?? '')]));
-  redirect(withFlash(`/data/${table}/${encodeKey(key)}`, 'done', 'Record created.'));
+  redirect(withFlash(listPath(formData) ?? `/data/${table}/${encodeKey(key)}`, 'done', 'Record created.'));
 }
 
 export async function updateRecordAction(formData: FormData) {
@@ -99,7 +109,7 @@ export async function updateRecordAction(formData: FormData) {
   });
   if (error) redirect(withFlash(`/data/${table}/${token}/edit`, 'failed', error.message));
   revalidatePath('/', 'layout');
-  redirect(withFlash(`/data/${table}/${token}`, 'done', 'Changes saved.'));
+  redirect(withFlash(listPath(formData) ?? `/data/${table}/${token}`, 'done', 'Changes saved.'));
 }
 
 export async function deleteRecordAction(formData: FormData) {

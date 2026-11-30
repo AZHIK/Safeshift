@@ -21,10 +21,10 @@ export const policyResources: Record<string,ConfigResource> = {
     fields:[{name:'name',label:'Name',type:'text',required:true},{name:'body',label:'Reply',type:'textarea',required:true},active],
   },
   'tax-rates': {
-    table:'tax_rates', singular:'tax rate',singularTitle:'Tax rate',pluralTitle:'Tax rates',description:'Country tax rates and their effective dates. Enter 0.18 for 18%.',
+    table:'tax_rates', singular:'tax rate',singularTitle:'Tax rate',pluralTitle:'Tax rates',description:'Country tax rates and their effective dates. Enter the rate as a percentage: 18 for 18%.',
     permission:'manage_taxes',group:'Commercial',countryScoped:true,softDelete:true,
-    selectSpec:'*,countries(name)',searchColumns:['name'],columns:[{key:'name',label:'Name'},{key:'countries_name',label:'Country'},{key:'rate',label:'Rate'},{key:'applies_to',label:'Applies to'},{key:'effective_from',label:'Starts',kind:'date'},{key:'is_active',label:'Active',kind:'boolean'}],
-    fields:[country,{name:'name',label:'Name',type:'text',required:true},choice('tax_type','Tax type',['vat','withholding','service_tax','other']),choice('applies_to','Applies to',['customer_charge','driver_payout','platform_revenue']),number('rate','Rate (fraction)',0,1),...effective,{name:'notes',label:'Notes',type:'textarea'},active],
+    selectSpec:'*,countries(name)',searchColumns:['name'],columns:[{key:'name',label:'Name'},{key:'countries_name',label:'Country'},{key:'rate',label:'Tax rate',kind:'percent'},{key:'applies_to',label:'Applies to'},{key:'effective_from',label:'Starts',kind:'date'},{key:'is_active',label:'Active',kind:'boolean'}],
+    fields:[country,{name:'name',label:'Name',type:'text',required:true},choice('tax_type','Tax type',['vat','withholding','service_tax','other']),choice('applies_to','Applies to',['customer_charge','driver_payout','platform_revenue']),{...number('rate','Tax rate (%)',0,100),scale:100,step:0.01,help:'Enter 18 for 18%.'},...effective,{name:'notes',label:'Notes',type:'textarea'},active],
   },
   'commission-rules': {
     table:'commission_rules',singular:'commission rule',singularTitle:'Commission rule',pluralTitle:'Commission rules',description:'Set commission by driver, fleet, vehicle type, city or country. Empty scopes apply platform-wide.',

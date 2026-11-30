@@ -1,13 +1,15 @@
-import { ReplyText } from './reply-text';
+import { friendlyError } from '@/lib/errors';
+import { ReplyForm } from './reply-text';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { replyTicketAction, updateTicketAction } from '@/app/actions/admin';
 import { Notice } from '@/components/notice';
 import { PageHeader } from '@/components/page-header';
-import { StatusBadge } from '@/components/status-badge';
+import { StatusBadge, statusLabel } from '@/components/status-badge';
 import { requireArea } from '@/lib/guard';
-import { formatDate, shortId, titleize } from '@/lib/format';
+import { formatDate, shortId, STAFF_TIME_ZONE_NAME, titleize, toStaffInput } from '@/lib/format';
+import { loadProfileSummaries } from '@/lib/profile-summaries';
 import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -38,6 +40,16 @@ export default async function SupportDetailPage({
     (a, b) => Number(a.id) - Number(b.id),
   );
   const category = ticket?.support_categories as { name?: string } | null;
+  const people = await loadProfileSummaries(supabase, [
+    ticket?.opened_by,
+    ticket?.assigned_to,
+    ...messages.map((message) => message.sender_profile_id),
+  ]);
+  const name = (personId: string | null | undefined, fallback: string) => {
+    if (!personId) return fallback;
+    const person = people.get(personId);
+    return person?.full_name ?? person?.display_name ?? person?.phone ?? `Person ${shortId(personId)}`;
+  };
 
   return (
     <>
@@ -50,12 +62,12 @@ export default async function SupportDetailPage({
         }
         actions={
           <Link className="btn" href="/support">
-            Back to queue
+            Back to tickets
           </Link>
         }
       />
       <Notice searchParams={query} />
-      {error ? <div className="notice notice-error">{error.message}</div> : null}
+      {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
       {!ticket ? (
         <div className="card table-empty">Ticket not found.</div>
       ) : (
@@ -64,21 +76,19 @@ export default async function SupportDetailPage({
             <div className="card card-pad">
               <div className="inline" style={{ justifyContent: 'space-between', width: '100%' }}>
                 <div>
-                  <div className="small muted">Opened by</div>
-                  <span className="mono">{shortId(ticket.opened_by)}</span>
+                  <div className="small muted">From</div>
+                  <Link href={`/users/${ticket.opened_by}`}>{name(ticket.opened_by, 'Customer')}</Link>
                 </div>
                 <div>
                   <div className="small muted">Assigned to</div>
-                  <span className="mono">
-                    {ticket.assigned_to ? shortId(ticket.assigned_to) : 'Unassigned'}
-                  </span>
+                  <span>{ticket.assigned_to ? name(ticket.assigned_to, 'Staff') : 'Unassigned'}</span>
                 </div>
                 <StatusBadge value={ticket.status} />
                 <StatusBadge value={ticket.priority} />
               </div>
               {ticket.related_job_id ? (
                 <p className="small">
-                  Related job: <span className="mono">{shortId(ticket.related_job_id)}</span>
+                  Related job: <Link className="mono" href={`/jobs/${ticket.related_job_id}`}>{shortId(ticket.related_job_id)}</Link>
                 </p>
               ) : null}
               {ticket.related_dispute_id ? (
@@ -90,7 +100,7 @@ export default async function SupportDetailPage({
             </div>
             <div className="card card-pad">
               <h2 className="card-title">Conversation</h2>
-              <p className="card-sub">Internal notes are highlighted and only visible to staff.</p>
+              <p className="card-sub">Staff notes are highlighted. Only staff can read them.</p>
               <div className="message-list" style={{ marginTop: 12 }}>
                 {messages.length === 0 ? (
                   <div className="table-empty">No messages yet.</div>
@@ -101,8 +111,8 @@ export default async function SupportDetailPage({
                       key={message.id}
                     >
                       <div className="message-meta">
-                        {message.is_internal_note ? 'Internal note · ' : ''}
-                        {shortId(message.sender_profile_id)} · {formatDate(message.created_at)}
+                        {message.is_internal_note ? 'Staff note, only staff can read this · ' : ''}
+                        {name(message.sender_profile_id, 'Unknown sender')} · {formatDate(message.created_at)}
                       </div>
                       {message.message}
                     </div>
@@ -110,18 +120,14 @@ export default async function SupportDetailPage({
                 )}
               </div>
             </div>
-            <div className="card card-pad">
-              <h2 className="card-title">Reply</h2>
-              <form action={replyTicketAction} className="form" style={{ marginTop: 10 }}>
-                <input type="hidden" name="ticket_id" value={ticket.id} />
-                <ReplyText choices={replies.data ?? []} />
-                <label className="inline small">
-                  <input type="checkbox" name="internal" /> Internal note
-                </label>
-                <button className="btn btn-primary" type="submit">
-                  Send reply
-                </button>
-              </form>
+            <div className="card card-pad" id="reply" tabIndex={-1}>
+              <h2 className="card-title">Write a message</h2>
+              <ReplyForm
+                action={replyTicketAction}
+                choices={replies.data ?? []}
+                sent={query.sent === '1'}
+                ticketId={ticket.id}
+              />
             </div>
           </div>
           <div className="card card-pad">
@@ -134,7 +140,7 @@ export default async function SupportDetailPage({
                   {['open', 'in_progress', 'waiting_customer', 'resolved', 'closed'].map(
                     (value) => (
                       <option value={value} key={value}>
-                        {titleize(value)}
+                        {statusLabel(value)}
                       </option>
                     ),
                   )}
@@ -157,11 +163,17 @@ export default async function SupportDetailPage({
                   {(agents.data ?? []).map((agent:{id:string;name:string})=><option value={agent.id} key={agent.id}>{agent.name}</option>)}
                 </select>
               </label>
-              <label className="field">Response due (UTC)
-                <input name="sla_due_at" className="input" type="datetime-local" defaultValue={ticket.sla_due_at ? new Date(ticket.sla_due_at).toISOString().slice(0,16) : ''}/>
+              <label className="field">
+                Reply by ({STAFF_TIME_ZONE_NAME})
+                <input
+                  className="input"
+                  defaultValue={toStaffInput(ticket.sla_due_at)}
+                  name="sla_due_at"
+                  type="datetime-local"
+                />
               </label>
-              <button className="btn btn-primary" type="submit">
-                Save changes
+              <button className="btn" type="submit">
+                Save ticket details
               </button>
             </form>
           </div>

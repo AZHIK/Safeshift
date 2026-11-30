@@ -1,5 +1,8 @@
 'use server';
 
+// Each action checks the caller may use its area before anything else; the
+// database functions then check the exact permission and territory.
+
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
@@ -10,6 +13,10 @@ import {
   uploadIcon,
   validateIconFile,
 } from '@/lib/configuration/icons';
+import { hasPermission } from '@/lib/configuration/guard';
+import { formatDeadline, fromStaffInput } from '@/lib/format';
+import { safeReturnPath, withMessage } from '@/lib/return-path';
+import { requireArea } from '@/lib/guard';
 import { createClient } from '@/lib/supabase/server';
 
 async function client() {
@@ -59,6 +66,7 @@ async function catalogueIconPath(
 }
 
 export async function approveVerificationAction(formData: FormData) {
+  await requireArea('verifications');
   const requestId = String(formData.get('request_id') ?? '');
   const notes = String(formData.get('notes') ?? '').trim();
   const returnPath = verificationReturnPath(formData);
@@ -79,11 +87,12 @@ export async function approveVerificationAction(formData: FormData) {
 }
 
 export async function rejectVerificationAction(formData: FormData) {
+  await requireArea('verifications');
   const requestId = String(formData.get('request_id') ?? '');
   const reason = String(formData.get('reason') ?? '').trim();
   const returnPath = verificationReturnPath(formData);
   if (!requestId || reason.length < 3) {
-    redirect(`${returnPath}?error=A rejection reason is required`);
+    redirect(`${returnPath}?error=${encodeURIComponent('Write why you are rejecting this request. The applicant will see your answer.')}`);
   }
   const supabase = await client();
   const { error } = await supabase.rpc('admin_reject_verification', {
@@ -101,15 +110,21 @@ export async function rejectVerificationAction(formData: FormData) {
 }
 
 export async function updateTicketAction(formData: FormData) {
+  await requireArea('support');
   const ticketId = String(formData.get('ticket_id') ?? '');
   const status = String(formData.get('status') ?? '');
   const priority = String(formData.get('priority') ?? '');
   if (!ticketId) return;
   const clientDb = await client();
-  const due = String(formData.get('sla_due_at') || '').trim();
+  // The reply-by time is entered in East Africa Time.
+  const dueText = String(formData.get('sla_due_at') || '').trim();
+  const due = dueText ? fromStaffInput(dueText) : null;
+  if (dueText && !due) {
+    redirect(`/support/${ticketId}?error=${encodeURIComponent('Enter the reply-by date and time, for example 25 Nov 2026 at 14:00.')}`);
+  }
   const {error} = await clientDb.rpc('admin_triage_ticket', {
     p_ticket_id:ticketId,p_status:status,p_priority:priority,
-    p_assigned:formData.get('assigned_to') || null, p_due:due ? due + 'Z' : null,
+    p_assigned:formData.get('assigned_to') || null, p_due:due,
   });
   if (error) {
     redirect(`/support/${ticketId}?error=${encodeURIComponent(error.message)}`);
@@ -119,10 +134,27 @@ export async function updateTicketAction(formData: FormData) {
   redirect(`/support/${ticketId}?ok=Ticket updated`);
 }
 
+/**
+ * Sends a reply to the customer, or saves a note only staff can read.
+ *
+ * The audience is an explicit choice ("customer" or "staff") made above the
+ * message box, never a default, so a private note cannot reach a customer
+ * by accident.
+ */
 export async function replyTicketAction(formData: FormData) {
+  await requireArea('support');
   const ticketId = String(formData.get('ticket_id') ?? '');
   const message = String(formData.get('message') ?? '').trim();
-  if (!ticketId || !message) return;
+  const audience = String(formData.get('audience') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(ticketId)) redirect('/support?error=This ticket could not be found.');
+  const back = `/support/${ticketId}`;
+  if (audience !== 'customer' && audience !== 'staff') {
+    redirect(`${back}?error=${encodeURIComponent('Choose who can read this message: the customer, or staff only.')}#reply`);
+  }
+  const internal = audience === 'staff';
+  if (!message) {
+    redirect(`${back}?error=${encodeURIComponent(internal ? 'Write the note before saving it.' : 'Write the reply before sending it.')}#reply`);
+  }
   const supabase = await client();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect('/login');
@@ -130,17 +162,20 @@ export async function replyTicketAction(formData: FormData) {
     ticket_id: ticketId,
     sender_profile_id: auth.user.id,
     message,
-    is_internal_note: formData.get('internal') === 'on',
+    is_internal_note: internal,
   });
   if (error) {
-    redirect(`/support/${ticketId}?error=${encodeURIComponent(error.message)}`);
+    // The draft stays in the browser, so nothing typed is lost.
+    redirect(`${back}?error=${encodeURIComponent(`${internal ? 'The note was not saved' : 'The reply was not sent'}: ${error.message}. Your message is still in the box.`)}#reply`);
   }
   revalidatePath('/support');
-  revalidatePath(`/support/${ticketId}`);
-  redirect(`/support/${ticketId}?ok=${formData.get('internal') === 'on' ? 'Internal note saved' : 'Reply sent'}`);
+  revalidatePath(back);
+  revalidatePath('/dashboard');
+  redirect(`${back}?ok=${encodeURIComponent(internal ? 'Note saved. Only staff can read it.' : 'Reply sent to the customer.')}&sent=1#reply`);
 }
 
 export async function updateDisputeAction(formData: FormData) {
+  await requireArea('disputes');
   const disputeId = String(formData.get('dispute_id') ?? '');
   const status = String(formData.get('status') ?? '');
   const priority = String(formData.get('priority') ?? '');
@@ -166,6 +201,7 @@ export async function updateDisputeAction(formData: FormData) {
 }
 
 export async function resolveIncidentAction(formData: FormData) {
+  await requireArea('incidents');
   const incidentId = String(formData.get('incident_id') ?? '');
   const status = String(formData.get('status') ?? 'resolved');
   if (!incidentId) return;
@@ -185,30 +221,87 @@ export async function resolveIncidentAction(formData: FormData) {
   redirect('/incidents?ok=Incident updated');
 }
 
+const ALERT_RETURN_PATHS = ['/dashboard', '/incidents'];
+
+/**
+ * Marks a safety alert as seen (acknowledged) or resolves it.
+ *
+ * "Seen" only applies to a new alert: if a colleague saw it first, nothing
+ * changes and the person is told who did. Seeing an alert does not close it;
+ * the message says so, because the alert still needs follow-up.
+ */
 export async function acknowledgeAlertAction(formData: FormData) {
+  await requireArea('incidents');
   const alertId = String(formData.get('alert_id') ?? '');
-  const status = String(formData.get('status') ?? 'acknowledged');
-  if (!alertId) return;
+  const status = String(formData.get('status') ?? 'acknowledged') === 'resolved' ? 'resolved' : 'acknowledged';
+  const back = safeReturnPath(formData, ALERT_RETURN_PATHS, '/incidents');
+  const anchor = `alert-${alertId}`;
+  if (!/^[0-9a-f-]{36}$/i.test(alertId)) redirect(withMessage(back, 'error', 'This alert could not be found.'));
+
   const supabase = await client();
-  const { data: auth } = await supabase.auth.getUser();
-  const { error } = await supabase
-    .from('trip_alerts')
-    .update({
-      status,
-      acknowledged_by: auth.user?.id ?? null,
-      acknowledged_at: new Date().toISOString(),
-      resolved_at: status === 'resolved' ? new Date().toISOString() : null,
-    })
-    .eq('id', alertId);
-  if (error) {
-    redirect(`/incidents?error=${encodeURIComponent(error.message)}`);
+  if (!(await hasPermission('manage_incidents'))) {
+    redirect(withMessage(back, 'error', 'Your role can read safety alerts but not change them.', anchor));
   }
+  const { data: auth } = await supabase.auth.getUser();
+  const now = new Date().toISOString();
+
+  const update =
+    status === 'acknowledged'
+      ? supabase
+          .from('trip_alerts')
+          .update({ status, acknowledged_by: auth.user?.id ?? null, acknowledged_at: now })
+          .eq('id', alertId)
+          .eq('status', 'open')
+      : supabase
+          .from('trip_alerts')
+          .update({
+            status,
+            resolved_at: now,
+            // Resolving a new alert also records who saw it.
+            acknowledged_by: auth.user?.id ?? null,
+            acknowledged_at: now,
+          })
+          .eq('id', alertId)
+          .in('status', ['open', 'acknowledged']);
+  const { data: changed, error } = await update.select('id');
+  if (error) redirect(withMessage(back, 'error', error.message, anchor));
+
   revalidatePath('/incidents');
   revalidatePath('/dashboard');
-  redirect('/incidents?ok=SOS alert updated');
+
+  if (!changed || changed.length === 0) {
+    // Someone else got there first. Say who, so nobody follows up twice.
+    const { data: current } = await supabase
+      .from('trip_alerts')
+      .select('status, acknowledged_by, acknowledged_at, resolved_at')
+      .eq('id', alertId)
+      .maybeSingle();
+    if (!current) redirect(withMessage(back, 'error', 'This alert could not be found.'));
+    let who = 'a colleague';
+    if (current.acknowledged_by) {
+      const { data: names } = await supabase.rpc('admin_profile_summaries', { p_ids: [current.acknowledged_by] });
+      const person = (names ?? [])[0] as { full_name?: string | null; display_name?: string | null } | undefined;
+      who = current.acknowledged_by === auth.user?.id ? 'you' : (person?.full_name ?? person?.display_name ?? who);
+    }
+    const message =
+      current.status === 'resolved'
+        ? `Already resolved by ${who}.`
+        : `Already seen by ${who} at ${formatDeadline(current.acknowledged_at)}. This alert is still active.`;
+    redirect(withMessage(back, 'ok', message, anchor));
+  }
+
+  redirect(
+    withMessage(
+      back,
+      'ok',
+      status === 'resolved' ? 'Alert resolved.' : 'Seen by you. This alert is still active.',
+      anchor,
+    ),
+  );
 }
 
 export async function updateDataRequestAction(formData: FormData) {
+  await requireArea('data-requests');
   const requestId = String(formData.get('request_id') ?? '');
   const status = String(formData.get('status') ?? '');
   if (!requestId || !status) return;
@@ -246,6 +339,7 @@ function catalogOk(message: string): never {
 }
 
 export async function createVehicleTypeAction(formData: FormData) {
+  await requireArea('catalog');
   const code = normalizeCode(String(formData.get('code') ?? ''));
   const name = String(formData.get('name') ?? '').trim();
   const capacityMin = parseNumber(formData.get('capacity_kg_min'));
@@ -285,6 +379,7 @@ export async function createVehicleTypeAction(formData: FormData) {
 }
 
 export async function updateVehicleTypeAction(formData: FormData) {
+  await requireArea('catalog');
   const id = String(formData.get('id') ?? '');
   const code = normalizeCode(String(formData.get('code') ?? ''));
   const name = String(formData.get('name') ?? '').trim();
@@ -329,6 +424,7 @@ export async function updateVehicleTypeAction(formData: FormData) {
 }
 
 export async function toggleVehicleTypeAction(formData: FormData) {
+  await requireArea('catalog');
   const id = String(formData.get('id') ?? '');
   const active = formData.get('active') === 'true';
   if (!id) return;
@@ -344,6 +440,7 @@ export async function toggleVehicleTypeAction(formData: FormData) {
 // pricing plan or a quote points at a catalogue row, the database refuses the
 // delete and the operator deactivates the row instead.
 export async function deleteVehicleTypeAction(formData: FormData) {
+  await requireArea('catalog');
   const id = String(formData.get('id') ?? '');
   if (!id) return;
   const supabase = await client();
@@ -360,6 +457,7 @@ export async function deleteVehicleTypeAction(formData: FormData) {
 }
 
 export async function createCargoTypeAction(formData: FormData) {
+  await requireArea('catalog');
   const code = normalizeCode(String(formData.get('code') ?? ''));
   const name = String(formData.get('name') ?? '').trim();
   const countryId = String(formData.get('country_id') ?? '').trim();
@@ -396,6 +494,7 @@ export async function createCargoTypeAction(formData: FormData) {
 }
 
 export async function updateCargoTypeAction(formData: FormData) {
+  await requireArea('catalog');
   const id = String(formData.get('id') ?? '');
   const code = normalizeCode(String(formData.get('code') ?? ''));
   const name = String(formData.get('name') ?? '').trim();
@@ -437,6 +536,7 @@ export async function updateCargoTypeAction(formData: FormData) {
 }
 
 export async function toggleCargoTypeAction(formData: FormData) {
+  await requireArea('catalog');
   const id = String(formData.get('id') ?? '');
   const active = formData.get('active') === 'true';
   if (!id) return;
@@ -449,6 +549,7 @@ export async function toggleCargoTypeAction(formData: FormData) {
 }
 
 export async function deleteCargoTypeAction(formData: FormData) {
+  await requireArea('catalog');
   const id = String(formData.get('id') ?? '');
   if (!id) return;
   const supabase = await client();

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { QuickAddButton } from '@/components/quick-create';
 import { applyCrossRules, isFieldVisible, validateField } from '@/lib/configuration/validation';
 import { publicIconUrl, uploadIcon, validateIconFile } from '@/lib/configuration/icons';
 import type {
@@ -13,6 +14,26 @@ import type {
 import { getBrowserClient } from '@/lib/supabase/client';
 
 import { TemplatePreview } from './template-preview';
+
+/**
+ * Option lists whose values are the ids of a table's rows, so a "+" beside
+ * the field can add a new row there. Lists keyed by a code are left out.
+ */
+const OPTION_TABLES: Record<string, string> = {
+  countries: 'countries',
+  languages: 'languages',
+  cities: 'cities',
+  regions: 'regions',
+  service_zones: 'service_zones',
+  neighborhoods: 'neighborhoods',
+  currency_ids: 'currencies',
+  vehicle_types: 'vehicle_types',
+  vehicle_makes: 'vehicle_makes',
+  cargo_categories: 'cargo_categories',
+  cargo_root_categories: 'cargo_categories',
+  cargo_types: 'cargo_types',
+  fleets: 'fleets',
+};
 
 export type FormSubmitResult = {
   success: boolean;
@@ -79,6 +100,8 @@ export function ConfigurationFormDialog({
   });
   const [profileHits, setProfileHits] = useState<ProfileHit[]>([]);
   const [uploadingField, setUploadingField] = useState<string | null>(null);
+  // Choices added with a "+" beside a field, by options list.
+  const [addedOptions, setAddedOptions] = useState<Record<string, ConfigOption[]>>({});
 
   useEffect(() => {
     if (!open || !searchProfiles || profileQuery.trim().length < 2) return;
@@ -234,7 +257,30 @@ export function ConfigurationFormDialog({
   const renderField = (field: ConfigField) => {
     const value = values[field.name];
     const error = errors[field.name];
-    const fieldOptions = field.options ?? options[field.optionsKey ?? ''] ?? [];
+    const loadedOptions = field.options ?? options[field.optionsKey ?? ''] ?? [];
+    const extraOptions = field.options ? [] : (addedOptions[field.optionsKey ?? ''] ?? []);
+    const fieldOptions = [
+      ...loadedOptions,
+      ...extraOptions.filter(
+        (extra) => !loadedOptions.some((option) => option.value === extra.value),
+      ),
+    ];
+    const addTable =
+      !field.options && field.optionsKey ? OPTION_TABLES[field.optionsKey] : undefined;
+    const addButton = (onAdded: (value: string) => void) =>
+      addTable ? (
+        <QuickAddButton
+          table={addTable}
+          onCreated={(option) => {
+            const key = field.optionsKey as string;
+            setAddedOptions((current) => ({
+              ...current,
+              [key]: [...(current[key] ?? []), { value: option.value, label: option.label }],
+            }));
+            onAdded(option.value);
+          }}
+        />
+      ) : null;
 
     const control = (() => {
       switch (field.type) {
@@ -290,8 +336,8 @@ export function ConfigurationFormDialog({
               <span className="small">{field.label}</span>
             </label>
           );
-        case 'select':
-          return (
+        case 'select': {
+          const select = (
             <select
               className="input"
               id={field.name}
@@ -307,9 +353,25 @@ export function ConfigurationFormDialog({
               ))}
             </select>
           );
+          if (!addTable) return select;
+          return (
+            <span className="select-with-add">
+              {select}
+              {addButton((added) => setValue(field.name, added))}
+            </span>
+          );
+        }
         case 'multi-select':
           return (
             <div className="multi-select" id={field.name}>
+              {addTable ? (
+                <span className="inline" style={{ justifyContent: 'flex-end' }}>
+                  {addButton((added) => {
+                    const current = Array.isArray(value) ? (value as string[]) : [];
+                    setValue(field.name, [...current.filter((item) => item !== added), added]);
+                  })}
+                </span>
+              ) : null}
               {fieldOptions.length === 0 ? (
                 <span className="small muted">No options available.</span>
               ) : (

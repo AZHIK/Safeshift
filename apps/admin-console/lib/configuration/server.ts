@@ -19,6 +19,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getCallerPermissions, type CallerPermissions } from './guard';
 import { buildPayload, validateValues } from './validation';
 import type { ConfigFieldValues, ConfigResource, ListFilters } from './types';
+import { friendlyError } from '@/lib/errors';
 
 /** The shape every configuration server action returns. */
 export type ActionResult<T = unknown> =
@@ -83,7 +84,7 @@ export async function withAdminPermission<T>(
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : 'The action could not be completed.',
+      error: error instanceof Error ? friendlyError(error.message) : 'The action could not be completed.',
     };
   }
 }
@@ -333,13 +334,13 @@ export async function createRecord(
       p_payload: payload,
     });
     if (error || !data) {
-      return { success: false, error: error?.message ?? 'The record could not be created.' };
+      return { success: false, error: error ? friendlyError(error.message) : 'The record could not be created.' };
     }
     createdId = String(data);
   } else {
     const { data, error } = await client.from(resource.table).insert(payload).select('id').single();
     if (error || !data) {
-      return { success: false, error: error?.message ?? 'The record could not be created.' };
+      return { success: false, error: error ? friendlyError(error.message) : 'The record could not be created.' };
     }
     createdId = String(data.id);
   }

@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect } from 'react';
+import { friendlyError } from '@/lib/errors';
 
 /**
  * Shows the outcome of a row action (?done= or ?failed=) on whatever page the
@@ -14,7 +15,7 @@ export function FlashToast() {
   const pathname = usePathname();
   const done = params.get('done');
   const failed = params.get('failed');
-  const text = failed ?? done;
+  const text = failed ? friendlyError(failed) : done;
 
   const dismiss = useCallback(() => {
     const rest = new URLSearchParams(params);

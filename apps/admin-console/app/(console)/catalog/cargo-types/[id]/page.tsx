@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/errors';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -36,7 +37,7 @@ export default async function CargoTypePage({
     return (
       <>
         <PageHeader title="Cargo type" description="This cargo type could not be loaded." />
-        <div className="notice notice-error">{error.message}</div>
+        <div className="notice notice-error">{friendlyError(error.message)}</div>
       </>
     );
   }

@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/errors';
 import {ProfileOperations} from './profile-operations';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -45,11 +46,9 @@ export default async function UserDetailPage({
   const supabase = await createClient();
 
   const [{ data: profile, error }, { data: driver }, { data: history }, { data: roles }] = await Promise.all([
-    supabase
-      .from('profiles')
-      .select('id, full_name, display_name, phone, email, primary_role, is_active, deactivated_at, deactivation_reason, created_at')
-      .eq('id', id)
-      .maybeSingle(),
+    // Through the logged profile function: a plain profiles query fails
+    // because its access log cannot be written in a read-only query.
+    supabase.rpc('admin_profile_detail', { p_id: id }).maybeSingle(),
     supabase
       .from('drivers')
       .select('id, verification_status, is_available, suspension_reason, suspended_at')
@@ -62,7 +61,7 @@ export default async function UserDetailPage({
     return (
       <>
         <PageHeader title="Account" />
-        <div className="notice notice-error">{error.message}</div>
+        <div className="notice notice-error">{friendlyError(error.message)}</div>
       </>
     );
   }

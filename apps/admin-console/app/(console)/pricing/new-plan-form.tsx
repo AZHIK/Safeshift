@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 
+import { QuickAddButton } from '@/components/quick-create';
+
 import { createPricingPlanAction } from './actions';
 
 type Option = { id: string; name: string };
@@ -18,8 +20,14 @@ export function NewPlanForm({
   vehicleTypes: Option[];
 }) {
   const [open, setOpen] = useState(false);
+  // Countries and cities added from this form with the "+" buttons.
+  const [addedCountries, setAddedCountries] = useState<Option[]>([]);
+  const [addedCities, setAddedCities] = useState<CityOption[]>([]);
+  const countryOptions = [...countries, ...addedCountries.filter((a) => !countries.some((c) => c.id === a.id))];
   const [countryId, setCountryId] = useState(countries[0]?.id ?? '');
-  const cityOptions = cities.filter((c) => c.country_id === countryId);
+  const cityOptions = [...cities, ...addedCities.filter((a) => !cities.some((c) => c.id === a.id))].filter(
+    (c) => c.country_id === countryId,
+  );
 
   if (!open) {
     return (
@@ -52,40 +60,65 @@ export function NewPlanForm({
             <div className="form-grid">
               <label className="field">
                 Country
-                <select
-                  className="input"
-                  name="country_id"
-                  required
-                  value={countryId}
-                  onChange={(e) => setCountryId(e.target.value)}
-                >
-                  {countries.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                <span className="select-with-add">
+                  <select
+                    className="input"
+                    name="country_id"
+                    required
+                    value={countryId}
+                    onChange={(e) => setCountryId(e.target.value)}
+                  >
+                    {countryOptions.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <QuickAddButton
+                    table="countries"
+                    onCreated={(o) => {
+                      setAddedCountries((list) => [...list, { id: o.value, name: o.label }]);
+                      setCountryId(o.value);
+                    }}
+                  />
+                </span>
               </label>
               <label className="field">
                 City
-                <select className="input" name="city_id" required key={countryId}>
-                  {cityOptions.length === 0 ? <option value="">No active cities</option> : null}
-                  {cityOptions.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                <span className="select-with-add">
+                  <select className="input" id="new-plan-city" name="city_id" required key={countryId}>
+                    {cityOptions.length === 0 ? <option value="">No active cities</option> : null}
+                    {cityOptions.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <QuickAddButton
+                    table="cities"
+                    onCreated={(o) => {
+                      // Added in the country chosen above; shown and selected there.
+                      setAddedCities((list) => [...list, { id: o.value, name: o.label, country_id: countryId }]);
+                      requestAnimationFrame(() => {
+                        const select = document.getElementById('new-plan-city') as HTMLSelectElement | null;
+                        if (select) select.value = o.value;
+                      });
+                    }}
+                  />
+                </span>
               </label>
               <label className="field">
                 Vehicle type
-                <select className="input" name="vehicle_type_id" required>
-                  {vehicleTypes.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
+                <span className="select-with-add">
+                  <select className="input" id="new-plan-vehicle-type" name="vehicle_type_id" required>
+                    {vehicleTypes.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}
+                      </option>
+                    ))}
+                  </select>
+                  <QuickAddButton table="vehicle_types" selectId="new-plan-vehicle-type" />
+                </span>
               </label>
               <label className="field">
                 Currency

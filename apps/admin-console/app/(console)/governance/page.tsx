@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { FormDialog } from '@/components/modal';
 import { PageHeader } from '@/components/page-header';
 import { Notice } from '@/components/notice';
 import { requireArea } from '@/lib/guard';
@@ -24,9 +25,9 @@ export default async function Governance({searchParams}:{searchParams:Promise<Re
   return <><PageHeader records={['governance']} title="Regulatory reporting" description="Country reports cover completed trips, participating drivers and vehicles, safety incidents and recorded commission by currency."/><Notice searchParams={await searchParams}/>
     <div className="section-stack">
       {permissions.has('export_regulator_reports') && <form action="/governance/export" method="post" className="card card-pad form"><h2>Operating report</h2>{scope}<button className="btn">Download CSV</button></form>}
-      {permissions.has('manage_data_requests') && <form action={save} className="card card-pad form"><h2>Government request intake</h2>{scope}
+      {permissions.has('manage_data_requests') && <div><FormDialog title="Log a government request" description="The request is reviewed before any report is released." trigger="Log a government request"><form action={save} className="form">{scope}
         <label className="field">Requesting authority<input className="input" name="authority" required/></label><label className="field">Authority reference<input className="input" name="reference" required/></label>
-        <label className="field">Legal basis for the operating report<textarea className="input" name="basis" required minLength={3}/></label><button className="btn">Submit for review</button></form>}
+        <label className="field">Legal basis for the operating report<textarea className="input" name="basis" required minLength={3}/></label><button className="btn btn-primary">Submit for review</button></form></FormDialog></div>}
       {(permissions.has('manage_data_requests') || permissions.has('review_government_requests')) && <section><h2>Government requests</h2>
       {requests.error && <p role="alert">Could not load the requests.</p>}
       {requests.data?.length===0 && <p>No requests recorded.</p>}

@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/errors';
 import { randomUUID } from 'node:crypto';
 
 import Link from 'next/link';
@@ -10,6 +11,7 @@ import { PageHeader } from '@/components/page-header';
 import { formatDate, formatMoney, titleize } from '@/lib/format';
 import { requireArea } from '@/lib/guard';
 import { tone } from '@/lib/money/money';
+import { loadProfileSummaries } from '@/lib/profile-summaries';
 import { createClient } from '@/lib/supabase/server';
 
 import { RecordActions } from '@/components/record-actions';
@@ -67,7 +69,7 @@ export default async function PayoutBatchPage({
     return (
       <>
         <PageHeader title="Payout batch" />
-        <div className="notice notice-error">{error.message}</div>
+        <div className="notice notice-error">{friendlyError(error.message)}</div>
       </>
     );
   }
@@ -75,13 +77,11 @@ export default async function PayoutBatchPage({
 
   const payouts = (payoutRows ?? []) as Payout[];
   const driverIds = [...new Set(payouts.map((p) => p.driver_id))];
-  const { data: people } = driverIds.length
-    ? await supabase.from('profiles').select('id, full_name, display_name, phone').in('id', driverIds)
-    : { data: [] };
+  // Read through the logged profile function: a plain profiles query fails
+  // because its access log cannot be written in a read-only query.
+  const people = await loadProfileSummaries(supabase, driverIds);
   const names = new Map(
-    ((people ?? []) as { id: string; full_name: string | null; display_name: string | null; phone: string | null }[]).map(
-      (p) => [p.id, { name: p.full_name || p.display_name || 'Driver', phone: p.phone }],
-    ),
+    [...people.values()].map((p) => [p.profile_id, { name: p.full_name || p.display_name || 'Driver', phone: p.phone }]),
   );
 
   const counts = payouts.reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.status]: (acc[p.status] ?? 0) + 1 }), {});
@@ -116,7 +116,7 @@ export default async function PayoutBatchPage({
         }
       />
       <Notice searchParams={query} />
-      {payoutError ? <div className="notice notice-error">{payoutError.message}</div> : null}
+      {payoutError ? <div className="notice notice-error">{friendlyError(payoutError.message)}</div> : null}
       {batch.failure_reason ? <div className="notice notice-error">{batch.failure_reason}</div> : null}
 
       <div className="chip-list" style={{ marginBottom: 12 }}>

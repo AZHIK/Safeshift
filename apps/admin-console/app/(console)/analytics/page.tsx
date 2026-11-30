@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/errors';
 import { MetricCard } from '@/components/metric-card';
 import { PageHeader } from '@/components/page-header';
 import { requireArea } from '@/lib/guard';
@@ -10,13 +11,16 @@ export const dynamic = 'force-dynamic';
 export default async function AnalyticsPage() {
   await requireArea('analytics');
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const [{ data: live }, { data, error }] = await Promise.all([
+    supabase.from('admin_dashboard_metrics').select('*').maybeSingle(),
+    supabase
     .from('daily_metrics')
     .select(
       'id, metric_date, jobs_created, jobs_completed, jobs_cancelled, gross_booking_value, net_revenue, active_customers, active_drivers, new_customers, new_drivers, avg_acceptance_rate, avg_completion_minutes, avg_cancellation_rate, avg_rating, currency_code',
     )
     .order('metric_date', { ascending: false })
-    .limit(30);
+    .limit(30),
+  ]);
 
   const rows = [...(data ?? [])].reverse();
   const totals = rows.reduce(
@@ -35,10 +39,23 @@ export default async function AnalyticsPage() {
   return (
     <>
       <PageHeader records={['analytics']}
-        title="Analytics"
-        description="Daily marketplace metrics for the last 30 recorded days. Zone-level and driver-level drilldowns use the same source tables."
+        title="Reports"
+        description="Marketplace totals: right now, this week, and each of the last 30 recorded days."
       />
-      {error ? <div className="notice notice-error">{error.message}</div> : null}
+      {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
+      <h2 className="section-title">Right now and this week</h2>
+      <div className="grid grid-4" style={{ marginBottom: 16 }}>
+        <MetricCard label="Jobs in progress" value={live?.active_jobs ?? 0} />
+        <MetricCard label="Jobs in the last 24 hours" value={live?.jobs_last_24h ?? 0} />
+        <MetricCard
+          label="Total booking value in the last 7 days"
+          value={formatMoney(live?.gbv_last_7d)}
+        />
+        <MetricCard label="Verified drivers" value={live?.verified_drivers ?? 0} />
+        <MetricCard label="Active users" value={live?.active_users ?? 0} />
+        <MetricCard label="Open disputes" value={live?.open_disputes ?? 0} />
+      </div>
+      <h2 className="section-title">Last 30 recorded days</h2>
       <div className="grid grid-4" style={{ marginBottom: 16 }}>
         <MetricCard label="Jobs created" value={totals.jobs} note="Last 30 recorded days" />
         <MetricCard
@@ -46,7 +63,7 @@ export default async function AnalyticsPage() {
           value={totals.completed}
           note={`${totals.jobs ? Math.round((totals.completed / totals.jobs) * 100) : 0}% completion`}
         />
-        <MetricCard label="GBV" value={formatMoney(totals.gbv, currency)} />
+        <MetricCard label="Total booking value" value={formatMoney(totals.gbv, currency)} />
         <MetricCard label="Net revenue" value={formatMoney(totals.net, currency)} />
       </div>
       <div className="card card-pad" style={{ marginBottom: 16 }}>
@@ -78,7 +95,7 @@ export default async function AnalyticsPage() {
                   'Created',
                   'Completed',
                   'Cancelled',
-                  'GBV',
+                  'Booking value',
                   'Net',
                   'Customers',
                   'Drivers',

@@ -61,6 +61,12 @@ export type ConfigField = {
   min?: number;
   max?: number;
   step?: number;
+  /**
+   * The form shows the stored number times this factor. A tax rate stored as
+   * 0.18 uses 100, so staff enter and see 18. min, max and step apply to the
+   * number as shown.
+   */
+  scale?: number;
   defaultValue?: unknown;
   /**
    * The field is only shown when another field has a given value. Use
@@ -108,7 +114,7 @@ export type ConfigField = {
   };
 };
 
-export type ConfigColumnKind = 'text' | 'number' | 'boolean' | 'date' | 'json' | 'code';
+export type ConfigColumnKind = 'text' | 'number' | 'percent' | 'boolean' | 'date' | 'json' | 'code';
 
 export type ConfigColumn = {
   /** Key in the row object returned by the list query. */

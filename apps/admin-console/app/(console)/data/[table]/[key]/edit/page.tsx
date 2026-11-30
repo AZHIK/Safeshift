@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { ReturnToField } from '@/components/list-memory';
 import { PageHeader } from '@/components/page-header';
 import { RecordFields } from '@/components/record-form';
 import { decodeKey, isTableName, type RecordColumn, requireRecordTable } from '@/lib/data-records';
@@ -46,6 +47,7 @@ export default async function EditRecordPage({ params }: { params: Promise<{ tab
         <form action={updateRecordAction} className="card card-pad form">
           <input type="hidden" name="table" value={table} />
           <input type="hidden" name="key" value={token} />
+          <ReturnToField />
           <RecordFields columns={columns} values={values} mode="edit" table={table} references={references} />
           <div className="inline" style={{ gap: 8 }}>
             <button className="btn btn-primary" type="submit">Save changes</button>

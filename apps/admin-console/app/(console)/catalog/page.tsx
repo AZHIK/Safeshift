@@ -1,3 +1,6 @@
+import { friendlyError } from '@/lib/errors';
+import Link from 'next/link';
+
 
 import {
   createCargoTypeAction,
@@ -9,6 +12,7 @@ import {
 } from '@/app/actions/admin';
 import { CargoTypeFields, VehicleTypeFields } from '@/components/catalog-form';
 import { DataTable } from '@/components/data-table';
+import { FormDialog } from '@/components/modal';
 import { Notice } from '@/components/notice';
 import { PageHeader } from '@/components/page-header';
 import { RecordActions } from '@/components/record-actions';
@@ -58,11 +62,13 @@ export default async function CatalogPage({
     const country = type.countries as { name?: string; iso_code?: string } | null;
     return [
       <div key="c">
-        <strong>{type.name}</strong>
+        <Link href={`/catalog/vehicle-types/${type.id}`}>
+          <strong>{type.name}</strong>
+        </Link>
         <div className="small muted mono">{type.code}</div>
       </div>,
       <span className="small" key="s">
-        {country ? `${country.name} (${country.iso_code})` : 'Global'}
+        {country ? `${country.name} (${country.iso_code})` : 'All countries'}
       </span>,
       <span className="small mono" key="cap">
         {type.capacity_kg_min}–{type.capacity_kg_max} kg
@@ -82,11 +88,13 @@ export default async function CatalogPage({
     const category = type.cargo_categories as { name?: string } | null;
     return [
       <div key="c">
-        <strong>{type.name}</strong>
+        <Link href={`/catalog/cargo-types/${type.id}`}>
+          <strong>{type.name}</strong>
+        </Link>
         <div className="small muted mono">{type.code}</div>
       </div>,
       <span className="small" key="s">
-        {country ? `${country.name} (${country.iso_code})` : 'Global'}
+        {country ? `${country.name} (${country.iso_code})` : 'All countries'}
       </span>,
       <span className="small" key="cat">
         {category?.name ?? '—'}
@@ -104,24 +112,24 @@ export default async function CatalogPage({
   return (
     <>
       <PageHeader
-        title="Catalogue"
-        description="The vehicle categories and cargo types the customer and driver apps read. Nothing is hard-coded in the apps: a row that is missing here is a row the apps never show, and a deactivated row disappears from both."
+        title="Vehicle and cargo types"
+        description="The vehicle types and cargo types the customer and driver apps read. Select a name to edit it. Nothing is hard-coded in the apps: a row that is missing here is a row the apps never show, and a deactivated row disappears from both."
       />
       <Notice searchParams={params} />
-      {vehicleError ? <div className="notice notice-error">{vehicleError.message}</div> : null}
-      {cargoError ? <div className="notice notice-error">{cargoError.message}</div> : null}
+      {vehicleError ? <div className="notice notice-error">{friendlyError(vehicleError.message)}</div> : null}
+      {cargoError ? <div className="notice notice-error">{friendlyError(cargoError.message)}</div> : null}
 
       <div className="section-stack">
-        <div className="card">
+        <div className="card" id="vehicle-types">
           <div className="card-pad" style={{ paddingBottom: 0 }}>
-            <h2 className="card-title">Vehicle categories</h2>
+            <h2 className="card-title">Vehicle types</h2>
             <p className="card-sub">
               Sizes a customer can book and a driver can register. Active rows appear in the booking
               flow and in the driver onboarding form.
             </p>
           </div>
           <DataTable
-            columns={['Category', 'Scope', 'Capacity', 'Icon', 'Order', 'Status']}
+            columns={['Vehicle type', 'Countries', 'Capacity', 'Icon', 'Order', 'Status']}
             rows={vehicleRows}
             actions={(vehicleTypes ?? []).map((type) => (
               <RecordActions
@@ -149,31 +157,28 @@ export default async function CatalogPage({
                 ]}
               />
             ))}
-            empty="No vehicle categories yet. Add one below — until then the apps show no vehicles."
+            empty="No vehicle categories yet. Use Add vehicle type — until then the apps show no vehicles."
           />
           <div className="card-pad">
-            <h3 className="card-title">Add a vehicle category</h3>
-            <p className="card-sub">
-              The code is the durable key pricing rules refer to. The icon path points at the
-              catalogue bucket.
-            </p>
-            <form
-              action={createVehicleTypeAction}
-              className="form"
-              encType="multipart/form-data"
-              style={{ marginTop: 12 }}
+            <FormDialog
+              description="The code is the durable key pricing rules refer to. The icon is stored in the catalogue bucket."
+              title="Add a vehicle type"
+              trigger="Add vehicle type"
+              wide
             >
-              <VehicleTypeFields defaults={{}} countries={countries} />
-              <div>
-                <button className="btn btn-primary" type="submit">
-                  Add vehicle category
-                </button>
-              </div>
-            </form>
+              <form action={createVehicleTypeAction} className="form" encType="multipart/form-data">
+                <VehicleTypeFields defaults={{}} countries={countries} />
+                <div>
+                  <button className="btn btn-primary" type="submit">
+                    Add vehicle type
+                  </button>
+                </div>
+              </form>
+            </FormDialog>
           </div>
         </div>
 
-        <div className="card">
+        <div className="card" id="cargo-types">
           <div className="card-pad" style={{ paddingBottom: 0 }}>
             <h2 className="card-title">Cargo types</h2>
             <p className="card-sub">
@@ -182,7 +187,7 @@ export default async function CatalogPage({
             </p>
           </div>
           <DataTable
-            columns={['Cargo type', 'Scope', 'Category', 'Icon', 'Order', 'Status']}
+            columns={['Cargo type', 'Countries', 'Category', 'Icon', 'Order', 'Status']}
             rows={cargoRows}
             actions={(cargoTypes ?? []).map((type) => (
               <RecordActions
@@ -210,32 +215,29 @@ export default async function CatalogPage({
                 ]}
               />
             ))}
-            empty="No cargo types yet. Add one below — until then the apps show no cargo options."
+            empty="No cargo types yet. Use Add vehicle type — until then the apps show no cargo options."
           />
           <div className="card-pad">
-            <h3 className="card-title">Add a cargo type</h3>
-            <p className="card-sub">
-              An empty allow list means the cargo may travel in any vehicle type. Prohibited codes
-              are rejected by the capability check.
-            </p>
-            <form
-              action={createCargoTypeAction}
-              className="form"
-              encType="multipart/form-data"
-              style={{ marginTop: 12 }}
+            <FormDialog
+              description="An empty allow list means the cargo may travel in any vehicle type. Prohibited codes are rejected by the capability check."
+              title="Add a cargo type"
+              trigger="Add cargo type"
+              wide
             >
-              <CargoTypeFields
-                defaults={{}}
-                countries={countries}
-                categories={categories}
-                vehicleTypeCodes={vehicleTypeCodes}
-              />
-              <div>
-                <button className="btn btn-primary" type="submit">
-                  Add cargo type
-                </button>
-              </div>
-            </form>
+              <form action={createCargoTypeAction} className="form" encType="multipart/form-data">
+                <CargoTypeFields
+                  defaults={{}}
+                  countries={countries}
+                  categories={categories}
+                  vehicleTypeCodes={vehicleTypeCodes}
+                />
+                <div>
+                  <button className="btn btn-primary" type="submit">
+                    Add cargo type
+                  </button>
+                </div>
+              </form>
+            </FormDialog>
           </div>
         </div>
       </div>

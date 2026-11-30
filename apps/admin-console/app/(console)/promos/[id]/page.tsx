@@ -1,3 +1,5 @@
+import { friendlyError } from '@/lib/errors';
+import { FormDialog } from '@/components/modal';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -65,7 +67,7 @@ export default async function PromoDetailPage({
     return (
       <>
         <PageHeader title="Promo" />
-        <div className="notice notice-error">{error.message}</div>
+        <div className="notice notice-error">{friendlyError(error.message)}</div>
       </>
     );
   }
@@ -140,8 +142,13 @@ export default async function PromoDetailPage({
         </div>
       </div>
 
-      <div className="split">
-        <PromoFormClient promoId={promo.id} initial={formFromPromo(promo)} lookups={lookups} codeLocked={used > 0} />
+      <div className="page-actions" style={{ marginBottom: 16 }}>
+        <FormDialog title={`Edit ${promo.code}`} trigger="Edit promo" wide>
+          <PromoFormClient promoId={promo.id} initial={formFromPromo(promo)} lookups={lookups} codeLocked={used > 0} />
+        </FormDialog>
+      </div>
+
+      <div>
 
         <div className="section-stack">
           <div className="card">
@@ -149,7 +156,7 @@ export default async function PromoDetailPage({
               <h2 className="card-title">Redemptions</h2>
               <p className="card-sub">{total} in total.</p>
             </div>
-            {historyError ? <div className="notice notice-error">{historyError.message}</div> : null}
+            {historyError ? <div className="notice notice-error">{friendlyError(historyError.message)}</div> : null}
             <DataTable
               columns={['When', 'Customer', 'Discount', 'Job']}
               empty="Not redeemed yet."

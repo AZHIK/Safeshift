@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
 
+
+import { QuickAddButton } from '@/components/quick-create';
 import {
   DEFAULT_TIMEZONE,
   validateDraft,
@@ -51,7 +53,7 @@ export function DraftEditor({
   initial,
   readOnly,
   currency,
-  lookups,
+  lookups: loaded,
   onDirtyChange,
 }: {
   versionId: string;
@@ -62,6 +64,20 @@ export function DraftEditor({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const router = useRouter();
+  // Choices added from this editor with the "+" buttons, shown with the loaded ones.
+  const [added, setAdded] = useState<EditorLookups>({ cargoTypes: [], equipment: [], zones: [], vehicleTypes: [], tariffs: [] });
+  const lookups = useMemo<EditorLookups>(() => {
+    const merge = (base: Option[], extra: Option[]) => [...base, ...extra.filter((e) => !base.some((b) => b.id === e.id))];
+    return {
+      cargoTypes: merge(loaded.cargoTypes, added.cargoTypes),
+      equipment: merge(loaded.equipment, added.equipment),
+      zones: merge(loaded.zones, added.zones),
+      vehicleTypes: merge(loaded.vehicleTypes, added.vehicleTypes),
+      tariffs: merge(loaded.tariffs, added.tariffs),
+    };
+  }, [loaded, added]);
+  const addChoice = (key: keyof EditorLookups, option: { value: string; label: string }) =>
+    setAdded((current) => ({ ...current, [key]: [...current[key], { id: option.value, name: option.label }] }));
   const [draft, setDraft] = useState<PricingDraft>(initial);
   const [saved, setSaved] = useState<PricingDraft>(initial);
   const [pending, startTransition] = useTransition();
@@ -256,6 +272,8 @@ export function DraftEditor({
             onRemove={() => update({ cargo_surcharges: draft.cargo_surcharges.filter((_, j) => j !== i) })}>
             <SelectCell label="Cargo type" value={s.cargo_type_id} readOnly={readOnly} placeholder="Choose…"
               options={lookups.cargoTypes.map((o) => ({ value: o.id, label: o.name }))}
+              addTable="cargo_types"
+              onAdded={(o) => addChoice('cargoTypes', o)}
               onChange={(v) => update({ cargo_surcharges: replace(draft.cargo_surcharges, i, { ...s, cargo_type_id: v }) })} />
             <SelectCell label="Type" value={s.surcharge_type} options={CARGO_SURCHARGE_TYPES} readOnly={readOnly}
               onChange={(v) => update({ cargo_surcharges: replace(draft.cargo_surcharges, i, { ...s, surcharge_type: v as CargoSurchargeType }) })} />
@@ -286,6 +304,8 @@ export function DraftEditor({
             onRemove={() => update({ equipment_surcharges: draft.equipment_surcharges.filter((_, j) => j !== i) })}>
             <SelectCell label="Equipment" value={s.equipment_id} readOnly={readOnly} placeholder="Choose…"
               options={lookups.equipment.map((o) => ({ value: o.id, label: o.name }))}
+              addTable="vehicle_equipment_catalog"
+              onAdded={(o) => addChoice('equipment', o)}
               onChange={(v) => update({ equipment_surcharges: replace(draft.equipment_surcharges, i, { ...s, equipment_id: v }) })} />
             <SelectCell label="Type" value={s.surcharge_type} options={SURCHARGE_TYPES} readOnly={readOnly}
               onChange={(v) => update({ equipment_surcharges: replace(draft.equipment_surcharges, i, { ...s, surcharge_type: v as SurchargeType }) })} />
@@ -420,6 +440,8 @@ export function DraftEditor({
             onRemove={() => update({ zone_multipliers: draft.zone_multipliers.filter((_, j) => j !== i) })}>
             <SelectCell label="Zone" value={z.service_zone_id} readOnly={readOnly} placeholder="Choose…"
               options={lookups.zones.map((o) => ({ value: o.id, label: o.name }))}
+              addTable="service_zones"
+              onAdded={(o) => addChoice('zones', o)}
               onChange={(v) => update({ zone_multipliers: replace(draft.zone_multipliers, i, { ...z, service_zone_id: v }) })} />
             <NumberCell label="Multiplier" value={z.multiplier} readOnly={readOnly} step="0.01"
               onChange={(v) => update({ zone_multipliers: replace(draft.zone_multipliers, i, { ...z, multiplier: v }) })} />
@@ -503,17 +525,28 @@ export function DraftEditor({
         <div className="form-grid">
           <label className="field">
             Regulated tariff (cap)
-            <select
-              className="input"
-              disabled={readOnly}
-              value={draft.regulated_tariff_id ?? ''}
-              onChange={(e) => update({ regulated_tariff_id: e.target.value || null })}
-            >
-              <option value="">None</option>
-              {lookups.tariffs.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
-              ))}
-            </select>
+            <span className="select-with-add">
+              <select
+                className="input"
+                disabled={readOnly}
+                value={draft.regulated_tariff_id ?? ''}
+                onChange={(e) => update({ regulated_tariff_id: e.target.value || null })}
+              >
+                <option value="">None</option>
+                {lookups.tariffs.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </select>
+              {readOnly ? null : (
+                <QuickAddButton
+                  table="regulated_tariffs"
+                  onCreated={(o) => {
+                    addChoice('tariffs', o);
+                    update({ regulated_tariff_id: o.value });
+                  }}
+                />
+              )}
+            </span>
           </label>
           <label className="field" style={{ gridColumn: 'span 2' }}>
             Notes (why this change)
@@ -680,6 +713,8 @@ function SelectCell({
   readOnly,
   placeholder,
   onChange,
+  addTable,
+  onAdded,
 }: {
   label: string;
   value: string;
@@ -687,18 +722,37 @@ function SelectCell({
   readOnly: boolean;
   placeholder?: string;
   onChange: (value: string) => void;
+  /** The table the options come from: shows a "+" to add a new one. */
+  addTable?: string;
+  onAdded?: (option: { value: string; label: string }) => void;
 }) {
+  const select = (
+    <select className="input" disabled={readOnly} value={value} onChange={(e) => onChange(e.target.value)}>
+      {placeholder ? <option value="">{placeholder}</option> : null}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
   return (
     <label className="field" style={{ flex: 1 }}>
       {label}
-      <select className="input" disabled={readOnly} value={value} onChange={(e) => onChange(e.target.value)}>
-        {placeholder ? <option value="">{placeholder}</option> : null}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      {addTable && !readOnly ? (
+        <span className="select-with-add">
+          {select}
+          <QuickAddButton
+            table={addTable}
+            onCreated={(o) => {
+              onAdded?.(o);
+              onChange(o.value);
+            }}
+          />
+        </span>
+      ) : (
+        select
+      )}
     </label>
   );
 }

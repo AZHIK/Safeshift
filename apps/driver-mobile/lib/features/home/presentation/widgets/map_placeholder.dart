@@ -9,7 +9,6 @@ import 'package:safeshift_shared/safeshift_shared.dart'
         SafeShiftThemeContext,
         VehicleMarkers,
         framingBounds,
-        navigationCamera,
         safeShiftDarkMapStyle,
         vehicleMarkerKindFor;
 
@@ -18,8 +17,10 @@ import '../../domain/entities/driver_job.dart';
 import '../../domain/entities/driver_status.dart';
 import '../../../vehicle/providers/vehicle_provider.dart';
 import '../../providers/home_provider.dart';
+import '../driver_map_camera.dart';
 
 const _defaultCentre = LatLng(-6.79, 39.25);
+const _streetZoom = 17.0;
 
 /// Google Maps view for the driver screen.
 ///
@@ -83,7 +84,6 @@ class _MapPlaceholderState extends ConsumerState<MapPlaceholder>
       );
     }
     _ready = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _frame());
   }
 
   /// Top-down vehicle matching the driver's own vehicle type.
@@ -139,12 +139,24 @@ class _MapPlaceholderState extends ConsumerState<MapPlaceholder>
 
   /// Positions the camera for the current stage.
   void _frame() {
-    if (!mounted || _controller == null) return;
+    if (!mounted || _controller == null || !_following) return;
     if (_driving) {
       _follow(force: true);
     } else {
       _fitPoints();
     }
+  }
+
+  CameraPosition _navigationCamera(LatLng driver) {
+    final home = ref.read(homeProvider);
+    return driverNavigationCamera(
+      driver: driver,
+      heading: home.driverHeading,
+      speedKmh: home.driverSpeedKmh,
+      remainingRoute: ref.read(liveRouteProvider)?.points ?? const [],
+      visibleHeightPx:
+          MediaQuery.sizeOf(context).height - widget.mapPadding.vertical,
+    );
   }
 
   void _follow({bool force = false}) {
@@ -159,29 +171,9 @@ class _MapPlaceholderState extends ConsumerState<MapPlaceholder>
       return;
     }
     _lastFollowAt = now;
-    final home = ref.read(homeProvider);
-    final heading = home.driverHeading ?? 0;
-    // Like Bolt/Uber navigation: zoom by speed and keep the car in the lower
-    // part of the visible map so the road ahead fills the screen.
-    final padding = widget.mapPadding;
-    final visibleHeight =
-        MediaQuery.sizeOf(context).height - padding.top - padding.bottom;
-    final camera = navigationCamera(
-      vehicle: (lat: driver.latitude, lng: driver.longitude),
-      heading: heading,
-      speedKmh: home.driverSpeedKmh,
-      visibleHeightPx: visibleHeight,
-    );
     unawaited(
       controller.animateCamera(
-        CameraUpdate.newCameraPosition(
-          CameraPosition(
-            target: LatLng(camera.target.lat, camera.target.lng),
-            zoom: camera.zoom,
-            bearing: heading,
-            tilt: 45,
-          ),
-        ),
+        CameraUpdate.newCameraPosition(_navigationCamera(driver)),
       ),
     );
   }
@@ -202,9 +194,20 @@ class _MapPlaceholderState extends ConsumerState<MapPlaceholder>
     }
     final controller = _controller;
     if (points.isEmpty || controller == null) return;
-    // At least ~1.5 km across, so a short trip still shows its streets.
+    if (points.length == 1) {
+      unawaited(
+        controller.animateCamera(
+          CameraUpdate.newCameraPosition(
+            CameraPosition(target: points.single, zoom: _streetZoom),
+          ),
+        ),
+      );
+      return;
+    }
+    // Give nearby stops a few blocks of context while fitting the whole route.
     final bounds = framingBounds(
       points.map((p) => (lat: p.latitude, lng: p.longitude)),
+      minSpanMeters: 350,
     );
     if (bounds == null) return;
     unawaited(
@@ -214,7 +217,7 @@ class _MapPlaceholderState extends ConsumerState<MapPlaceholder>
             southwest: LatLng(bounds.south, bounds.west),
             northeast: LatLng(bounds.north, bounds.east),
           ),
-          56,
+          32,
         ),
       ),
     );
@@ -222,34 +225,32 @@ class _MapPlaceholderState extends ConsumerState<MapPlaceholder>
 
   void _recentre() {
     setState(() => _following = true);
-    if (_driving) {
-      _follow(force: true);
-    } else {
-      _fitPoints();
-    }
+    _frame();
   }
 
   @override
   Widget build(BuildContext context) {
-    // Re-frame when the road route first arrives (or changes leg) so it is
-    // fully in view outside driving mode.
+    // A new route supplies the initial travel direction or the overview bounds.
     ref.listen(liveRouteProvider.select((r) => r?.points.isNotEmpty ?? false), (
       previous,
       hasRoute,
     ) {
-      if (hasRoute && previous != true && _following && !_driving) {
-        _fitPoints();
-      }
+      if (hasRoute && previous != true) _frame();
     });
     // Follow each accepted GPS fix while in driving mode.
     ref.listen(
-      homeProvider.select((h) => (h.driverLat, h.driverLng, h.driverHeading)),
-      (_, next) {
-        final (lat, lng, heading) = next;
-        if (lat != null && lng != null) {
-          _glide.update((lat: lat, lng: lng), heading: heading);
+      homeProvider.select(
+        (h) => (h.driverLat, h.driverLng, h.driverHeading, h.driverSpeedKmh),
+      ),
+      (previous, next) {
+        final (lat, lng, heading, _) = next;
+        if (lat == null || lng == null) return;
+        _glide.update((lat: lat, lng: lng), heading: heading);
+        if (_driving) {
+          _follow();
+        } else if (previous?.$1 == null || previous?.$2 == null) {
+          _frame();
         }
-        _follow();
       },
     );
     final vehicleCode = ref.watch(
@@ -318,7 +319,10 @@ class _MapPlaceholderState extends ConsumerState<MapPlaceholder>
         ),
     };
 
-    final cameraTarget = driver ?? pickup ?? destination ?? _defaultCentre;
+    final stop = widget.status == DriverStatus.inTransit
+        ? destination ?? pickup
+        : pickup ?? destination;
+    final cameraTarget = driver ?? stop;
     return Stack(
       children: [
         Positioned.fill(
@@ -335,10 +339,12 @@ class _MapPlaceholderState extends ConsumerState<MapPlaceholder>
                 _controller = controller;
                 _frame();
               },
-              initialCameraPosition: CameraPosition(
-                target: cameraTarget,
-                zoom: 14,
-              ),
+              initialCameraPosition: _driving && driver != null
+                  ? _navigationCamera(driver)
+                  : CameraPosition(
+                      target: cameraTarget ?? _defaultCentre,
+                      zoom: cameraTarget == null ? 16 : _streetZoom,
+                    ),
               markers: markers,
               polylines: polylines,
               mapType: MapType.normal,

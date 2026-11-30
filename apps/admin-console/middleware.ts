@@ -41,6 +41,13 @@ export async function middleware(request: NextRequest) {
       for (const cookie of response.cookies.getAll()) target.cookies.set(cookie);
       return target;
     }
+    // A staff account created in the console starts with a temporary
+    // password. Until its owner chooses their own, /password is the only page.
+    if (path !== '/password' && user.user_metadata?.must_change_password === true) {
+      const target = NextResponse.redirect(new URL('/password', request.url));
+      for (const cookie of response.cookies.getAll()) target.cookies.set(cookie);
+      return target;
+    }
   }
   return response;
 }

@@ -20,6 +20,7 @@ const areaPermissions: Record<string, readonly string[]> = {
   promos: ['view_promotions', 'manage_promotions'],
   'data-requests': ['manage_data_requests'],
   data: ['manage_records'],
+  staff: ['manage_admins'],
 };
 
 export function canSee(permissions: ReadonlySet<string>, area: string, role: string) {

@@ -1,3 +1,4 @@
+import { QuickAddButton } from '@/components/quick-create';
 import type { CountryOption } from '@/lib/catalog';
 import { ICON_ACCEPT_ATTRIBUTE, ICON_FOLDERS } from '@/lib/configuration/icons';
 
@@ -40,14 +41,17 @@ function ScopeField({ countries, selected }: { countries: CountryOption[]; selec
   return (
     <div className="field">
       <label htmlFor="country_id">Country scope</label>
-      <select className="input" id="country_id" name="country_id" defaultValue={selected ?? ''}>
-        <option value="">Global — every market</option>
-        {countries.map((country) => (
-          <option key={country.id} value={country.id}>
-            {country.name} ({country.isoCode})
-          </option>
-        ))}
-      </select>
+      <span className="select-with-add">
+        <select className="input" id="country_id" name="country_id" defaultValue={selected ?? ''}>
+          <option value="">All countries</option>
+          {countries.map((country) => (
+            <option key={country.id} value={country.id}>
+              {country.name} ({country.isoCode})
+            </option>
+          ))}
+        </select>
+        <QuickAddButton selectId="country_id" table="countries" />
+      </span>
     </div>
   );
 }
@@ -266,19 +270,22 @@ export function CargoTypeFields({
         </div>
         <div className="field">
           <label htmlFor="ct-category">Category</label>
-          <select
-            className="input"
-            id="ct-category"
-            name="category_id"
-            defaultValue={defaults.categoryId ?? ''}
-          >
-            <option value="">No category</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
+          <span className="select-with-add">
+            <select
+              className="input"
+              id="ct-category"
+              name="category_id"
+              defaultValue={defaults.categoryId ?? ''}
+            >
+              <option value="">No category</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+            <QuickAddButton selectId="ct-category" table="cargo_categories" />
+          </span>
         </div>
         <div className="field">
           <label htmlFor="ct-order">Display order</label>

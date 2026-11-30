@@ -73,3 +73,6 @@ verify_jwt = false
 
 [functions.scheduled-retention]
 verify_jwt = false
+
+[functions.admin-staff-create]
+verify_jwt = false

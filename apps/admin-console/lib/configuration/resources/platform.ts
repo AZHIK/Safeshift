@@ -4,6 +4,8 @@
  * feature_flags, cancellation_policies, dispatch_rules and rating_categories.
  */
 
+import { attachProfiles } from '@/lib/profile-summaries';
+
 import type { ConfigResource } from '../types';
 
 export const featureFlagsResource: ConfigResource = {
@@ -20,7 +22,13 @@ export const featureFlagsResource: ConfigResource = {
   // not, so removing one is a hard delete.
   hardDelete: true,
   selectSpec:
-    'id, flag_key, country_id, city_id, profile_id, is_enabled, rollout_percentage, description, created_at, updated_at, countries(name, iso_code), cities(name), profiles(id, full_name, display_name, email)',
+    'id, flag_key, country_id, city_id, profile_id, is_enabled, rollout_percentage, description, created_at, updated_at, countries(name, iso_code), cities(name)',
+  // The person is read through the logged profile function, not embedded.
+  augment: async (rows, ctx) => attachProfiles(ctx.client, rows),
+  augmentRecord: async (row, ctx) => {
+    await attachProfiles(ctx.client, [row]);
+    if (row.profiles_name) row.profile_label = row.profiles_name;
+  },
   uniqueColumns: [
     {
       columns: ['flag_key', 'country_id', 'city_id', 'profile_id'],
@@ -31,7 +39,7 @@ export const featureFlagsResource: ConfigResource = {
     { key: 'flag_key', label: 'Flag', kind: 'code', sortable: true },
     { key: 'country_name', label: 'Country' },
     { key: 'city_name', label: 'City' },
-    { key: 'profile_name', label: 'Profile' },
+    { key: 'profiles_name', label: 'Profile' },
     { key: 'is_enabled', label: 'Enabled', kind: 'boolean' },
     { key: 'rollout_percentage', label: 'Rollout %', kind: 'number' },
   ],

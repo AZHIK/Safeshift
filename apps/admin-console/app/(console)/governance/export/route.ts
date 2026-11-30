@@ -1,7 +1,9 @@
 import { createClient } from '@/lib/supabase/server';
 import { csvRow } from '@/lib/csv';
+import { requireArea } from '@/lib/guard';
 export async function POST(request: Request) {
   if (request.headers.get('origin') !== new URL(request.url).origin) return new Response('Invalid origin',{status:403});
+  await requireArea('governance');
   const f=await request.formData();
   const client=await createClient();
   const result=f.get('request') ? await client.rpc('admin_export_government_request',{p_id:f.get('request')}) :

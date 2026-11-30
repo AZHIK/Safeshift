@@ -1,3 +1,5 @@
+import { friendlyError } from '@/lib/errors';
+import { FormDialog } from '@/components/modal';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -68,7 +70,7 @@ export default async function PricingPlanPage({
     return (
       <>
         <PageHeader title="Pricing plan" />
-        <div className="notice notice-error">{error.message}</div>
+        <div className="notice notice-error">{friendlyError(error.message)}</div>
       </>
     );
   }
@@ -177,7 +179,12 @@ export default async function PricingPlanPage({
         <div className="section-stack">
           <div className="card card-pad">
             <h2 className="card-title">Plan details</h2>
-            <form action={updatePricingPlanAction} className="form" style={{ marginTop: 12 }}>
+            <p className="card-sub">
+              <strong>{plan.name}</strong> · {plan.is_active ? 'Active' : 'Inactive'}
+              {plan.description ? <><br />{plan.description}</> : null}
+            </p>
+            <FormDialog buttonClassName="btn" title="Edit plan details" trigger="Edit plan details">
+            <form action={updatePricingPlanAction} className="form">
               <input type="hidden" name="plan_id" value={plan.id} />
               <label className="field">
                 Name
@@ -198,6 +205,7 @@ export default async function PricingPlanPage({
                 Save details
               </button>
             </form>
+            </FormDialog>
           </div>
 
           <div className="card card-pad">

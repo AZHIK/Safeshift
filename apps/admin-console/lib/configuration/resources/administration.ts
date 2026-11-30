@@ -7,6 +7,8 @@
  * database functions (see migration 0132).
  */
 
+import { attachProfiles } from '@/lib/profile-summaries';
+
 import type { ConfigResource } from '../types';
 
 export const adminRolesResource: ConfigResource = {
@@ -21,8 +23,10 @@ export const adminRolesResource: ConfigResource = {
   countryScoped: true,
   softDelete: true,
   selectSpec:
-    'id, profile_id, role_name, country_id, city_id, is_active, granted_by, granted_at, expires_at, revoked_at, revoked_reason, created_at, updated_at, profiles(id, full_name, display_name, email), countries(name, iso_code), cities(name)',
-  augment: async (rows) => {
+    'id, profile_id, role_name, country_id, city_id, is_active, granted_by, granted_at, expires_at, revoked_at, revoked_reason, created_at, updated_at, countries(name, iso_code), cities(name)',
+  // The person is read through the logged profile function, not embedded.
+  augment: async (rows, ctx) => {
+    await attachProfiles(ctx.client, rows);
     for (const row of rows) {
       const country = row.countries as { name?: string } | null;
       const city = row.cities as { name?: string } | null;
@@ -31,8 +35,12 @@ export const adminRolesResource: ConfigResource = {
       else row.scope = 'All countries';
     }
   },
+  augmentRecord: async (row, ctx) => {
+    await attachProfiles(ctx.client, [row]);
+    if (row.profiles_name) row.profile_label = row.profiles_name;
+  },
   columns: [
-    { key: 'profile_name', label: 'Profile', sortable: true },
+    { key: 'profiles_name', label: 'Profile' },
     { key: 'role_name', label: 'Role' },
     { key: 'scope', label: 'Scope' },
     { key: 'granted_at', label: 'Granted', kind: 'date' },

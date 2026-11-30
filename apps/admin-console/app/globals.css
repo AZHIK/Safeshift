@@ -596,9 +596,31 @@ textarea.input {
   .shell {
     grid-template-columns: 1fr;
   }
+  /* The menu becomes one short bar at the top; the page title and the
+     urgent work follow directly below it. Account and sign out are in
+     All tools. */
   .sidebar {
-    position: static;
+    position: sticky;
+    top: 0;
+    z-index: 20;
     height: auto;
+    padding: 10px 16px;
+    gap: 8px;
+  }
+  .brand {
+    padding: 0;
+  }
+  .brand-sub,
+  .sidebar-footer {
+    display: none;
+  }
+  .main-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .main-nav .nav-link {
+    padding: 7px 10px;
   }
   .main {
     padding: 20px 16px 48px;
@@ -619,91 +641,18 @@ textarea.input {
    filter bar, the modal and drawer dialogs, and the table actions.
    ========================================================================== */
 
-.nav-link-config {
-  padding-left: 24px;
-  font-size: 12.5px;
-  color: #b6c9e0;
-}
-
 .config-layout {
-  display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
-  gap: 22px;
-  align-items: start;
-}
-.config-subnav {
-  position: sticky;
-  top: 22px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 14px 12px;
-  max-height: calc(100vh - 60px);
-  overflow-y: auto;
-}
-.config-subnav-group + .config-subnav-group {
-  margin-top: 14px;
-}
-.config-subnav-label {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #718ba8;
-  padding: 4px 8px 6px;
-}
-.config-subnav-row {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
+  gap: 12px;
 }
-.config-subnav-link {
-  flex: 1 1 auto;
-  display: block;
-  padding: 7px 9px;
-  border-radius: 9px;
-  font-size: 12.5px;
-  color: #34465c;
-}
-.config-subnav-link:hover {
-  background: var(--surface-2);
-}
-.config-subnav-link.active {
-  background: var(--brand-soft);
+.breadcrumb a {
   color: var(--brand-dark);
-  font-weight: 650;
+  font-weight: 600;
+  font-size: 13px;
 }
-.config-subnav-toggle {
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--muted);
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  cursor: pointer;
-  line-height: 1;
-  flex: 0 0 auto;
-}
-.config-subnav-children {
-  padding: 2px 0 4px 14px;
-  border-left: 1px solid var(--line);
-  margin-left: 12px;
-}
-.config-subnav-child {
-  display: block;
-  padding: 5px 9px;
-  border-radius: 8px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.config-subnav-child:hover {
-  background: var(--surface-2);
-  color: var(--ink);
-}
-.config-subnav-child.active {
-  background: var(--brand-soft);
-  color: var(--brand-dark);
-  font-weight: 650;
+.breadcrumb a::before {
+  content: '← ';
 }
 
 .config-content {
@@ -1133,13 +1082,6 @@ textarea.input {
 }
 
 @media (max-width: 1180px) {
-  .config-layout {
-    grid-template-columns: 1fr;
-  }
-  .config-subnav {
-    position: static;
-    max-height: none;
-  }
   .config-split {
     grid-template-columns: 1fr;
   }
@@ -1277,3 +1219,383 @@ td.col-actions {
   flex-direction: column;
   gap: 6px;
 }
+
+/* A dropdown with a "+" beside it to add a new choice. */
+.select-with-add {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.select-with-add > .input,
+.select-with-add > select,
+.select-with-add > .reference-select {
+  flex: 1;
+  min-width: 0;
+}
+.quick-create-btn {
+  flex: none;
+  width: 36px;
+  padding-left: 0;
+  padding-right: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+.quick-create-more > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+/* ==========================================================================
+   Main menu, All tools and Home
+   ========================================================================== */
+
+.main-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.main-nav .nav-link {
+  font-size: 14px;
+  font-weight: 550;
+}
+.main-nav .nav-link[aria-current='page'] {
+  background: rgba(47, 140, 255, 0.22);
+  color: #fff;
+  box-shadow: inset 3px 0 0 #2f8cff;
+}
+.nav-link:focus-visible,
+.brand:focus-visible,
+.tools-link:focus-visible,
+.filter-chip:focus-visible,
+.count-link:focus-visible {
+  outline: 2px solid #2f8cff;
+  outline-offset: 2px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.filter-chip:hover {
+  background: var(--surface-2);
+}
+.filter-chip[aria-pressed='true'],
+.filter-chip[aria-current='page'] {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand-dark);
+  font-weight: 650;
+}
+
+.tools {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tools-search .input {
+  max-width: 480px;
+}
+.tools-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tools-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.tools-sections .card {
+  margin-top: 0;
+}
+.tools-links {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tools-link {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--brand-dark);
+}
+.tools-link:hover {
+  background: var(--brand-soft);
+}
+.tools-account {
+  margin-top: 16px;
+}
+
+.section-title {
+  font-size: 13px;
+  margin: 0 0 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.count-links {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.count-link {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.count-link:hover {
+  border-color: var(--brand);
+}
+.count-value {
+  font-size: 20px;
+  font-weight: 750;
+}
+.count-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+.count-urgent {
+  border-color: var(--red);
+  background: var(--red-soft);
+}
+.count-urgent .count-value,
+.count-urgent .count-label {
+  color: var(--red);
+}
+
+.attention-section + .attention-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.attention-heading {
+  font-size: 14px;
+  margin: 12px 0 8px;
+}
+.attention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.attention-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.attention-item:target,
+.attention-urgent {
+  border-color: #f3b4b4;
+  background: var(--red-soft);
+}
+.attention-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.attention-title a {
+  color: var(--brand-dark);
+  font-weight: 600;
+}
+.attention-detail {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.attention-more {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--brand-dark);
+}
+.attention-failed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* A row's main action, then its ⋮ menu. */
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.row-actions form {
+  margin: 0;
+}
+th.col-actions,
+td.col-actions {
+  width: auto;
+  white-space: nowrap;
+}
+tr.row-selected td,
+tr:target td {
+  background: var(--brand-soft);
+}
+tr:focus {
+  outline: none;
+}
+
+.text-danger {
+  color: var(--red);
+  font-weight: 600;
+}
+
+/* Who can read a ticket message. */
+.audience {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.audience legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.audience-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.audience-option:has(input:checked) {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.audience-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--brand-dark);
+}
+.audience-note.audience-staff {
+  color: var(--amber);
+  font-weight: 650;
+}
+.input-staff {
+  background: var(--amber-soft);
+  border-color: #f0dc9e;
+}
+.btn-staff {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: #fff;
+}
+
+.refund-paid {
+  gap: 4px;
+}
+.ticket-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (max-width: 820px) {
+  /* Keep each row's main action in view while the table scrolls sideways. */
+  td.col-actions,
+  th.col-actions {
+    position: sticky;
+    right: 0;
+    background: var(--surface);
+    box-shadow: -8px 0 8px -8px rgba(15, 23, 42, 0.25);
+  }
+  th.col-actions {
+    background: var(--surface-2);
+  }
+  .attention-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .attention-item .btn,
+  .attention-item .row-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* ==========================================================================
+   Add and edit dialogs
+   ========================================================================== */
+
+/* A full page shown as a dialog: the dialog already carries the title. */
+.route-modal .page-title {
+  display: none;
+}
+.route-modal .page-head {
+  margin-bottom: 10px;
+}
+.route-modal .page-actions {
+  display: none;
+}
+.route-modal .card {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  margin-top: 0;
+}
+.dialog-form .card {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.dialog-body {
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+}
+@media (max-width: 820px) {
+  .dialog-backdrop {
+    padding: 0;
+  }
+  .dialog,
+  .dialog-wide {
+    width: 100%;
+    min-height: 100vh;
+    border-radius: 0;
+  }
+  .dialog-body {
+    max-height: none;
+  }
+}
+
+.temp-password {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  border: 1px solid #f0dc9e;
+  user-select: all;
+}
+.list-limit-note { margin: 0 0 8px; }

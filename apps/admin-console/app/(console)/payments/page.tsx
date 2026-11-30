@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/errors';
 import Link from 'next/link';
 
 import { DataTable } from '@/components/data-table';
@@ -90,12 +91,12 @@ export default async function PaymentsPage({
     <>
       <PageHeader records={['payments']} title="Payments" description="Charges and refunds. Open a charge to refund it." />
       <Notice searchParams={params} />
-      {error ? <div className="notice notice-error">{error.message}</div> : null}
+      {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
 
       {open.length > 0 ? (
-        <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card" id="refunds-waiting" style={{ marginBottom: 16 }}>
           <div className="card-pad" style={{ paddingBottom: 0 }}>
-            <h2 className="card-title">Refunds waiting to complete ({open.length})</h2>
+            <h2 className="card-title">Refunds waiting for payment ({open.length})</h2>
             <p className="card-sub">
               Processing refunds the provider has not confirmed, including refunds started by cancellations. Mark them
               paid with the transfer reference, or cancel them to return the clawbacks.
@@ -111,12 +112,12 @@ export default async function PaymentsPage({
               </span>,
             ])}
             actions={open.map((r) => (
-              <RecordActions
-                key={r.id}
-                table="refunds"
-                id={r.id}
-                items={[{ kind: 'link', label: 'Resolve', href: `/payments/${r.payment_id}` }]}
-              />
+              <div className="row-actions" key={r.id}>
+                <Link className="btn btn-sm btn-primary" href={`/payments/${r.payment_id}?refund=${r.id}#refund-${r.id}`}>
+                  Open refund
+                </Link>
+                <RecordActions generic="view" table="refunds" id={r.id} />
+              </div>
             ))}
           />
         </div>
@@ -151,6 +152,7 @@ export default async function PaymentsPage({
           empty="No payments match these filters."
           actions={rows.map((p) => (
             <RecordActions
+              generic="view"
               key={p.id}
               table="payments"
               id={p.id}

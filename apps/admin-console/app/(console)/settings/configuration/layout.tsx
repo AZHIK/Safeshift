@@ -1,36 +1,17 @@
-import { ConfigurationNav } from '@/components/configuration/configuration-nav';
-import { getCallerPermissions } from '@/lib/configuration/guard';
-import { CONFIGURATION_GROUPS } from '@/lib/configuration/resources';
+import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * The shell of the Configuration section.
- *
- * The sub-navigation is filtered by permission on the server, so an
- * administrator only ever sees the pages they are allowed to open.
+ * The frame of every setup page. The pages are listed in All tools, under
+ * Settings, so there is no second menu here: one link leads back to that list.
  */
-export default async function ConfigurationLayout({ children }: { children: React.ReactNode }) {
-  const caller = await getCallerPermissions();
-
-  const groups = CONFIGURATION_GROUPS.map((group) => ({
-    ...group,
-    items: group.items
-      .filter((item) => caller.permissions.has(item.permission))
-      .map((item) =>
-        item.children
-          ? {
-              ...item,
-              children: item.children.filter((child) => caller.permissions.has(child.permission)),
-            }
-          : item,
-      )
-      .filter((item) => !item.children || item.children.length > 0),
-  })).filter((group) => group.items.length > 0);
-
+export default function ConfigurationLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="config-layout">
-      <ConfigurationNav groups={groups} />
+      <nav aria-label="Breadcrumb" className="breadcrumb">
+        <Link href="/tools?group=settings">All tools · Settings</Link>
+      </nav>
       <div className="config-content">{children}</div>
     </div>
   );

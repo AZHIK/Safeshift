@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -21,7 +22,16 @@ export type MenuItem =
   | { kind: 'button'; label: string; onSelect: () => void; danger?: boolean };
 
 /** The ⋮ button at the end of a table row, opening that row's actions. */
-export function RowMenu({ items, label = 'Actions' }: { items: MenuItem[]; label?: string }) {
+export function RowMenu({
+  items,
+  label = 'Actions',
+  text,
+}: {
+  items: MenuItem[];
+  label?: string;
+  /** Visible button text, for a menu that is not a ⋮ row menu (e.g. "More actions"). */
+  text?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<Extract<MenuItem, { kind: 'form' }> | null>(null);
   const [position, setPosition] = useState({ top: 0, right: 0 });
@@ -74,14 +84,14 @@ export function RowMenu({ items, label = 'Actions' }: { items: MenuItem[]; label
       <button
         ref={button}
         type="button"
-        className="row-menu-button"
-        aria-label={label}
+        className={text ? 'btn' : 'row-menu-button'}
+        aria-label={text ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={toggle}
       >
-        <span aria-hidden="true">⋮</span>
+        {text ? <>{text} ▾</> : <span aria-hidden="true">⋮</span>}
       </button>
       {open && typeof document !== 'undefined'
         ? createPortal(
@@ -98,9 +108,16 @@ export function RowMenu({ items, label = 'Actions' }: { items: MenuItem[]; label
               {items.map((item) => {
                 if (item.kind === 'link') {
                   return (
-                    <a key={item.label} role="menuitem" className="row-menu-item" href={item.href}>
+                    // A Next link, so add and edit pages open as a dialog over the list.
+                    <Link
+                      className="row-menu-item"
+                      href={item.href}
+                      key={item.label}
+                      onClick={() => setOpen(false)}
+                      role="menuitem"
+                    >
                       {item.label}
-                    </a>
+                    </Link>
                   );
                 }
                 if (item.kind === 'button') {

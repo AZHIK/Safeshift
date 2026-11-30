@@ -1,7 +1,17 @@
+import type { Metadata } from 'next';
+
 import { createAnonClient } from '@/lib/supabase/anon';
 import { formatDate, titleize } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
+
+// The link carries a secret token: keep it out of search engines and out of
+// the Referer sent to any other site.
+export const metadata: Metadata = {
+  title: 'Shared trip',
+  robots: { index: false, follow: false },
+  referrer: 'no-referrer',
+};
 
 type Snapshot = {
   job_id?: string;

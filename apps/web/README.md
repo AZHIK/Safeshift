@@ -25,8 +25,19 @@ The app runs at <http://localhost:3000>.
 cp apps/web/.env.example apps/web/.env.local
 ```
 
-Use the local Supabase URL and anon key printed by `pnpm db:start`. Never put the
-`service_role` key in a `NEXT_PUBLIC_*` variable.
+For a hosted project, set these in `apps/web/.env.local`:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-or-publishable-key>
+```
+
+Both values are under **Project Settings → API** in the Supabase dashboard.
+`scripts/sync-dart-defines.sh` does not write this file, so update it yourself
+when you switch projects. See
+[Web app and admin console against a hosted Supabase project](../../README.md#web-app-and-admin-console-against-a-hosted-supabase-project).
+
+Never put the `service_role` key in a `NEXT_PUBLIC_*` variable.
 
 ## Commands
 

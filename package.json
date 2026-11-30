@@ -27,6 +27,8 @@
     "catalog:icons:dry-run": "bash scripts/upload-catalog-icons.sh --dry-run",
     "creds:sync": "bash scripts/sync-dart-defines.sh",
     "creds:check": "bash scripts/sync-dart-defines.sh --check",
+    "mobile:customer": "bash scripts/run-mobile.sh customer",
+    "mobile:driver": "bash scripts/run-mobile.sh driver",
     "flutter:get": "melos bootstrap",
     "flutter:analyze": "melos run analyze",
     "flutter:test": "melos run test --no-select",

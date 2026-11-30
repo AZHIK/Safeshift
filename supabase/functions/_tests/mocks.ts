@@ -81,6 +81,10 @@ class QueryBuilder {
     return this;
   }
 
+  ilike(column: string, value: unknown): this {
+    this.filters.push([`~${column}`, value]);
+    return this;
+  }
   or(expression: string): this {
     this.filters.push(['or', expression]);
     return this;

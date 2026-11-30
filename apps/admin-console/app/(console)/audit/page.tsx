@@ -1,3 +1,5 @@
+import { friendlyError } from '@/lib/errors';
+import { ListLimitNote } from '@/components/list-limit-note';
 import { DataTable } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
 import { requireArea } from '@/lib/guard';
@@ -32,10 +34,11 @@ export default async function AuditPage() {
   return (
     <>
       <PageHeader records={['audit']}
-        title="Audit log"
-        description="Immutable admin action trail. Verification decisions, pricing changes, refunds, and account interventions are recorded here."
+        title="Change history"
+        description="Every staff action, newest first. Entries cannot be changed. Verification decisions, pricing changes, refunds, and account interventions are recorded here."
       />
-      {error ? <div className="notice notice-error">{error.message}</div> : null}
+      {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
+      <ListLimitNote count={(data ?? []).length} limit={200} noun="changes" records="audit" />
       <div className="card">
         <DataTable
           columns={['When', 'Admin', 'Role', 'Action', 'Entity', 'Permission', 'IP']}

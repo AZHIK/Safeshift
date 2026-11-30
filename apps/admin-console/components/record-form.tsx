@@ -1,6 +1,6 @@
 import { searchReferenceAction } from '@/app/(console)/data/actions';
 import { ReferenceSelect } from '@/components/reference-select';
-import { fieldLabel, formValue, inputKind, type RecordColumn } from '@/lib/data-records';
+import { fieldLabel, formValue, inputKind, isSystemColumn, type RecordColumn } from '@/lib/record-fields';
 import { titleize } from '@/lib/format';
 import type { ReferenceChoices } from '@/lib/record-labels';
 
@@ -23,7 +23,9 @@ export function RecordFields({
   return (
     <>
       {columns.map((column) => {
-        if (column.is_generated) return null;
+        // Generated keys, event times, "who did it" and counters are filled
+        // by the database; the key of an existing row is still shown, locked.
+        if (isSystemColumn(column) && !(mode === 'edit' && column.is_primary_key)) return null;
         const name = `f:${column.column_name}`;
         const id = `field-${column.column_name}`;
         const value = formValue(values[column.column_name]);

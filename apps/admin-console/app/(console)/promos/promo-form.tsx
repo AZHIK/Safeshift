@@ -13,6 +13,8 @@ import {
   type RuleType,
 } from '@/lib/promos/promo';
 
+import { QuickAddButton } from '@/components/quick-create';
+
 import { savePromoAction } from './actions';
 
 type Option = { id: string; name: string };
@@ -40,7 +42,7 @@ const show = (n: number | null) => (n === null || Number.isNaN(n) ? '' : String(
 export function PromoFormClient({
   promoId,
   initial,
-  lookups,
+  lookups: loaded,
   codeLocked,
 }: {
   promoId: string | null;
@@ -50,6 +52,20 @@ export function PromoFormClient({
   codeLocked: boolean;
 }) {
   const router = useRouter();
+  // Choices added from this form with the "+" buttons, shown with the loaded ones.
+  const [added, setAdded] = useState<PromoLookups>({ countries: [], cities: [], vehicleTypes: [], cargoTypes: [], zones: [] });
+  const lookups = useMemo(() => {
+    const merge = <T extends Option>(base: T[], extra: T[]) => [...base, ...extra.filter((e) => !base.some((b) => b.id === e.id))];
+    return {
+      countries: merge(loaded.countries, added.countries),
+      cities: merge(loaded.cities, added.cities),
+      vehicleTypes: merge(loaded.vehicleTypes, added.vehicleTypes),
+      cargoTypes: merge(loaded.cargoTypes, added.cargoTypes),
+      zones: merge(loaded.zones, added.zones),
+    };
+  }, [loaded, added]);
+  const addChoice = <K extends keyof PromoLookups>(key: K, option: PromoLookups[K][number]) =>
+    setAdded((current) => ({ ...current, [key]: [...current[key], option] }));
   const [form, setForm] = useState<PromoForm>(initial);
   const [touched, setTouched] = useState(false);
   const [serverErrors, setServerErrors] = useState<string[]>([]);
@@ -84,6 +100,17 @@ export function PromoFormClient({
     });
   }
 
+  const TARGET_TABLES = {
+    applicable_city_ids: 'cities',
+    applicable_vehicle_type_ids: 'vehicle_types',
+    applicable_cargo_type_ids: 'cargo_types',
+  } as const;
+  const TARGET_LOOKUPS = {
+    applicable_city_ids: 'cities',
+    applicable_vehicle_type_ids: 'vehicleTypes',
+    applicable_cargo_type_ids: 'cargoTypes',
+  } as const;
+
   const targetList = (
     title: string,
     key: 'applicable_vehicle_type_ids' | 'applicable_city_ids' | 'applicable_cargo_type_ids',
@@ -91,7 +118,18 @@ export function PromoFormClient({
   ) => (
     <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
       <legend>{title}</legend>
-      <span className="small muted">{form[key].length === 0 ? 'All' : `${form[key].length} selected`}</span>
+      <span className="inline" style={{ justifyContent: 'space-between', gap: 8 }}>
+        <span className="small muted">{form[key].length === 0 ? 'All' : `${form[key].length} selected`}</span>
+        <QuickAddButton
+          table={TARGET_TABLES[key]}
+          onCreated={(o) => {
+            const lookup = TARGET_LOOKUPS[key];
+            if (lookup === 'cities') addChoice('cities', { id: o.value, name: o.label, country_id: form.country_id });
+            else addChoice(lookup, { id: o.value, name: o.label });
+            set({ [key]: [...form[key].filter((x) => x !== o.value), o.value] } as Partial<PromoForm>);
+          }}
+        />
+      </span>
       <div style={{ maxHeight: 160, overflow: 'auto' }}>
         {options.map((o) => (
           <label key={o.id} className="field-check">
@@ -264,18 +302,27 @@ export function PromoFormClient({
         <div className="form-grid" style={{ marginTop: 8 }}>
           <label className="field">
             Country
-            <select
-              className="input"
-              value={form.country_id}
-              onChange={(e) => set({ country_id: e.target.value, applicable_city_ids: [] })}
-            >
-              <option value="">All countries</option>
-              {lookups.countries.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <span className="select-with-add">
+              <select
+                className="input"
+                value={form.country_id}
+                onChange={(e) => set({ country_id: e.target.value, applicable_city_ids: [] })}
+              >
+                <option value="">All countries</option>
+                {lookups.countries.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <QuickAddButton
+                table="countries"
+                onCreated={(o) => {
+                  addChoice('countries', { id: o.value, name: o.label });
+                  set({ country_id: o.value, applicable_city_ids: [] });
+                }}
+              />
+            </span>
           </label>
           {targetList('Cities', 'applicable_city_ids', cities)}
           {targetList('Vehicle types', 'applicable_vehicle_type_ids', lookups.vehicleTypes)}
@@ -328,12 +375,21 @@ export function PromoFormClient({
               {kind?.input === 'zone' ? (
                 <label className="field" style={{ flex: 1 }}>
                   Zone
-                  <select className="input" value={rule.value} onChange={(e) => update({ value: e.target.value })}>
-                    <option value="">Choose…</option>
-                    {lookups.zones.map((z) => (
-                      <option key={z.id} value={z.id}>{z.name}</option>
-                    ))}
-                  </select>
+                  <span className="select-with-add">
+                    <select className="input" value={rule.value} onChange={(e) => update({ value: e.target.value })}>
+                      <option value="">Choose…</option>
+                      {lookups.zones.map((z) => (
+                        <option key={z.id} value={z.id}>{z.name}</option>
+                      ))}
+                    </select>
+                    <QuickAddButton
+                      table="service_zones"
+                      onCreated={(o) => {
+                        addChoice('zones', { id: o.value, name: o.label });
+                        update({ value: o.value });
+                      }}
+                    />
+                  </span>
                 </label>
               ) : null}
               {kind?.input === 'day' ? (

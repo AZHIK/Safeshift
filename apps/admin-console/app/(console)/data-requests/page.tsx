@@ -1,3 +1,5 @@
+import { friendlyError } from '@/lib/errors';
+import { ListLimitNote } from '@/components/list-limit-note';
 import { updateDataRequestAction } from '@/app/actions/admin';
 import { DataTable } from '@/components/data-table';
 import { Notice } from '@/components/notice';
@@ -37,7 +39,8 @@ export default async function DataRequestsPage({
         description="Privacy export, deletion, rectification, and processing-restriction requests. Identity verification is required before delivery."
       />
       <Notice searchParams={params} />
-      {error ? <div className="notice notice-error">{error.message}</div> : null}
+      {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
+      <ListLimitNote count={(data ?? []).length} limit={100} noun="requests" records="data-requests" />
       <div className="card">
         <DataTable
           columns={['Request', 'Requester', 'Type', 'Status', 'Requested', 'Assigned']}

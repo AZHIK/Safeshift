@@ -4,6 +4,7 @@ import { DataTable } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
 import { accountItems, RecordActions } from '@/components/record-actions';
 import { StatusBadge } from '@/components/status-badge';
+import { hasPermission } from '@/lib/configuration/guard';
 import { requireArea } from '@/lib/guard';
 import { formatDate, shortId, titleize } from '@/lib/format';
 import { createClient } from '@/lib/supabase/server';
@@ -16,6 +17,7 @@ export default async function UsersPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   await requireArea('users');
+  const canAddStaff = await hasPermission('manage_admins');
   const params = await searchParams;
   const query = (params.q ?? '').trim();
   const supabase = await createClient();
@@ -26,8 +28,15 @@ export default async function UsersPage({
   return (
     <>
       <PageHeader records={['users','blocked-users','rating-reports']}
-        title="Users"
+        title="People"
         description="Search customers, drivers, business contacts, and staff. Leave the search blank for the most recent accounts."
+        actions={
+          canAddStaff ? (
+            <Link className="btn btn-primary" href="/staff">
+              Add staff member
+            </Link>
+          ) : undefined
+        }
       />
       <form className="card card-pad form-row" method="get" style={{ marginBottom: 16 }}>
         <div className="field" style={{ flex: 1 }}>

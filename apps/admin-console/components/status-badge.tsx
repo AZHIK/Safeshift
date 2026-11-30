@@ -29,7 +29,18 @@ const tones: Record<string, string> = {
   low: 'blue',
 };
 
-export function StatusBadge({ value }: { value: unknown }) {
+/** Plain words for statuses whose stored name does not read well. */
+const labels: Record<string, string> = {
+  waiting_customer: 'Waiting for the customer',
+  in_progress: 'In progress',
+};
+
+export function statusLabel(value: unknown): string {
   const text = String(value ?? 'unknown');
-  return <span className={`badge badge-${tones[text] ?? 'blue'}`}>{titleize(text)}</span>;
+  return labels[text] ?? titleize(text);
+}
+
+export function StatusBadge({ value, label }: { value: unknown; label?: string }) {
+  const text = String(value ?? 'unknown');
+  return <span className={`badge badge-${tones[text] ?? 'blue'}`}>{label ?? statusLabel(text)}</span>;
 }

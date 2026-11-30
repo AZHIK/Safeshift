@@ -31,13 +31,31 @@ flutter pub get
 dart run build_runner build --delete-conflicting-outputs
 flutter analyze
 flutter test
-flutter run --dart-define=ENV=dev
 ```
 
-Configuration is compile-time through `--dart-define`; the app does not read
-`.env` files at runtime. See
-`docs/architecture/0017-phase-8-client-integration.md` for staging and
-production launch commands.
+## Environment and running
+
+Configuration is compile-time through dart-defines; the app does not read
+`.env` files at runtime. Plain `flutter run` with no defines quietly connects
+to a local Supabase stack and uses browser-based Google sign-in.
+
+To run against a hosted Supabase project with Google sign-in, Firebase push and
+Maps configured:
+
+1. Fill in the client-safe section of `supabase/functions/.env.local`
+   (`ENV=staging`, Supabase URL and anon key, Google client IDs, Firebase and
+   Maps keys).
+2. From the repo root, run:
+
+   ```sh
+   pnpm mobile:customer                    # or: pnpm mobile:customer -- -d <device-id>
+   ```
+
+The launcher regenerates `dart_defines.local.json` and
+`ios/Flutter/Secrets.xcconfig`, warns about anything missing, and runs
+`flutter run --dart-define-from-file=dart_defines.local.json`. For release
+builds, IDE launches and the Android SHA-1 setup Google sign-in needs, see
+[Mobile apps against a hosted Supabase project](../../README.md#mobile-apps-against-a-hosted-supabase-project).
 
 **Note:** download the Poppins font files into `assets/fonts/` before building
 — see the `fonts` section in `pubspec.yaml`.

@@ -5,12 +5,21 @@ export function DataTable({
   rows,
   actions,
   empty = 'No records found.',
+  rowIds,
+  selectedId,
 }: {
   columns: string[];
   rows: ReactNode[][];
-  /** The ⋮ menu for each row, rendered in a final "Actions" column. */
+  /**
+   * The row's main action and its ⋮ menu, in a final column that stays in
+   * view when the table scrolls sideways on a narrow screen.
+   */
   actions?: ReactNode[];
   empty?: string;
+  /** An id for each row, so a link or a redirect can land on it (#id). */
+  rowIds?: (string | undefined)[];
+  /** The row to highlight, e.g. the one the person just acted on. */
+  selectedId?: string;
 }) {
   if (rows.length === 0) {
     return <div className="table-empty">{empty}</div>;
@@ -32,7 +41,12 @@ export function DataTable({
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={index}>
+            <tr
+              className={rowIds?.[index] && rowIds[index] === selectedId ? 'row-selected' : undefined}
+              id={rowIds?.[index]}
+              key={index}
+              tabIndex={rowIds?.[index] ? -1 : undefined}
+            >
               {row.map((cell, cellIndex) => (
                 <td key={cellIndex}>{cell}</td>
               ))}

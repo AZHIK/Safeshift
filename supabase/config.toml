@@ -502,6 +502,9 @@ verify_jwt = false
 [functions.payment-refund]
 verify_jwt = false
 
+[functions.admin-staff-create]
+verify_jwt = false
+
 [functions.payout-execute]
 verify_jwt = false
 

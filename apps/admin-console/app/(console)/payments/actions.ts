@@ -75,12 +75,18 @@ export async function completeRefundAction(formData: FormData) {
   const back = UUID_RE.test(paymentId) ? `/payments/${paymentId}` : '/payments';
   if (!UUID_RE.test(refundId)) go(back, 'error', 'Missing or invalid refund.');
   const reference = field(formData, 'reference');
-  if (reference.length < 3) go(back, 'error', 'Enter the transfer reference that proves the refund was paid.');
+  if (reference.length < 3) {
+    // Shown beside the reference field of this refund, which stays in view.
+    redirect(
+      `${back}?refund=${refundId}&field=reference&error=${encodeURIComponent('Enter the transfer reference from your payment receipt.')}#refund-${refundId}`,
+    );
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('admin_complete_refund', { p_refund_id: refundId, p_reference: reference });
   if (error) go(back, 'error', error.message);
   revalidatePath('/payments', 'layout');
+  revalidatePath('/dashboard');
   go(back, 'ok', 'Refund marked as paid.');
 }
 
@@ -98,5 +104,6 @@ export async function failRefundAction(formData: FormData) {
   const { error } = await supabase.rpc('admin_fail_refund', { p_refund_id: refundId, p_reason: reason });
   if (error) go(back, 'error', error.message);
   revalidatePath('/payments', 'layout');
+  revalidatePath('/dashboard');
   go(back, 'ok', 'Refund cancelled. The driver and platform clawbacks were returned.');
 }

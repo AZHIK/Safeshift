@@ -51,6 +51,26 @@ export const refundSchema = z.object({
   refund_type: z.enum(['full', 'partial']).default('partial'),
 });
 
+/** A new staff account for the admin console (admin-staff-create). */
+export const staffCreateSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  full_name: z.string().trim().min(2).max(120),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+[1-9][0-9]{7,14}$/, 'Use the international format, for example +255712345678')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  role_name: z.string().trim().regex(/^[a-z][a-z0-9_]{1,63}$/),
+  country_id: optionalUuid,
+  city_id: optionalUuid,
+  expires_at: z
+    .string()
+    .datetime({ offset: true })
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+});
+
 export const smsSchema = z.object({
   to: z.string().trim().min(7).max(32).optional(),
   profile_id: optionalUuid,

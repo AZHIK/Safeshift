@@ -386,7 +386,7 @@ export default async function DriverDetailPage({
             </div>
           </div>
 
-          <div className="card card-pad">
+          <div className="card card-pad" id="documents" tabIndex={-1}>
             <h2 className="card-title">Driver documents</h2>
             <p className="card-sub">
               Identity and licence papers. Files are private; the links below expire after ten
@@ -522,12 +522,13 @@ export default async function DriverDetailPage({
                           <input type="hidden" name="request_id" value={request.id} />
                           <input type="hidden" name="return_to" value={`/drivers/${id}`} />
                           <input
+                            aria-label="Note for staff (optional)"
                             className="input"
                             name="notes"
-                            placeholder="Approval note (optional)"
+                            placeholder="Note for staff (optional)"
                           />
                           <button className="btn btn-primary btn-sm" type="submit">
-                            Approve
+                            Approve request
                           </button>
                         </form>
                         <form
@@ -537,14 +538,20 @@ export default async function DriverDetailPage({
                         >
                           <input type="hidden" name="request_id" value={request.id} />
                           <input type="hidden" name="return_to" value={`/drivers/${id}`} />
-                          <input
+                          <label className="field small" htmlFor={`reason-${request.id}`}>
+                            Why are you rejecting this request? The applicant will see your
+                            answer.
+                          </label>
+                          <textarea
                             className="input"
+                            id={`reason-${request.id}`}
                             name="reason"
-                            placeholder="Rejection reason (required)"
                             required
+                            minLength={3}
+                            rows={2}
                           />
                           <button className="btn btn-danger btn-sm" type="submit">
-                            Reject
+                            Reject request
                           </button>
                         </form>
                       </>

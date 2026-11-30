@@ -1,3 +1,4 @@
+import { ListLimitNote } from '@/components/list-limit-note';
 import Link from 'next/link';
 
 import { DataTable } from '@/components/data-table';
@@ -5,6 +6,7 @@ import { PageHeader } from '@/components/page-header';
 import { StatusBadge } from '@/components/status-badge';
 import { requireArea } from '@/lib/guard';
 import { formatDate, formatMoney, shortId, titleize } from '@/lib/format';
+import { loadEntityNames } from '@/lib/record-labels';
 import { createClient } from '@/lib/supabase/server';
 import { RecordActions } from '@/components/record-actions';
 
@@ -28,6 +30,10 @@ export default async function JobsPage({
     .limit(100);
   if (status) query = query.eq('status', status);
   const { data, error } = await query;
+  const names = await loadEntityNames({
+    profiles: (data ?? []).flatMap((job) => [job.customer_id, job.driver_id]),
+  });
+  const person = (id: string | null) => (id ? (names.profiles?.[id] ?? shortId(id)) : '—');
 
   return (
     <>
@@ -68,7 +74,8 @@ export default async function JobsPage({
           Filter
         </button>
       </form>
-      {error ? <div className="notice notice-error">{error.message}</div> : null}
+      {error ? <div className="notice notice-error">Could not load jobs. Try again.</div> : null}
+      <ListLimitNote count={(data ?? []).length} limit={100} noun="jobs" records="jobs" />
       <div className="card">
         <DataTable
           columns={['Job', 'Status', 'Customer', 'Driver', 'Fare', 'Created', 'Completed']}
@@ -77,12 +84,16 @@ export default async function JobsPage({
               {shortId(job.id)}
             </Link>,
             <StatusBadge key="s" value={job.status} />,
-            <span className="mono small" key="c">
-              {shortId(job.customer_id)}
-            </span>,
-            <span className="mono small" key="d">
-              {shortId(job.driver_id)}
-            </span>,
+            job.customer_id ? (
+              <Link key="c" href={`/users/${job.customer_id}`}>{person(job.customer_id)}</Link>
+            ) : (
+              '—'
+            ),
+            job.driver_id ? (
+              <Link key="d" href={`/drivers/${job.driver_id}`}>{person(job.driver_id)}</Link>
+            ) : (
+              <span className="small muted" key="d">Not assigned</span>
+            ),
             formatMoney(job.final_amount, job.final_currency_code ?? 'TZS'),
             <span className="small muted" key="cr">
               {formatDate(job.created_at)}

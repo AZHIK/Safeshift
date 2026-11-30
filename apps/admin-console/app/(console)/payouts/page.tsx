@@ -1,3 +1,5 @@
+import { friendlyError } from '@/lib/errors';
+import { FormDialog } from '@/components/modal';
 import Link from 'next/link';
 
 import { DataTable } from '@/components/data-table';
@@ -77,7 +79,7 @@ export default async function PayoutsPage({
     <>
       <PageHeader records={['payouts', 'transfers']} title="Payouts" description="Driver settlements. Build a batch for a period, review it, then pay." />
       <Notice searchParams={params} />
-      {batchError ? <div className="notice notice-error">{batchError.message}</div> : null}
+      {batchError ? <div className="notice notice-error">{friendlyError(batchError.message)}</div> : null}
 
       <div className="split">
         <div className="section-stack">
@@ -145,7 +147,12 @@ export default async function PayoutsPage({
             Collects every driver&apos;s net earnings from completed, unrefunded jobs in the period. Each driver and period
             can only be paid once.
           </p>
-          <form action={createPayoutBatchAction} className="form" style={{ marginTop: 8 }}>
+          <FormDialog
+            description="Collects every driver's net earnings from completed, unrefunded jobs in the period."
+            title="Build a payout batch"
+            trigger="New batch"
+          >
+          <form action={createPayoutBatchAction} className="form">
             <label className="field">
               Country
               <select className="input" name="country_id" required>
@@ -170,6 +177,7 @@ export default async function PayoutsPage({
               Build batch
             </button>
           </form>
+          </FormDialog>
         </div>
       </div>
     </>
