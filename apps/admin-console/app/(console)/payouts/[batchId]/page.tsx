@@ -12,6 +12,7 @@ import { formatDate, formatMoney, titleize } from '@/lib/format';
 import { requireArea } from '@/lib/guard';
 import { tone } from '@/lib/money/money';
 import { loadProfileSummaries } from '@/lib/profile-summaries';
+import { loadEntityNames } from '@/lib/record-labels';
 import { createClient } from '@/lib/supabase/server';
 
 import { RecordActions } from '@/components/record-actions';
@@ -28,6 +29,8 @@ export const dynamic = 'force-dynamic';
 type Payout = {
   id: string;
   driver_id: string;
+  /** Set when the payout pays a fleet (its driver's earnings on fleet jobs). */
+  fleet_id: string | null;
   gross_earnings: number;
   commission_deducted: number;
   withholding_tax: number;
@@ -60,7 +63,7 @@ export default async function PayoutBatchPage({
     supabase
       .from('payouts')
       .select(
-        'id, driver_id, gross_earnings, commission_deducted, withholding_tax, net_amount, currency_code, status, provider_reference, failure_reason, hold_reason, completed_at',
+        'id, driver_id, fleet_id, gross_earnings, commission_deducted, withholding_tax, net_amount, currency_code, status, provider_reference, failure_reason, hold_reason, completed_at',
       )
       .eq('batch_id', batchId)
       .order('net_amount', { ascending: false }),
@@ -76,6 +79,8 @@ export default async function PayoutBatchPage({
   if (!batch) notFound();
 
   const payouts = (payoutRows ?? []) as Payout[];
+  const fleetIds = [...new Set(payouts.map((p) => p.fleet_id).filter((id): id is string => Boolean(id)))];
+  const fleetNames = fleetIds.length ? ((await loadEntityNames({ fleets: fleetIds })).fleets ?? {}) : {};
   const driverIds = [...new Set(payouts.map((p) => p.driver_id))];
   // Read through the logged profile function: a plain profiles query fails
   // because its access log cannot be written in a read-only query.
@@ -166,7 +171,11 @@ export default async function PayoutBatchPage({
             return [
               <div key="d">
                 {who?.name ?? 'Driver'}
-                <div className="small muted">{who?.phone ?? 'no phone on file'}</div>
+                {p.fleet_id ? (
+                  <div className="small">Paid to fleet: {fleetNames[p.fleet_id] ?? 'Fleet'}</div>
+                ) : (
+                  <div className="small muted">{who?.phone ?? 'no phone on file'}</div>
+                )}
               </div>,
               formatMoney(p.gross_earnings, p.currency_code),
               formatMoney(p.commission_deducted, p.currency_code),

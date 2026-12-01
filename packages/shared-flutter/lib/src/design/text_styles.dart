@@ -1,5 +1,5 @@
 // App type scale. Poppins (see pubspec.yaml), compact sizes.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// App text styles. Uses the Poppins font family (see pubspec.yaml).
 abstract final class TextStyles {

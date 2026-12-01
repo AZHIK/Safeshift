@@ -445,6 +445,8 @@ class DriverRepository {
     required String fileName,
     String? mimeType,
     DateTime? expiresAt,
+    String? documentNumber,
+    String? issuer,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw StateError('Authentication required.');
@@ -466,6 +468,9 @@ class DriverRepository {
       'file_mime_type': mimeType,
       'file_size_bytes': bytes.length,
       'expires_at': expiresAt?.toIso8601String().split('T').first,
+      if ((documentNumber ?? '').trim().isNotEmpty)
+        'document_number': documentNumber!.trim(),
+      if ((issuer ?? '').trim().isNotEmpty) 'issuer': issuer!.trim(),
     });
   }
 

@@ -1,5 +1,5 @@
 // Planned: add action snackbars (undo/retry) in a later sprint.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 

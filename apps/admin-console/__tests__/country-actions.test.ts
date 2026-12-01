@@ -66,12 +66,15 @@ const countryRow = {
   launched_at: '2026-01-15T00:00:00+00:00',
 };
 
+// The form sends codes picked from the ISO standards (lib/reference-data.ts);
+// the server re-derives the rest and looks up the currency and language ids.
 const validValues = {
   iso_code: 'TZ',
   name: 'Tanzania',
-  default_currency_id: CURRENCY_ID,
+  currency_code: 'TZS',
+  language_code: 'sw',
+  phone_code: '+255',
   default_timezone: 'Africa/Dar_es_Salaam',
-  default_language_id: LANGUAGE_ID,
   regulatory_framework: 'NTSA',
   tax_registration_required: true,
   launched_at: '2026-01-15',
@@ -90,6 +93,8 @@ function setup(options?: {
     options?.rpcHandler ??
       ((name) => {
         if (name === 'admin_config_reference_counts') return { data: {}, error: null };
+        if (name === 'admin_ensure_currency') return { data: CURRENCY_ID, error: null };
+        if (name === 'admin_ensure_language') return { data: LANGUAGE_ID, error: null };
         return { data: null, error: null };
       }),
   );
@@ -117,6 +122,7 @@ describe('country server actions', () => {
     expect(insert?.payload).toMatchObject({
       iso_code: 'TZ',
       name: 'Tanzania',
+      phone_code: '+255',
       default_timezone: 'Africa/Dar_es_Salaam',
       default_currency_id: CURRENCY_ID,
       default_language_id: LANGUAGE_ID,
@@ -138,16 +144,16 @@ describe('country server actions', () => {
     const result = await actions.createCountry({ ...validValues, iso_code: '' });
 
     expect(result.success).toBe(false);
-    expect(result.fieldErrors?.iso_code).toMatch(/required/i);
+    expect(result.fieldErrors?.iso_code).toMatch(/choose a country/i);
     expect(requestFor(currentClient, 'countries', 'insert')).toBeUndefined();
   });
 
-  it('refuses a lowercase ISO code', async () => {
+  it('refuses a country that is not in the ISO 3166 list', async () => {
     const actions = await loadActions();
-    const result = await actions.createCountry({ ...validValues, iso_code: 'tz' });
+    const result = await actions.createCountry({ ...validValues, iso_code: 'XX' });
 
     expect(result.success).toBe(false);
-    expect(result.fieldErrors?.iso_code).toMatch(/two-letter uppercase ISO code/i);
+    expect(result.fieldErrors?.iso_code).toMatch(/choose a country/i);
     expect(requestFor(currentClient, 'countries', 'insert')).toBeUndefined();
   });
 
@@ -156,7 +162,7 @@ describe('country server actions', () => {
     const result = await actions.createCountry({ ...validValues, default_timezone: '' });
 
     expect(result.success).toBe(false);
-    expect(result.fieldErrors?.default_timezone).toMatch(/required/i);
+    expect(result.fieldErrors?.default_timezone).toMatch(/time zone of Tanzania/i);
     expect(requestFor(currentClient, 'countries', 'insert')).toBeUndefined();
   });
 
@@ -190,12 +196,16 @@ describe('country server actions', () => {
     const actions = await loadActions();
     const result = await actions.updateCountry(COUNTRY_ID, {
       ...validValues,
+      // A typed name is replaced by the standard one.
       name: 'United Republic of Tanzania',
+      regulatory_framework: 'LATRA',
     });
 
     expect(result.success).toBe(true);
     expect(requestFor(currentClient, 'countries', 'update')?.payload).toMatchObject({
-      name: 'United Republic of Tanzania',
+      name: 'Tanzania',
+      regulatory_framework: 'LATRA',
+      default_currency_id: CURRENCY_ID,
     });
   });
 

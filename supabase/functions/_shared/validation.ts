@@ -71,6 +71,42 @@ export const staffCreateSchema = z.object({
     .or(z.literal('').transform(() => undefined)),
 });
 
+export const fleetCreateSchema = z.object({
+  /** Chosen by the console when the form opens, so a repeated submit makes one fleet. */
+  fleet_id: z.string().uuid(),
+  fleet_name: z.string().trim().min(1).max(160),
+  city_id: z.string().uuid(),
+  owner_email: z.string().trim().toLowerCase().email().max(254),
+  owner_full_name: z.string().trim().min(2).max(120),
+  owner_phone: z
+    .string()
+    .trim()
+    .regex(/^\+[1-9][0-9]{7,14}$/, 'Use the international format, for example +255712345678')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+});
+
+export const fleetDriverCreateSchema = z.object({
+  fleet_id: z.string().uuid(),
+  full_name: z.string().trim().min(2).max(120),
+  phone: z.string().trim().regex(
+    /^\+[1-9][0-9]{7,14}$/,
+    'Use the international format, for example +255712345678',
+  ),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email()
+    .max(254)
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  home_city_id: optionalUuid,
+  // Required, as in the driver app's own sign-up (one standard, migration 0192).
+  licence_number: z.string().trim().min(2, 'Enter the driving licence number').max(64),
+  licence_expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the licence expiry date'),
+});
+
 export const smsSchema = z.object({
   to: z.string().trim().min(7).max(32).optional(),
   profile_id: optionalUuid,

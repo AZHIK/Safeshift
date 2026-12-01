@@ -10,6 +10,7 @@ export const records:Record<string,RecordList> = {
   jobs:list('jobs','jobs','Jobs','id status customer_id driver_id city_id final_amount final_currency_code payment_status created_at','created_at','/jobs/'),
   users:list('profiles','users','Accounts','id primary_role is_active default_country_id created_at','created_at','/users/'),
   drivers:list('drivers','drivers','Drivers','id verification_status home_city_id is_available total_trips rating created_at','created_at','/drivers/'),
+  vehicles:list('vehicles','vehicles','Vehicles','id registration_number owner_type vehicle_type_id verification_status is_active capacity_kg created_at','created_at','/verifications/vehicles/'),
   fleets:list('fleets','fleets','Fleets','id name registration_number is_active verified_at created_at'),
   support:list('support_tickets','support','Support tickets','id ticket_number subject status priority assigned_to sla_due_at created_at','created_at','/support/'),
   disputes:list('disputes','disputes','Disputes','id job_id dispute_type status priority created_at'),

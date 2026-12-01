@@ -138,10 +138,17 @@ function item(slug: string, label: string, resource: ConfigResource): ConfigNavI
  * page and a model cannot be edited on the makes page.
  */
 export const CONFIGURATION_GROUPS: ConfigNavGroup[] = [
-  ...['Commercial','Governance'].map(label => ({label, items:Object.entries(policyResources).filter(([,r])=>r.group===label).map(([slug,r])=>item(slug,r.pluralTitle,r))})),
+  ...['Commercial', 'Governance'].map((label) => ({
+    label,
+    items: Object.entries(policyResources)
+      .filter(([, r]) => r.group === label)
+      .map(([slug, r]) => item(slug, r.pluralTitle, r)),
+  })),
   {
     label: 'Geography',
     items: [
+      item('currencies', 'Currencies', policyResources.currencies),
+      item('languages', 'Languages', policyResources.languages),
       item('countries', 'Countries', countries),
       item('regions', 'Regions', regions),
       item('cities', 'Cities', cities),
@@ -187,15 +194,13 @@ export const CONFIGURATION_GROUPS: ConfigNavGroup[] = [
     label: 'Support & Safety',
     items: [
       item('prohibited-items', 'Prohibited Items', prohibitedItems),
-      item('saved-replies','Saved replies',policyResources['saved-replies']),
+      item('saved-replies', 'Saved replies', policyResources['saved-replies']),
       item('support-categories', 'Support Categories', supportCategories),
     ],
   },
   {
     label: 'Communication',
-    items: [
-      item('notification-templates', 'Notification Templates', notificationTemplates),
-    ],
+    items: [item('notification-templates', 'Notification Templates', notificationTemplates)],
   },
   {
     label: 'Platform',
@@ -221,7 +226,11 @@ export const CONFIGURATION_GROUPS: ConfigNavGroup[] = [
  * 'manage_configuration' or any one of these.
  */
 export const CONFIGURATION_PERMISSIONS = [
-  'manage_surge', 'manage_commission', 'manage_taxes', 'adjust_pricing', 'manage_retention',
+  'manage_surge',
+  'manage_commission',
+  'manage_taxes',
+  'adjust_pricing',
+  'manage_retention',
   'manage_configuration',
   'manage_vehicle_catalog',
   'manage_cargo_catalog',
@@ -270,7 +279,7 @@ export const CONFIGURATION_SLUGS = Object.keys(CONFIGURATION_RESOURCES);
 
 /** The page slug of every configuration table. */
 export const CONFIGURATION_SLUG_BY_TABLE: Record<string, string> = {
-  ...Object.fromEntries(Object.entries(policyResources).map(([slug,r])=>[r.table,slug])),
+  ...Object.fromEntries(Object.entries(policyResources).map(([slug, r]) => [r.table, slug])),
   vehicle_types: 'vehicle-types',
   vehicle_makes: 'vehicle-makes',
   vehicle_models: 'vehicle-models',

@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { defaultValues, rowToValues } from '@/lib/configuration/validation';
-import type { ConfigFieldValues, ConfigOption, ListFilters } from '@/lib/configuration/types';
+import type {
+  CityShapePreviewInput,
+  CityShapePreviewResult,
+  ConfigFieldValues,
+  ConfigOption,
+  ListFilters,
+} from '@/lib/configuration/types';
 import type { ConfigView } from '@/lib/configuration/view';
 
 import { AuditHistoryDrawer, type AuditEntry, type AuditQuery } from './audit-history-button';
@@ -35,6 +41,7 @@ export type ConfigurationActions = {
   audit: (id: string, query: AuditQuery) => Promise<AuditEntry[]>;
   references?: (id: string) => Promise<ReferenceCount[]>;
   searchProfiles?: (query: string) => Promise<ProfileHit[]>;
+  previewCityShape?: (input: CityShapePreviewInput) => Promise<CityShapePreviewResult>;
 };
 
 /**
@@ -201,6 +208,28 @@ export function ConfigurationClient({
     return editing.row ? rowToValues(view, editing.row) : defaultValues(view);
   }, [editing, view]);
 
+  const formOptions = useMemo(() => {
+    if (view.table !== 'cities' || !editing?.row) return options;
+
+    const regionId = String(editing.row.region_id ?? editing.row.regions_id ?? '');
+    const regionName = String(editing.row.region_name ?? '');
+    if (!regionId || options.regions?.some((option) => option.value === regionId)) return options;
+
+    // Keep a saved city's region selectable even when it is absent from the
+    // options query (for example, a legacy or inactive region hidden by RLS).
+    return {
+      ...options,
+      regions: [
+        ...(options.regions ?? []),
+        {
+          value: regionId,
+          label: regionName || 'Saved region',
+          meta: { country_id: String(editing.row.country_id ?? '') },
+        },
+      ],
+    };
+  }, [editing, options, view.table]);
+
   const rowLabel = (row: ConfigRow) => {
     const name = row.name ?? row.code ?? row.flag_key ?? row.title ?? row.key ?? row.id;
     return String(name);
@@ -296,8 +325,9 @@ export function ConfigurationClient({
           onClose={() => setEditing(null)}
           onSubmit={handleSubmit}
           open
-          options={options}
+          options={formOptions}
           preview={preview}
+          previewCityShape={actions.previewCityShape}
           searchProfiles={actions.searchProfiles}
           title={
             editing.row

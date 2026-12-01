@@ -76,3 +76,9 @@ verify_jwt = false
 
 [functions.admin-staff-create]
 verify_jwt = false
+
+[functions.admin-fleet-create]
+verify_jwt = false
+
+[functions.fleet-driver-create]
+verify_jwt = false

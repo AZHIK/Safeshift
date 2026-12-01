@@ -81,6 +81,11 @@ class QueryBuilder {
     return this;
   }
 
+  in(column: string, values: unknown[]): this {
+    this.filters.push([`in:${column}`, values]);
+    return this;
+  }
+
   ilike(column: string, value: unknown): this {
     this.filters.push([`~${column}`, value]);
     return this;

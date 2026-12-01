@@ -1,6 +1,6 @@
 // Planned: add currency (TZS) and distance formatting extensions in a later
 // sprint.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 extension BuildContextX on BuildContext {

@@ -27,6 +27,8 @@ const EXPECTED: Record<string, string> = {
   'tax-rates':'manage_taxes', 'commission-rules':'manage_commission', surge:'manage_surge', 'zone-overrides':'adjust_pricing', retention:'manage_retention',
   'saved-replies':'manage_support',
   countries: 'manage_countries',
+  currencies: 'manage_countries',
+  languages: 'manage_localization',
   'country-configurations': 'manage_countries',
   regions: 'manage_geography',
   cities: 'manage_geography',

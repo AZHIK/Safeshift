@@ -61,6 +61,8 @@ class DocumentsNotifier extends AsyncNotifier<List<DriverDocumentSnapshot>> {
     required String fileName,
     String? mimeType,
     DateTime? expiresAt,
+    String? documentNumber,
+    String? issuer,
   }) async {
     await DriverRepository(ref.read(supabaseProvider)).uploadDocument(
       documentTypeId: documentTypeId,
@@ -68,6 +70,8 @@ class DocumentsNotifier extends AsyncNotifier<List<DriverDocumentSnapshot>> {
       fileName: fileName,
       mimeType: mimeType,
       expiresAt: expiresAt,
+      documentNumber: documentNumber,
+      issuer: issuer,
     );
     await refresh();
   }

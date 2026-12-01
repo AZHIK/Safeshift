@@ -213,8 +213,18 @@ Deno.test('payment-refund requires an idempotency key', async () => {
   assertEquals(res.status, 422);
 });
 
-function payoutService(updates: Record<string, unknown>[], payout: Record<string, unknown> = {}) {
+function payoutService(
+  updates: Record<string, unknown>[],
+  payout: Record<string, unknown> = {},
+  destination = '+255712345678',
+) {
   return createSupabaseMock({
+    // The database decides where a payout goes (the fleet's phone for a
+    // fleet payout, the driver's otherwise).
+    rpc: (name, args) =>
+      name === 'payout_destination_phone' && args.p_payout_id === payoutId
+        ? { data: destination, error: null }
+        : { data: null, error: null },
     tables: {
       payouts: {
         select: () => ({
@@ -236,7 +246,6 @@ function payoutService(updates: Record<string, unknown>[], payout: Record<string
         },
       },
       payment_providers: { select: () => ({ data: { code: 'selcom' }, error: null }) },
-      profiles: { select: () => ({ data: { phone: '+255712345678' }, error: null }) },
     },
   });
 }
@@ -293,6 +302,14 @@ Deno.test('payout-execute sends the net amount to the driver and settles the pay
     provider_reference: 'T-1',
     failure_reason: null,
   });
+});
+
+Deno.test('payout-execute sends a fleet payout to the fleet\'s payout phone', async () => {
+  const calls: unknown[] = [];
+  const service = payoutService([], { fleet_id: 'fleet-1' }, '+255700000003');
+  const res = await payoutHandler(service, 'pending', calls)(payoutRequest());
+  assertEquals(res.status, 200);
+  assertEquals((calls[0] as { transfer: { phone: string } }).transfer.phone, '+255700000003');
 });
 
 Deno.test('payout-execute marks a rejected transfer as failed', async () => {

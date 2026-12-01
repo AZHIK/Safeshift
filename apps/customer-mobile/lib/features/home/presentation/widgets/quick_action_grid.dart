@@ -1,6 +1,6 @@
 // Planned: render quick actions (Book, Track, History) in the mock UI phase.
 // Placeholder widget only.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class QuickActionGrid extends StatelessWidget {
   const QuickActionGrid({super.key});

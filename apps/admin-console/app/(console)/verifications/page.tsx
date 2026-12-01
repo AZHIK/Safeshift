@@ -43,6 +43,22 @@ export default async function VerificationsPage({
     return person?.full_name ?? person?.display_name ?? shortId(id);
   };
 
+  // What each open request still lacks (migration 0192): SafeShift cannot
+  // approve a driver or vehicle until every required document is on file.
+  const open = (data ?? []).filter(
+    (r) => ['pending', 'in_review'].includes(r.status) && (r.driver_id || r.vehicle_id),
+  );
+  const missing = new Map(
+    await Promise.all(
+      open.map(async (r) => {
+        const { data: names } = await supabase.rpc('verification_missing_documents', {
+          p_request: r.id,
+        });
+        return [r.id, (names ?? []) as string[]] as const;
+      }),
+    ),
+  );
+
   const rows = (data ?? []).map((request) => {
     const vehicle = request.vehicles as { registration_number?: string } | null;
     const business = request.business_accounts as {
@@ -53,9 +69,13 @@ export default async function VerificationsPage({
       request.request_type === 'business_verification' ? (
         (business?.legal_name ?? shortId(request.business_account_id))
       ) : request.request_type === 'vehicle_verification' ? (
-        (vehicle?.registration_number ?? shortId(request.vehicle_id))
+        <Link href={`/verifications/vehicles/${request.vehicle_id}`}>
+          {vehicle?.registration_number ?? shortId(request.vehicle_id)}
+        </Link>
       ) : request.driver_id ? (
-        <Link href={`/drivers/${request.driver_id}#documents`}>{driverName(request.driver_id)}</Link>
+        <Link href={`/drivers/${request.driver_id}#documents`}>
+          {driverName(request.driver_id)}
+        </Link>
       ) : (
         shortId(request.driver_id)
       );
@@ -70,15 +90,42 @@ export default async function VerificationsPage({
           <div className="small muted">{business.registration_number}</div>
         ) : null}
       </div>,
-      <StatusBadge key="b" value={request.status} />,
+      <div key="b">
+        <StatusBadge value={request.status} />
+        {missing.get(request.id)?.length ? (
+          <div className="small" style={{ color: 'var(--red)' }}>
+            Missing: {missing.get(request.id)!.join(', ')}
+          </div>
+        ) : null}
+      </div>,
       <StatusBadge key="p" value={request.priority} />,
       <span className="small muted" key="d">
         {formatDate(request.submitted_at)}
       </span>,
       request.driver_id && ['pending', 'in_review'].includes(request.status) ? (
         // The decision is made beside the documents, never from the list.
-        <Link className="btn btn-sm btn-primary" href={`/drivers/${request.driver_id}#documents`} key="go">
+        <Link
+          className="btn btn-sm btn-primary"
+          href={`/drivers/${request.driver_id}#documents`}
+          key="go"
+        >
           Review documents
+        </Link>
+      ) : request.vehicle_id && ['pending', 'in_review'].includes(request.status) ? (
+        <Link
+          className="btn btn-sm btn-primary"
+          href={`/verifications/vehicles/${request.vehicle_id}#documents`}
+          key="go"
+        >
+          Review documents
+        </Link>
+      ) : request.vehicle_id ? (
+        <Link
+          className="btn btn-sm"
+          href={`/verifications/vehicles/${request.vehicle_id}`}
+          key="go"
+        >
+          Open vehicle
         </Link>
       ) : (
         <span key="go" />
@@ -88,7 +135,8 @@ export default async function VerificationsPage({
 
   return (
     <>
-      <PageHeader records={['verifications']}
+      <PageHeader
+        records={['verifications']}
         title="Document checks"
         description="Driver identity, vehicle papers and business registrations waiting for a decision. Oldest first. Open a driver to see their documents before you decide."
         actions={
@@ -107,7 +155,12 @@ export default async function VerificationsPage({
       />
       <Notice searchParams={params} />
       {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
-      <ListLimitNote count={(data ?? []).length} limit={100} noun="requests" records="verifications" />
+      <ListLimitNote
+        count={(data ?? []).length}
+        limit={100}
+        noun="requests"
+        records="verifications"
+      />
       <div className="card">
         <DataTable
           columns={['Request', 'Subject', 'Status', 'Priority', 'Submitted', '']}
@@ -126,20 +179,38 @@ export default async function VerificationsPage({
                         label: 'Approve request',
                         action: approveVerificationAction,
                         fields: { request_id: request.id },
-                        confirm: 'Approve this verification? The driver, vehicle or business becomes verified.',
+                        confirm:
+                          'Approve this verification? The driver, vehicle or business becomes verified.',
                       },
                       {
                         kind: 'form' as const,
                         label: 'Reject request',
                         action: rejectVerificationAction,
                         fields: { request_id: request.id },
-                        reason: 'Why are you rejecting this request? The applicant will see your answer.',
+                        reason:
+                          'Why are you rejecting this request? The applicant will see your answer.',
                         danger: true,
                       },
                     ]
                   : []),
-                ...(request.driver_id ? [{ kind: 'link' as const, label: 'Review documents', href: `/drivers/${request.driver_id}#documents` }] : []),
-                ...(request.vehicle_id ? [{ kind: 'link' as const, label: 'Open vehicle', href: recordHref('vehicles', request.vehicle_id) }] : []),
+                ...(request.driver_id
+                  ? [
+                      {
+                        kind: 'link' as const,
+                        label: 'Review documents',
+                        href: `/drivers/${request.driver_id}#documents`,
+                      },
+                    ]
+                  : []),
+                ...(request.vehicle_id
+                  ? [
+                      {
+                        kind: 'link' as const,
+                        label: 'Open vehicle',
+                        href: recordHref('vehicles', request.vehicle_id),
+                      },
+                    ]
+                  : []),
               ]}
             />
           ))}

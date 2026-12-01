@@ -82,13 +82,17 @@ export async function handle(
   }
   if (!providerCode) throw new ValidationError('Payout has no payment provider');
 
-  const { data: profile, error: profileError } = await service
-    .from('profiles')
-    .select('phone')
-    .eq('id', payout.driver_id)
-    .maybeSingle();
-  if (profileError) throw profileError;
-  if (!profile?.phone) throw new ValidationError('Driver has no payout phone number');
+  // Where the money goes: the fleet's payout phone for a fleet payout (the
+  // driver's earnings on that fleet's jobs), the driver's phone otherwise.
+  const { data: destination, error: destinationError } = await service.rpc(
+    'payout_destination_phone',
+    {
+      p_payout_id: payout.id,
+    },
+  );
+  if (destinationError) throw destinationError;
+  if (!destination) throw new ValidationError('Payout has no payout phone number');
+  const profile = { phone: String(destination) };
 
   let providerAccepted = false;
   try {

@@ -1,6 +1,6 @@
 // Planned: render driver name, photo, vehicle, and rating in the mock UI phase.
 // Placeholder widget only.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DriverInfoCard extends StatelessWidget {
   const DriverInfoCard({super.key});

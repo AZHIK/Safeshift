@@ -1,6 +1,6 @@
 // Planned: render the fee breakdown (base, distance, time, total in TZS) in the
 // mock UI phase. Placeholder widget only.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class QuoteBreakdownCard extends StatelessWidget {
   const QuoteBreakdownCard({super.key});

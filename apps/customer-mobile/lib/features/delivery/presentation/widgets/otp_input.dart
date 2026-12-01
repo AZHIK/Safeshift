@@ -1,6 +1,6 @@
 // Planned: build the OTP digit boxes with auto-focus in the mock UI phase.
 // Placeholder widget only.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class OtpInput extends StatelessWidget {
   const OtpInput({super.key, this.onCompleted});

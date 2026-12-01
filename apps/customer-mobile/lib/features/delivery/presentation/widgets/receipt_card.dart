@@ -1,7 +1,7 @@
 // Planned: render the digital receipt (amount, route, rating CTA) in the mock
 // UI
 // phase. Placeholder widget only.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ReceiptCard extends StatelessWidget {
   const ReceiptCard({super.key});

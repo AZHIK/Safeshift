@@ -1,0 +1,177 @@
+import { type AuthDeps, defaultAuthDeps, requireAdmin } from '../_shared/auth.ts';
+import { serviceClient, type SupabaseClient, userClient } from '../_shared/db.ts';
+import { AppError, ConflictError, ForbiddenError, ValidationError } from '../_shared/errors.ts';
+import { created } from '../_shared/response.ts';
+import { fleetCreateSchema, parseJsonBody } from '../_shared/validation.ts';
+import type { RequestContext } from '../_shared/types/index.ts';
+import {
+  type AccountStore,
+  supabaseAccounts,
+  temporaryPassword,
+} from '../admin-staff-create/handler.ts';
+
+export interface FleetCreateDeps {
+  auth?: AuthDeps;
+  service?: SupabaseClient;
+  /** A client acting as the caller, so the database applies their territory. */
+  caller?: (jwt: string) => SupabaseClient;
+  accounts?: AccountStore;
+  password?: () => string;
+}
+
+/**
+ * Registers a fleet together with its owner: a new sign-in account with a
+ * temporary password, a fleet-owner profile, the fleet_owner console role
+ * in the fleet's country, and the fleet itself.
+ *
+ * The fleet is created by admin_onboard_fleet acting as the caller, so the
+ * caller's manage_fleets territory, the owner checks and the audit entry
+ * are the database's, exactly as before. If any step fails after the
+ * account exists, the account is deleted again (its profile and role go
+ * with it), so nothing is left half-made. The temporary password is
+ * returned once and never stored or logged.
+ */
+export async function handle(
+  req: Request,
+  _ctx: RequestContext,
+  deps: FleetCreateDeps = {},
+): Promise<Response> {
+  const auth = await requireAdmin(req, 'manage_fleets', deps.auth ?? defaultAuthDeps());
+  const body = await parseJsonBody(req, fleetCreateSchema);
+  const service = deps.service ?? serviceClient();
+  const accounts = deps.accounts ?? supabaseAccounts(service);
+  const caller = (deps.caller ?? userClient)(auth.token);
+
+  const { data: city, error: cityError } = await service
+    .from('cities')
+    .select('id, country_id, is_active')
+    .eq('id', body.city_id)
+    .maybeSingle();
+  if (cityError) throw cityError;
+  if (!city || !city.is_active) {
+    throw new ValidationError('Choose an active city', { field: 'city_id' });
+  }
+
+  // A fleet owner is a new person here; an existing account is never reused,
+  // so nobody's password or role is changed by registering a fleet.
+  const { data: existing, error: existingError } = await service
+    .from('profiles')
+    .select('id')
+    .ilike('email', body.owner_email)
+    .maybeSingle();
+  if (existingError) throw existingError;
+  if (existing) {
+    throw new ConflictError(
+      'This email already has an account. Use a different email for the fleet owner.',
+      {
+        field: 'owner_email',
+      },
+    );
+  }
+
+  const password = (deps.password ?? temporaryPassword)();
+  const account = await accounts.createUser({
+    email: body.owner_email,
+    password,
+    fullName: body.owner_full_name,
+    phone: body.owner_phone,
+  });
+  if ('error' in account) {
+    if (account.exists) {
+      throw new ConflictError(
+        'This email already has an account. Use a different email for the fleet owner.',
+        {
+          field: 'owner_email',
+        },
+      );
+    }
+    throw new AppError(
+      502,
+      'AUTH_ERROR',
+      `The owner's sign-in account could not be created: ${account.error}`,
+    );
+  }
+
+  try {
+    const { error: profileError } = await service.from('profiles').upsert(
+      {
+        id: account.id,
+        email: body.owner_email,
+        full_name: body.owner_full_name,
+        display_name: body.owner_full_name,
+        phone: body.owner_phone ?? null,
+        primary_role: 'fleet_owner',
+        is_active: true,
+        email_verified: true,
+        default_country_id: city.country_id,
+      },
+      { onConflict: 'id' },
+    );
+    if (profileError) throw profileError;
+
+    const { error: grantError } = await service.from('admin_roles').insert({
+      profile_id: account.id,
+      role_name: 'fleet_owner',
+      country_id: city.country_id,
+      granted_by: auth.userId,
+      is_active: true,
+    });
+    if (grantError) throw grantError;
+
+    const { error: fleetError } = await caller.rpc('admin_onboard_fleet', {
+      p_id: body.fleet_id,
+      p_city: body.city_id,
+      p_name: body.fleet_name,
+      p_owner: account.id,
+    });
+    if (fleetError) {
+      if (fleetError.code === '42501') {
+        throw new ForbiddenError('You can only add fleets in your own country or city');
+      }
+      throw new ValidationError(`The fleet could not be created: ${fleetError.message}`);
+    }
+  } catch (error) {
+    // Undo the sign-in account so the email can be used again. Its profile
+    // and role grant are removed with it (on delete cascade); the fleet is
+    // only created by the last step, and a failed step creates none.
+    await accounts.deleteUser(account.id).catch(() => undefined);
+    throw error;
+  }
+
+  // The registration number is generated by the database (migration 0188).
+  const { data: fleet } = await service
+    .from('fleets')
+    .select('registration_number')
+    .eq('id', body.fleet_id)
+    .maybeSingle();
+  const registrationNumber =
+    (fleet as { registration_number?: string | null } | null)?.registration_number ?? null;
+
+  const { error: auditError } = await service.from('admin_actions_log').insert({
+    admin_profile_id: auth.userId,
+    admin_role: auth.role ?? 'admin',
+    permission_used: 'manage_fleets',
+    action: 'created_fleet_owner_account',
+    entity_type: 'profile',
+    entity_id: account.id,
+    new_value: {
+      email: body.owner_email,
+      full_name: body.owner_full_name,
+      fleet_id: body.fleet_id,
+      country_id: city.country_id,
+    },
+  });
+  // The fleet exists now and admin_onboard_fleet has audited it; a failed
+  // second entry must not undo a finished registration.
+  if (auditError) console.error('admin-fleet-create: audit entry not written', auditError.message);
+
+  return created({
+    fleet_id: body.fleet_id,
+    fleet_name: body.fleet_name,
+    registration_number: registrationNumber,
+    owner_profile_id: account.id,
+    owner_email: body.owner_email,
+    owner_full_name: body.owner_full_name,
+    temporary_password: password,
+  });
+}

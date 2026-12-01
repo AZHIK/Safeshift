@@ -41,13 +41,26 @@ describe('main menu', () => {
     expect(tools).not.toContain('/verifications');
   });
 
-  it('gives a fleet owner their own fleet as Home and no staff tools', () => {
-    expect(homeFor('fleet_owner')).toEqual({ href: '/fleets', label: 'My fleet' });
-    expect(workLinksFor(new Set(), 'fleet_owner')).toEqual([]);
+  it('gives a fleet owner their own fleet as Home, its sections, and no staff tools', () => {
+    expect(homeFor('fleet_owner')).toEqual({ href: '/fleet', label: 'My fleet' });
+    expect(workLinksFor(new Set(), 'fleet_owner').map((link) => link.href)).toEqual([
+      '/fleet/drivers',
+      '/fleet/vehicles',
+      '/fleet/jobs',
+      '/fleet/earnings',
+    ]);
     expect(toolsFor(new Set(), 'fleet_owner').map((tool) => tool.href)).toEqual([
-      '/fleets',
+      '/fleet',
+      '/fleet/drivers',
+      '/fleet/vehicles',
+      '/fleet/jobs',
+      '/fleet/earnings',
+      '/fleet/settings',
       '/settings',
     ]);
+    // Home is not also highlighted on the fleet's other sections.
+    expect(isCurrent('/fleet', '/fleet/drivers')).toBe(false);
+    expect(isCurrent('/fleet/drivers', '/fleet/drivers/abc')).toBe(true);
   });
 
   it('marks only the page being shown', () => {

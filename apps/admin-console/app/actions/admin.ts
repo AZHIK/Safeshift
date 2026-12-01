@@ -32,7 +32,9 @@ async function client() {
  */
 function verificationReturnPath(formData: FormData): string {
   const requested = String(formData.get('return_to') ?? '');
-  if (!requested.startsWith('/drivers/')) return '/verifications';
+  // A driver's page, or a vehicle's check page; never anywhere else.
+  if (!/^\/(drivers|verifications\/vehicles)\/[0-9a-f-]{36}$/i.test(requested.split('?')[0]))
+    return '/verifications';
   return requested.split('?')[0];
 }
 
@@ -92,7 +94,9 @@ export async function rejectVerificationAction(formData: FormData) {
   const reason = String(formData.get('reason') ?? '').trim();
   const returnPath = verificationReturnPath(formData);
   if (!requestId || reason.length < 3) {
-    redirect(`${returnPath}?error=${encodeURIComponent('Write why you are rejecting this request. The applicant will see your answer.')}`);
+    redirect(
+      `${returnPath}?error=${encodeURIComponent('Write why you are rejecting this request. The applicant will see your answer.')}`,
+    );
   }
   const supabase = await client();
   const { error } = await supabase.rpc('admin_reject_verification', {
@@ -120,11 +124,16 @@ export async function updateTicketAction(formData: FormData) {
   const dueText = String(formData.get('sla_due_at') || '').trim();
   const due = dueText ? fromStaffInput(dueText) : null;
   if (dueText && !due) {
-    redirect(`/support/${ticketId}?error=${encodeURIComponent('Enter the reply-by date and time, for example 25 Nov 2026 at 14:00.')}`);
+    redirect(
+      `/support/${ticketId}?error=${encodeURIComponent('Enter the reply-by date and time, for example 25 Nov 2026 at 14:00.')}`,
+    );
   }
-  const {error} = await clientDb.rpc('admin_triage_ticket', {
-    p_ticket_id:ticketId,p_status:status,p_priority:priority,
-    p_assigned:formData.get('assigned_to') || null, p_due:due,
+  const { error } = await clientDb.rpc('admin_triage_ticket', {
+    p_ticket_id: ticketId,
+    p_status: status,
+    p_priority: priority,
+    p_assigned: formData.get('assigned_to') || null,
+    p_due: due,
   });
   if (error) {
     redirect(`/support/${ticketId}?error=${encodeURIComponent(error.message)}`);
@@ -146,14 +155,19 @@ export async function replyTicketAction(formData: FormData) {
   const ticketId = String(formData.get('ticket_id') ?? '');
   const message = String(formData.get('message') ?? '').trim();
   const audience = String(formData.get('audience') ?? '');
-  if (!/^[0-9a-f-]{36}$/i.test(ticketId)) redirect('/support?error=This ticket could not be found.');
+  if (!/^[0-9a-f-]{36}$/i.test(ticketId))
+    redirect('/support?error=This ticket could not be found.');
   const back = `/support/${ticketId}`;
   if (audience !== 'customer' && audience !== 'staff') {
-    redirect(`${back}?error=${encodeURIComponent('Choose who can read this message: the customer, or staff only.')}#reply`);
+    redirect(
+      `${back}?error=${encodeURIComponent('Choose who can read this message: the customer, or staff only.')}#reply`,
+    );
   }
   const internal = audience === 'staff';
   if (!message) {
-    redirect(`${back}?error=${encodeURIComponent(internal ? 'Write the note before saving it.' : 'Write the reply before sending it.')}#reply`);
+    redirect(
+      `${back}?error=${encodeURIComponent(internal ? 'Write the note before saving it.' : 'Write the reply before sending it.')}#reply`,
+    );
   }
   const supabase = await client();
   const { data: auth } = await supabase.auth.getUser();
@@ -166,12 +180,16 @@ export async function replyTicketAction(formData: FormData) {
   });
   if (error) {
     // The draft stays in the browser, so nothing typed is lost.
-    redirect(`${back}?error=${encodeURIComponent(`${internal ? 'The note was not saved' : 'The reply was not sent'}: ${error.message}. Your message is still in the box.`)}#reply`);
+    redirect(
+      `${back}?error=${encodeURIComponent(`${internal ? 'The note was not saved' : 'The reply was not sent'}: ${error.message}. Your message is still in the box.`)}#reply`,
+    );
   }
   revalidatePath('/support');
   revalidatePath(back);
   revalidatePath('/dashboard');
-  redirect(`${back}?ok=${encodeURIComponent(internal ? 'Note saved. Only staff can read it.' : 'Reply sent to the customer.')}&sent=1#reply`);
+  redirect(
+    `${back}?ok=${encodeURIComponent(internal ? 'Note saved. Only staff can read it.' : 'Reply sent to the customer.')}&sent=1#reply`,
+  );
 }
 
 export async function updateDisputeAction(formData: FormData) {
@@ -233,14 +251,18 @@ const ALERT_RETURN_PATHS = ['/dashboard', '/incidents'];
 export async function acknowledgeAlertAction(formData: FormData) {
   await requireArea('incidents');
   const alertId = String(formData.get('alert_id') ?? '');
-  const status = String(formData.get('status') ?? 'acknowledged') === 'resolved' ? 'resolved' : 'acknowledged';
+  const status =
+    String(formData.get('status') ?? 'acknowledged') === 'resolved' ? 'resolved' : 'acknowledged';
   const back = safeReturnPath(formData, ALERT_RETURN_PATHS, '/incidents');
   const anchor = `alert-${alertId}`;
-  if (!/^[0-9a-f-]{36}$/i.test(alertId)) redirect(withMessage(back, 'error', 'This alert could not be found.'));
+  if (!/^[0-9a-f-]{36}$/i.test(alertId))
+    redirect(withMessage(back, 'error', 'This alert could not be found.'));
 
   const supabase = await client();
   if (!(await hasPermission('manage_incidents'))) {
-    redirect(withMessage(back, 'error', 'Your role can read safety alerts but not change them.', anchor));
+    redirect(
+      withMessage(back, 'error', 'Your role can read safety alerts but not change them.', anchor),
+    );
   }
   const { data: auth } = await supabase.auth.getUser();
   const now = new Date().toISOString();
@@ -279,9 +301,15 @@ export async function acknowledgeAlertAction(formData: FormData) {
     if (!current) redirect(withMessage(back, 'error', 'This alert could not be found.'));
     let who = 'a colleague';
     if (current.acknowledged_by) {
-      const { data: names } = await supabase.rpc('admin_profile_summaries', { p_ids: [current.acknowledged_by] });
-      const person = (names ?? [])[0] as { full_name?: string | null; display_name?: string | null } | undefined;
-      who = current.acknowledged_by === auth.user?.id ? 'you' : (person?.full_name ?? person?.display_name ?? who);
+      const { data: names } = await supabase.rpc('admin_profile_summaries', {
+        p_ids: [current.acknowledged_by],
+      });
+      const person = (names ?? [])[0] as
+        { full_name?: string | null; display_name?: string | null } | undefined;
+      who =
+        current.acknowledged_by === auth.user?.id
+          ? 'you'
+          : (person?.full_name ?? person?.display_name ?? who);
     }
     const message =
       current.status === 'resolved'

@@ -42,7 +42,11 @@ export function decodeKey(token: string): RecordKey | null {
     const value = JSON.parse(Buffer.from(token, 'base64url').toString('utf8')) as unknown;
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     const entries = Object.entries(value as Record<string, unknown>);
-    if (entries.length === 0 || entries.some(([, v]) => typeof v !== 'string' && typeof v !== 'number')) return null;
+    if (
+      entries.length === 0 ||
+      entries.some(([, v]) => typeof v !== 'string' && typeof v !== 'number')
+    )
+      return null;
     return Object.fromEntries(entries.map(([k, v]) => [k, String(v)]));
   } catch {
     return null;
@@ -90,8 +94,10 @@ export type RecordAccess = {
 /** Per-request: which tables the caller may manage, and which are append-only. */
 export const getRecordAccess = cache(async (): Promise<RecordAccess> => {
   const { permissions } = await getCallerPermissions();
-  const domain = (table: string) => Boolean(TABLE_PERMISSION[table] && permissions.has(TABLE_PERMISSION[table]));
-  if (!permissions.has('manage_records')) return { canManage: false, allowed: domain, blocked: new Map() };
+  const domain = (table: string) =>
+    Boolean(TABLE_PERMISSION[table] && permissions.has(TABLE_PERMISSION[table]));
+  if (!permissions.has('manage_records'))
+    return { canManage: false, allowed: domain, blocked: new Map() };
   const { data, error } = await (await createClient()).rpc('admin_record_tables');
   const blocked = new Map<string, string>();
   if (!error) {
@@ -111,9 +117,19 @@ export async function requireRecordTable(table: string): Promise<void> {
 
 /**
  * Tables whose rows come from their own flow (an account is made by signing
- * up or by inviting staff), so a form never offers to add one in place.
+ * up or by inviting staff; a country or city from reference data), so a form
+ * never offers to add one in place.
  */
-const OWN_FLOW_TABLES = new Set(['profiles']);
+const OWN_FLOW_TABLES = new Set([
+  'profiles',
+  // From reference data, checked on their own Settings pages (ISO standards,
+  // official boundaries): never added in place from another form.
+  'countries',
+  'currencies',
+  'languages',
+  'regions',
+  'cities',
+]);
 
 /**
  * Whether the caller may add a row to a table from a dropdown's + button:
@@ -132,4 +148,3 @@ export async function quickCreateTables(tables: string[]): Promise<string[]> {
   const allowed = await Promise.all(unique.map((t) => canQuickCreate(t)));
   return unique.filter((_, i) => allowed[i]);
 }
-

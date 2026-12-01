@@ -93,8 +93,12 @@ begin
      or v_fleet.owner_profile_id <> current_setting('t.customer')::uuid then
     raise exception 'CHECK 2/3: fleet not onboarded, verified and priced (%)', row_to_json(v_fleet);
   end if;
-  if (select count(*) from public.fleets where registration_number = 'REG-VERIFY-1') <> 1 then
+  if (select count(*) from public.fleets where name = 'Verify Fleet Ltd' and owner_profile_id = current_setting('t.customer')::uuid) <> 1 then
     raise exception 'CHECK 2: a repeated onboarding must not duplicate the fleet';
+  end if;
+  -- The registration number is generated (migration 0188), never the one passed in.
+  if v_fleet.registration_number !~ '^FLT-[0-9]{4}-[0-9]{5,}$' then
+    raise exception 'CHECK 2: fleet registration number not generated (%)', v_fleet.registration_number;
   end if;
 end $$;
 

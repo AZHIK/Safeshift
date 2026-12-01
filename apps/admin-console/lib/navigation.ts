@@ -49,6 +49,7 @@ const AREA_TOOLS: AreaTool[] = [
     keywords: 'users customers accounts',
   },
   { href: '/drivers', label: 'Drivers', group: 'jobs', area: 'drivers' },
+  { href: '/vehicles', label: 'Vehicles', group: 'jobs', area: 'vehicles', keywords: 'trucks registration plates fleet' },
   { href: '/fleets', label: 'Fleets', group: 'jobs', area: 'fleets', keywords: 'fleet owners' },
 
   {
@@ -199,7 +200,12 @@ function configurationTools(permissions: ReadonlySet<string>): Tool[] {
 export function toolsFor(permissions: ReadonlySet<string>, role: string): Tool[] {
   if (role === 'fleet_owner') {
     return [
-      { href: '/fleets', label: 'My fleet', group: 'jobs', keywords: 'vehicles drivers' },
+      { href: '/fleet', label: 'My fleet', group: 'jobs', keywords: 'overview home' },
+      { href: '/fleet/drivers', label: 'Drivers', group: 'jobs', keywords: 'add driver documents licence' },
+      { href: '/fleet/vehicles', label: 'Vehicles', group: 'jobs', keywords: 'add vehicle truck assign documents' },
+      { href: '/fleet/jobs', label: 'Jobs', group: 'jobs', keywords: 'trips live location' },
+      { href: '/fleet/earnings', label: 'Earnings', group: 'jobs', keywords: 'payouts statement money' },
+      { href: '/fleet/settings', label: 'Fleet details', group: 'settings', keywords: 'payout account contacts tin' },
       { href: '/settings', label: 'Your access', group: 'settings', keywords: 'account role' },
     ];
   }
@@ -263,7 +269,14 @@ const TEAMS: { id: string; areas: [string, string]; links: [NavLink, NavLink] }[
 
 /** A team matches when the person can open its first work link. */
 export function workLinksFor(permissions: ReadonlySet<string>, role: string): NavLink[] {
-  if (role === 'fleet_owner') return [];
+  if (role === 'fleet_owner') {
+    return [
+      { href: '/fleet/drivers', label: 'Drivers' },
+      { href: '/fleet/vehicles', label: 'Vehicles' },
+      { href: '/fleet/jobs', label: 'Jobs' },
+      { href: '/fleet/earnings', label: 'Earnings' },
+    ];
+  }
   for (const team of TEAMS) {
     if (!canSee(permissions, team.areas[0], role)) continue;
     return team.links.filter((_, index) => canSee(permissions, team.areas[index], role));
@@ -274,7 +287,7 @@ export function workLinksFor(permissions: ReadonlySet<string>, role: string): Na
 /** Home is the person's own fleet for a fleet owner, the dashboard for staff. */
 export function homeFor(role: string): NavLink {
   return role === 'fleet_owner'
-    ? { href: '/fleets', label: 'My fleet' }
+    ? { href: '/fleet', label: 'My fleet' }
     : { href: '/dashboard', label: 'Home' };
 }
 
@@ -282,6 +295,6 @@ export function homeFor(role: string): NavLink {
 export function isCurrent(href: string, pathname: string, search = ''): boolean {
   const [path, query] = href.split('?');
   if (query) return pathname === path && search.includes(query);
-  if (path === '/dashboard') return pathname === '/dashboard';
+  if (path === '/dashboard' || path === '/fleet') return pathname === path;
   return pathname === path || pathname.startsWith(`${path}/`);
 }

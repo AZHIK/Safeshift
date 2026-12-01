@@ -43,6 +43,31 @@ export type ConfigFieldType =
 /** A bag of form values, keyed by field name. */
 export type ConfigFieldValues = Record<string, unknown>;
 
+/** The selected official districts used to build a city preview. */
+export type CityShapePreviewInput = {
+  countryIsoCode: string;
+  regionReferenceCode: string;
+  timezone?: string;
+  districtCodes: string[];
+};
+
+/**
+ * The values derived from the official-boundaries JSON for the city form.
+ * `name` is present only when one district gives the city an unambiguous
+ * official name; a collection of districts still needs an operator name.
+ */
+export type CityShapePreview = {
+  name?: string;
+  timezone?: string;
+  latitude: number;
+  longitude: number;
+  boundary: string;
+  referenceCodes: string[];
+};
+
+export type CityShapePreviewResult =
+  { success: true; data: CityShapePreview } | { success: false; error: string };
+
 /** Field-level validation. Returns an error message, or null when valid. */
 export type ConfigFieldValidator = (value: unknown, values: ConfigFieldValues) => string | null;
 
@@ -93,6 +118,12 @@ export type ConfigField = {
    * from the country catalogue.
    */
   autofillFrom?: string;
+  /**
+   * Offer only the options that belong to the value of another field: an
+   * option is shown when its metadata at `metaKey` equals that field's value
+   * (e.g. regions of the chosen country). Changing that field clears this one.
+   */
+  optionsFilter?: { field: string; metaKey: string };
   /**
    * The storage bucket a file field uploads to.
    *
@@ -285,6 +316,21 @@ export type ConfigResource = {
   /** Fills computed fields on a single row before the edit form opens. */
   augmentRecord?: (row: Record<string, unknown>, ctx: AugmentContext) => Promise<void>;
 };
+
+/**
+ * What a server-side check (lib/configuration/prepare.ts) gets: the signed-in
+ * admin's client, and the row id on update. It runs before a create or update
+ * is validated and saved, and may correct the values, refuse them with field
+ * errors, or add columns the form does not carry.
+ */
+export type PrepareContext = {
+  client: import('@supabase/supabase-js').SupabaseClient;
+  id?: string;
+};
+
+export type PrepareResult =
+  | { ok: true; values: ConfigFieldValues; extra?: Record<string, unknown> }
+  | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 /** What an augment hook may use to run its own queries. */
 export type AugmentContext = {

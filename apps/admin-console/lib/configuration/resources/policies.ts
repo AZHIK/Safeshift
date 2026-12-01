@@ -1,53 +1,334 @@
 import type { ConfigField, ConfigResource } from '../types';
 
-const select = (name: string,label: string,optionsKey: string,required=false): ConfigField => ({ name,label,optionsKey,required,type:'select' });
-const choice = (name: string,label: string,values: string[]): ConfigField => ({ name,label,required:true,type:'select',options:values.map(value=>({value,label:value.replaceAll('_',' ')})) });
-const number = (name: string,label: string,min: number,max?: number,required=true): ConfigField => ({name,label,type:'number',min,max,required,step:0.0001});
-const date = (name: string,label: string,required=false): ConfigField => ({ name,label:label+' (UTC)',type:'datetime',required });
-const active: ConfigField = {name:'is_active',label:'Active',type:'checkbox',defaultValue:true};
-const effective = [date('effective_from','Starts',true),date('effective_to','Ends')];
-const country = select('country_id','Country','countries',true);
-const city = select('city_id','City','cities');
-const zone = select('service_zone_id','Service zone','service_zones');
-const vehicle = select('vehicle_type_id','Vehicle type','vehicle_types');
-const reason: ConfigField = {name:'reason',label:'Reason',type:'text'};
+const select = (
+  name: string,
+  label: string,
+  optionsKey: string,
+  required = false,
+): ConfigField => ({ name, label, optionsKey, required, type: 'select' });
+const choice = (name: string, label: string, values: string[]): ConfigField => ({
+  name,
+  label,
+  required: true,
+  type: 'select',
+  options: values.map((value) => ({ value, label: value.replaceAll('_', ' ') })),
+});
+const number = (
+  name: string,
+  label: string,
+  min: number,
+  max?: number,
+  required = true,
+): ConfigField => ({ name, label, type: 'number', min, max, required, step: 0.0001 });
+const date = (name: string, label: string, required = false): ConfigField => ({
+  name,
+  label: label + ' (UTC)',
+  type: 'datetime',
+  required,
+});
+const active: ConfigField = {
+  name: 'is_active',
+  label: 'Active',
+  type: 'checkbox',
+  defaultValue: true,
+};
+const effective = [date('effective_from', 'Starts', true), date('effective_to', 'Ends')];
+const country = select('country_id', 'Country', 'countries', true);
+const city = select('city_id', 'City', 'cities');
+const zone = select('service_zone_id', 'Service zone', 'service_zones');
+const vehicle = select('vehicle_type_id', 'Vehicle type', 'vehicle_types');
+const reason: ConfigField = { name: 'reason', label: 'Reason', type: 'text' };
 
-export const policyResources: Record<string,ConfigResource> = {
+export const policyResources: Record<string, ConfigResource> = {
+  // Currencies and languages (migrations 0195, 0196) come from the ISO
+  // standards (lib/reference-data.ts): pick one and its details are filled
+  // in; lib/configuration/prepare.ts re-derives them on the server. Saving a country adds its
+  // currency and language automatically, so these pages are for extra ones
+  // (e.g. a second language) and for switching one off.
+  currencies: {
+    table: 'currencies',
+    singular: 'currency',
+    singularTitle: 'Currency',
+    pluralTitle: 'Currencies',
+    description:
+      'ISO 4217 currencies prices, payments and payouts are in. A country’s currency is added when the country is saved; add others here. Deactivate a currency instead of deleting it.',
+    permission: 'manage_countries',
+    group: 'Geography',
+    softDelete: true,
+    selectSpec: 'id, code, name, symbol, decimal_places, is_active, created_at, updated_at',
+    uniqueColumns: [{ columns: ['code'], label: 'currency' }],
+    columns: [
+      { key: 'code', label: 'Code', kind: 'code', sortable: true },
+      { key: 'name', label: 'Name', sortable: true },
+      { key: 'symbol', label: 'Symbol' },
+      { key: 'decimal_places', label: 'Decimal places', kind: 'number' },
+      { key: 'is_active', label: 'Active', kind: 'boolean', sortable: true },
+    ],
+    searchColumns: ['code', 'name'],
+    fields: [
+      {
+        name: 'code',
+        label: 'Currency',
+        type: 'select',
+        required: true,
+        optionsKey: 'iso_currencies',
+        help: 'Choose from the ISO 4217 list. It cannot be changed later.',
+      },
+      {
+        name: 'name',
+        label: 'Name',
+        type: 'text',
+        required: true,
+        autofillFrom: 'name',
+        help: 'The standard English name.',
+      },
+      {
+        name: 'symbol',
+        label: 'Symbol',
+        type: 'text',
+        required: true,
+        autofillFrom: 'symbol',
+        help: 'As written where the currency is issued, e.g. TSh. You may shorten it for receipts.',
+      },
+      {
+        name: 'decimal_places',
+        label: 'Decimal places',
+        type: 'number',
+        min: 0,
+        max: 4,
+        step: 1,
+        required: true,
+        autofillFrom: 'decimal_places',
+        help: 'ISO 4217 minor units. Change only if the market never uses them (e.g. 0 for shillings).',
+      },
+      active,
+    ],
+    defaultSort: { column: 'code', ascending: true },
+  },
+  languages: {
+    table: 'languages',
+    singular: 'language',
+    singularTitle: 'Language',
+    pluralTitle: 'Languages',
+    description:
+      'ISO 639-1 languages the apps and messages are offered in. A country’s language is added when the country is saved; add others here. Deactivate a language instead of deleting it.',
+    permission: 'manage_localization',
+    group: 'Geography',
+    softDelete: true,
+    selectSpec: 'id, code, name, native_name, is_active, created_at, updated_at',
+    uniqueColumns: [{ columns: ['code'], label: 'language' }],
+    columns: [
+      { key: 'code', label: 'Code', kind: 'code', sortable: true },
+      { key: 'name', label: 'Name', sortable: true },
+      { key: 'native_name', label: 'Native name' },
+      { key: 'is_active', label: 'Active', kind: 'boolean', sortable: true },
+    ],
+    searchColumns: ['code', 'name', 'native_name'],
+    fields: [
+      {
+        name: 'code',
+        label: 'Language',
+        type: 'select',
+        required: true,
+        optionsKey: 'iso_languages',
+        help: 'Choose from the ISO 639-1 list. It cannot be changed later.',
+      },
+      { name: 'name', label: 'Name', type: 'text', required: true, autofillFrom: 'name' },
+      { name: 'native_name', label: 'Native name', type: 'text', autofillFrom: 'native_name' },
+      active,
+    ],
+    defaultSort: { column: 'code', ascending: true },
+  },
   'saved-replies': {
-    table:'support_saved_replies', singular:'saved reply', singularTitle:'Saved reply', pluralTitle:'Saved replies',
-    description:'Reusable replies that support agents can edit before sending.', permission:'manage_support',group:'Support & Safety',
-    softDelete:true,selectSpec:'*',searchColumns:['name','body'],defaultSort:{column:'name',ascending:true},
-    columns:[{key:'name',label:'Name'},{key:'body',label:'Reply'},{key:'is_active',label:'Active',kind:'boolean'}],
-    fields:[{name:'name',label:'Name',type:'text',required:true},{name:'body',label:'Reply',type:'textarea',required:true},active],
+    table: 'support_saved_replies',
+    singular: 'saved reply',
+    singularTitle: 'Saved reply',
+    pluralTitle: 'Saved replies',
+    description: 'Reusable replies that support agents can edit before sending.',
+    permission: 'manage_support',
+    group: 'Support & Safety',
+    softDelete: true,
+    selectSpec: '*',
+    searchColumns: ['name', 'body'],
+    defaultSort: { column: 'name', ascending: true },
+    columns: [
+      { key: 'name', label: 'Name' },
+      { key: 'body', label: 'Reply' },
+      { key: 'is_active', label: 'Active', kind: 'boolean' },
+    ],
+    fields: [
+      { name: 'name', label: 'Name', type: 'text', required: true },
+      { name: 'body', label: 'Reply', type: 'textarea', required: true },
+      active,
+    ],
   },
   'tax-rates': {
-    table:'tax_rates', singular:'tax rate',singularTitle:'Tax rate',pluralTitle:'Tax rates',description:'Country tax rates and their effective dates. Enter the rate as a percentage: 18 for 18%.',
-    permission:'manage_taxes',group:'Commercial',countryScoped:true,softDelete:true,
-    selectSpec:'*,countries(name)',searchColumns:['name'],columns:[{key:'name',label:'Name'},{key:'countries_name',label:'Country'},{key:'rate',label:'Tax rate',kind:'percent'},{key:'applies_to',label:'Applies to'},{key:'effective_from',label:'Starts',kind:'date'},{key:'is_active',label:'Active',kind:'boolean'}],
-    fields:[country,{name:'name',label:'Name',type:'text',required:true},choice('tax_type','Tax type',['vat','withholding','service_tax','other']),choice('applies_to','Applies to',['customer_charge','driver_payout','platform_revenue']),{...number('rate','Tax rate (%)',0,100),scale:100,step:0.01,help:'Enter 18 for 18%.'},...effective,{name:'notes',label:'Notes',type:'textarea'},active],
+    table: 'tax_rates',
+    singular: 'tax rate',
+    singularTitle: 'Tax rate',
+    pluralTitle: 'Tax rates',
+    description:
+      'Country tax rates and their effective dates. Enter the rate as a percentage: 18 for 18%.',
+    permission: 'manage_taxes',
+    group: 'Commercial',
+    countryScoped: true,
+    softDelete: true,
+    selectSpec: '*,countries(name)',
+    searchColumns: ['name'],
+    columns: [
+      { key: 'name', label: 'Name' },
+      { key: 'countries_name', label: 'Country' },
+      { key: 'rate', label: 'Tax rate', kind: 'percent' },
+      { key: 'applies_to', label: 'Applies to' },
+      { key: 'effective_from', label: 'Starts', kind: 'date' },
+      { key: 'is_active', label: 'Active', kind: 'boolean' },
+    ],
+    fields: [
+      country,
+      { name: 'name', label: 'Name', type: 'text', required: true },
+      choice('tax_type', 'Tax type', ['vat', 'withholding', 'service_tax', 'other']),
+      choice('applies_to', 'Applies to', ['customer_charge', 'driver_payout', 'platform_revenue']),
+      {
+        ...number('rate', 'Tax rate (%)', 0, 100),
+        scale: 100,
+        step: 0.01,
+        help: 'Enter 18 for 18%.',
+      },
+      ...effective,
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+      active,
+    ],
   },
   'commission-rules': {
-    table:'commission_rules',singular:'commission rule',singularTitle:'Commission rule',pluralTitle:'Commission rules',description:'Set commission by driver, fleet, vehicle type, city or country. Empty scopes apply platform-wide.',
-    permission:'manage_commission',group:'Commercial',softDelete:true,countryScoped:true,selectSpec:'*,countries(name),cities(name),fleets(name),vehicle_types(name)',
-    columns:[{key:'commission_type',label:'Type'},{key:'commission_value',label:'Value'},{key:'countries_name',label:'Country'},{key:'cities_name',label:'City'},{key:'fleets_name',label:'Fleet'},{key:'effective_from',label:'Starts',kind:'date'},{key:'is_active',label:'Active',kind:'boolean'}],
-    fields:[{...country,required:false},city,vehicle,select('fleet_id','Fleet','fleets'),{name:'driver_id',label:'Driver ID',type:'text'},choice('commission_type','Type',['percentage','flat_fee']),number('commission_value','Commission value',0),{...number('min_commission','Minimum',0),defaultValue:0},number('max_commission','Maximum',0,undefined,false),{name:'priority',label:'Priority',type:'number',defaultValue:0},...effective,active],
+    table: 'commission_rules',
+    singular: 'commission rule',
+    singularTitle: 'Commission rule',
+    pluralTitle: 'Commission rules',
+    description:
+      'Set commission by driver, fleet, vehicle type, city or country. Empty scopes apply platform-wide.',
+    permission: 'manage_commission',
+    group: 'Commercial',
+    softDelete: true,
+    countryScoped: true,
+    selectSpec: '*,countries(name),cities(name),fleets(name),vehicle_types(name)',
+    columns: [
+      { key: 'commission_type', label: 'Type' },
+      { key: 'commission_value', label: 'Value' },
+      { key: 'countries_name', label: 'Country' },
+      { key: 'cities_name', label: 'City' },
+      { key: 'fleets_name', label: 'Fleet' },
+      { key: 'effective_from', label: 'Starts', kind: 'date' },
+      { key: 'is_active', label: 'Active', kind: 'boolean' },
+    ],
+    fields: [
+      { ...country, required: false },
+      city,
+      vehicle,
+      select('fleet_id', 'Fleet', 'fleets'),
+      { name: 'driver_id', label: 'Driver ID', type: 'text' },
+      choice('commission_type', 'Type', ['percentage', 'flat_fee']),
+      number('commission_value', 'Commission value', 0),
+      { ...number('min_commission', 'Minimum', 0), defaultValue: 0 },
+      number('max_commission', 'Maximum', 0, undefined, false),
+      { name: 'priority', label: 'Priority', type: 'number', defaultValue: 0 },
+      ...effective,
+      active,
+    ],
   },
-  'surge': {
-    table:'surge_multipliers',singular:'surge window',singularTitle:'Surge window',pluralTitle:'Surge windows',description:'Time-limited demand multipliers by city, service zone and vehicle type.',
-    permission:'manage_surge',group:'Commercial',hardDelete:true,selectSpec:'*,cities(name),service_zones(name),vehicle_types(name)',searchColumns:['reason'],
-    columns:[{key:'cities_name',label:'City'},{key:'service_zones_name',label:'Zone'},{key:'vehicle_types_name',label:'Vehicle'},{key:'multiplier',label:'Multiplier'},{key:'starts_at',label:'Starts',kind:'date'},{key:'ends_at',label:'Ends',kind:'date'}],
-    fields:[{...city,required:true},zone,vehicle,number('multiplier','Multiplier',1,5),reason,date('starts_at','Starts',true),date('ends_at','Ends',true)],
+  surge: {
+    table: 'surge_multipliers',
+    singular: 'surge window',
+    singularTitle: 'Surge window',
+    pluralTitle: 'Surge windows',
+    description: 'Time-limited demand multipliers by city, service zone and vehicle type.',
+    permission: 'manage_surge',
+    group: 'Commercial',
+    hardDelete: true,
+    selectSpec: '*,cities(name),service_zones(name),vehicle_types(name)',
+    searchColumns: ['reason'],
+    columns: [
+      { key: 'cities_name', label: 'City' },
+      { key: 'service_zones_name', label: 'Zone' },
+      { key: 'vehicle_types_name', label: 'Vehicle' },
+      { key: 'multiplier', label: 'Multiplier' },
+      { key: 'starts_at', label: 'Starts', kind: 'date' },
+      { key: 'ends_at', label: 'Ends', kind: 'date' },
+    ],
+    fields: [
+      { ...city, required: true },
+      zone,
+      vehicle,
+      number('multiplier', 'Multiplier', 1, 5),
+      reason,
+      date('starts_at', 'Starts', true),
+      date('ends_at', 'Ends', true),
+    ],
   },
   'zone-overrides': {
-    table:'zone_pricing_overrides',singular:'zone override',singularTitle:'Zone override',pluralTitle:'Zone price overrides',description:'Time-limited price adjustments for a service zone and optional plan version.',
-    permission:'adjust_pricing',group:'Commercial',hardDelete:true,selectSpec:'*,service_zones(name),pricing_plan_versions(version_number)',searchColumns:['reason'],
-    columns:[{key:'service_zones_name',label:'Service zone'},{key:'pricing_plan_id',label:'Plan version'},{key:'multiplier',label:'Multiplier'},{key:'effective_from',label:'Starts',kind:'date'}],
-    fields:[{...zone,required:true},select('pricing_plan_id','Plan version','pricing_versions'),{...number('multiplier','Multiplier',0.01,5),step:0.01},reason,...effective],
+    table: 'zone_pricing_overrides',
+    singular: 'zone override',
+    singularTitle: 'Zone override',
+    pluralTitle: 'Zone price overrides',
+    description: 'Time-limited price adjustments for a service zone and optional plan version.',
+    permission: 'adjust_pricing',
+    group: 'Commercial',
+    hardDelete: true,
+    selectSpec: '*,service_zones(name),pricing_plan_versions(version_number)',
+    searchColumns: ['reason'],
+    columns: [
+      { key: 'service_zones_name', label: 'Service zone' },
+      { key: 'pricing_plan_id', label: 'Plan version' },
+      { key: 'multiplier', label: 'Multiplier' },
+      { key: 'effective_from', label: 'Starts', kind: 'date' },
+    ],
+    fields: [
+      { ...zone, required: true },
+      select('pricing_plan_id', 'Plan version', 'pricing_versions'),
+      { ...number('multiplier', 'Multiplier', 0.01, 5), step: 0.01 },
+      reason,
+      ...effective,
+    ],
   },
-  'retention': {
-    table:'retention_policies',singular:'retention policy',singularTitle:'Retention policy',pluralTitle:'Data retention',description:'Configure scheduled deletion for supported data sets. Historical run counts show the last execution.',
-    permission:'manage_retention',group:'Governance',softDelete:true,selectSpec:'*',searchColumns:['table_name'],
-    columns:[{key:'table_name',label:'Table'},{key:'action',label:'Action'},{key:'retention_period',label:'Keep for'},{key:'last_run_at',label:'Last run',kind:'date'},{key:'last_run_rows_affected',label:'Rows affected'},{key:'is_active',label:'Active',kind:'boolean'}],
-    fields:[choice('table_name','Table',['driver_locations','job_events','audit_log','chat_messages','notification_log','data_access_log','demand_snapshots']),{name:'retention_period',label:'Keep for',type:'text',placeholder:'90 days',required:true},choice('action','Scheduled action',['delete']),{name:'notes',label:'Notes',type:'textarea'},active],
+  retention: {
+    table: 'retention_policies',
+    singular: 'retention policy',
+    singularTitle: 'Retention policy',
+    pluralTitle: 'Data retention',
+    description:
+      'Configure scheduled deletion for supported data sets. Historical run counts show the last execution.',
+    permission: 'manage_retention',
+    group: 'Governance',
+    softDelete: true,
+    selectSpec: '*',
+    searchColumns: ['table_name'],
+    columns: [
+      { key: 'table_name', label: 'Table' },
+      { key: 'action', label: 'Action' },
+      { key: 'retention_period', label: 'Keep for' },
+      { key: 'last_run_at', label: 'Last run', kind: 'date' },
+      { key: 'last_run_rows_affected', label: 'Rows affected' },
+      { key: 'is_active', label: 'Active', kind: 'boolean' },
+    ],
+    fields: [
+      choice('table_name', 'Table', [
+        'driver_locations',
+        'job_events',
+        'audit_log',
+        'chat_messages',
+        'notification_log',
+        'data_access_log',
+        'demand_snapshots',
+      ]),
+      {
+        name: 'retention_period',
+        label: 'Keep for',
+        type: 'text',
+        placeholder: '90 days',
+        required: true,
+      },
+      choice('action', 'Scheduled action', ['delete']),
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+      active,
+    ],
   },
 };

@@ -68,6 +68,7 @@ export function toView(resource: ConfigResource): ConfigView {
       column: field.column,
       formOnly: field.formOnly,
       autofillFrom: field.autofillFrom,
+      optionsFilter: field.optionsFilter,
       upload: field.upload,
     })),
     searchColumns: resource.searchColumns,

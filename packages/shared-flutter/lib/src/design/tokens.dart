@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// SafeShift brand palette shared by the customer and driver apps.
 abstract final class SafeShiftColors {

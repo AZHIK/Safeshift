@@ -14,6 +14,7 @@ import {
   getCityAuditHistory,
   getCityReferences,
   listCities,
+  previewCityShape,
   updateCity,
 } from './actions';
 
@@ -41,6 +42,7 @@ export default async function CitiesPage() {
           remove: deleteCity,
           audit: getCityAuditHistory,
           references: getCityReferences,
+          previewCityShape,
         }}
         countries={options.countries ?? []}
         initialPage={initial.page}

@@ -20,6 +20,7 @@ import { getCallerPermissions, type CallerPermissions } from './guard';
 import { buildPayload, validateValues } from './validation';
 import type { ConfigFieldValues, ConfigResource, ListFilters } from './types';
 import { friendlyError } from '@/lib/errors';
+import { PREPARERS } from './prepare';
 
 /** The shape every configuration server action returns. */
 export type ActionResult<T = unknown> =
@@ -84,7 +85,10 @@ export async function withAdminPermission<T>(
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? friendlyError(error.message) : 'The action could not be completed.',
+      error:
+        error instanceof Error
+          ? friendlyError(error.message)
+          : 'The action could not be completed.',
     };
   }
 }
@@ -97,7 +101,15 @@ function flattenRelations(row: Record<string, unknown>): void {
   for (const [key, value] of Object.entries(row)) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
     const relation = value as unknown as Record<string, unknown>;
-    if (relation.name !== undefined) row[`${key}_name`] = relation.name;
+    const aliases = key === 'regions' ? ['region'] : key === 'countries' ? ['country'] : [];
+    if (relation.id !== undefined) {
+      row[`${key}_id`] = relation.id;
+      for (const alias of aliases) row[`${alias}_id`] = relation.id;
+    }
+    if (relation.name !== undefined) {
+      row[`${key}_name`] = relation.name;
+      for (const alias of aliases) row[`${alias}_name`] = relation.name;
+    }
     if (relation.code !== undefined) row[`${key}_code`] = relation.code;
     if (relation.iso_code !== undefined) row[`${key}_iso_code`] = relation.iso_code;
     if (relation.full_name !== undefined) row[`${key}_name`] = relation.full_name;
@@ -305,11 +317,40 @@ function auditPayload(
 }
 
 /** Creates one configuration row. */
+/** The table's server-side check, if it has one (lib/configuration/prepare.ts). */
+async function prepareValues(
+  resource: ConfigResource,
+  values: ConfigFieldValues,
+  client: SupabaseClient,
+  id?: string,
+): Promise<
+  | { ok: true; values: ConfigFieldValues; extra: Record<string, unknown> }
+  | { ok: false; error: string; fieldErrors?: Record<string, string> }
+> {
+  const prepare = PREPARERS[resource.table];
+  if (!prepare) return { ok: true, values, extra: {} };
+  try {
+    const result = await prepare(values, { client, id });
+    return result.ok ? { ok: true, values: result.values, extra: result.extra ?? {} } : result;
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error ? friendlyError(error.message) : 'The record could not be saved.',
+    };
+  }
+}
+
 export async function createRecord(
   resource: ConfigResource,
   values: ConfigFieldValues,
   client: SupabaseClient,
 ): Promise<ActionResult<{ id: string }>> {
+  const prepared = await prepareValues(resource, values, client);
+  if (!prepared.ok)
+    return { success: false, error: prepared.error, fieldErrors: prepared.fieldErrors };
+  values = prepared.values;
+
   const fieldErrors = validateValues(resource, values);
   if (Object.keys(fieldErrors).length > 0) {
     return {
@@ -319,7 +360,7 @@ export async function createRecord(
     };
   }
 
-  const payload = buildPayload(resource, values);
+  const payload = { ...buildPayload(resource, values), ...prepared.extra };
 
   const duplicate = await assertUnique(resource, payload, undefined, client);
   if (duplicate) {
@@ -334,13 +375,19 @@ export async function createRecord(
       p_payload: payload,
     });
     if (error || !data) {
-      return { success: false, error: error ? friendlyError(error.message) : 'The record could not be created.' };
+      return {
+        success: false,
+        error: error ? friendlyError(error.message) : 'The record could not be created.',
+      };
     }
     createdId = String(data);
   } else {
     const { data, error } = await client.from(resource.table).insert(payload).select('id').single();
     if (error || !data) {
-      return { success: false, error: error ? friendlyError(error.message) : 'The record could not be created.' };
+      return {
+        success: false,
+        error: error ? friendlyError(error.message) : 'The record could not be created.',
+      };
     }
     createdId = String(data.id);
   }
@@ -365,6 +412,11 @@ export async function updateRecord(
   values: ConfigFieldValues,
   client: SupabaseClient,
 ): Promise<ActionResult<{ id: string }>> {
+  const prepared = await prepareValues(resource, values, client, id);
+  if (!prepared.ok)
+    return { success: false, error: prepared.error, fieldErrors: prepared.fieldErrors };
+  values = prepared.values;
+
   const fieldErrors = validateValues(resource, values);
   if (Object.keys(fieldErrors).length > 0) {
     return {
@@ -379,7 +431,7 @@ export async function updateRecord(
     return { success: false, error: 'That record no longer exists.' };
   }
 
-  const payload = buildPayload(resource, values);
+  const payload = { ...buildPayload(resource, values), ...prepared.extra };
 
   const duplicate = await assertUnique(resource, payload, id, client);
   if (duplicate) {

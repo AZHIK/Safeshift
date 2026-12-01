@@ -71,7 +71,7 @@ export default async function HomePage({
   const session = await getAdminSession();
   if (!session) return null;
   // A fleet owner's Home is their own fleet.
-  if (session.role === 'fleet_owner') redirect('/fleets');
+  if (session.role === 'fleet_owner') redirect('/fleet');
 
   const { permissions } = await getCallerPermissions();
   const may = (area: string) => canSee(permissions, area, session.role);

@@ -6,6 +6,11 @@ const nextConfig: NextConfig = {
   // Use the TypeScript compiler API to keep large route lists out of the CLI stdout pipe.
   experimental: { useTypeScriptCli: false },
   poweredByHeader: false,
+  // The official administrative areas are read from disk at run time
+  // (lib/admin-areas.ts); include them in production builds.
+  outputFileTracingIncludes: {
+    '/**': ['./data/admin-areas/*.json'],
+  },
   async headers() {
     return [
       {

@@ -1,5 +1,5 @@
 // Planned: add loading/error/empty variants during the mock UI phase.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 

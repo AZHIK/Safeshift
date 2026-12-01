@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { friendlyError } from '@/lib/errors';
 import { FleetOnboarding,FleetReview } from './operations';
 import { setFleetActiveAction } from '@/app/(console)/users/actions';
@@ -9,6 +10,8 @@ import { RecordActions } from '@/components/record-actions';
 import { recordHref } from '@/lib/data-records';
 import { PageHeader } from '@/components/page-header';
 import { StatusBadge } from '@/components/status-badge';
+import { redirect } from 'next/navigation';
+
 import { requireArea } from '@/lib/guard';
 import { formatDate, shortId } from '@/lib/format';
 import { loadProfileSummaries } from '@/lib/profile-summaries';
@@ -18,6 +21,8 @@ export const dynamic = 'force-dynamic';
 
 export default async function FleetsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const session = await requireArea('fleets');
+  // Owners run their fleet under /fleet; this list is the staff view.
+  if (session.role === 'fleet_owner') redirect('/fleet');
   const supabase = await createClient();
   const [manage,mayBill] = await Promise.all([hasPermission('manage_fleets'),hasPermission('manage_commission')]);
   let fleetQuery = supabase
@@ -113,6 +118,9 @@ export default async function FleetsPage({ searchParams }: { searchParams: Promi
                   <div className="inline">
                     <StatusBadge value={fleet.verified_at ? 'verified' : 'pending'} />
                     <StatusBadge value={fleet.is_active ? 'active' : 'disabled'} />
+                    <Link className="btn btn-sm" href={`/fleet?fleet=${fleet.id}`}>
+                      Operations
+                    </Link>
                     <RecordActions table="fleets" id={fleet.id} label={`Actions for ${fleet.name}`} />
                   </div>
                 </div>

@@ -19,6 +19,7 @@ dependencies:
   cached_network_image: ^4.0.4
   phone_numbers_parser: ^9.0.29
 
+  material_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

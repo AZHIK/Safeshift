@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { QuickAddButton } from '@/components/quick-create';
 import { applyCrossRules, isFieldVisible, validateField } from '@/lib/configuration/validation';
@@ -10,6 +10,8 @@ import type {
   ConfigField,
   ConfigFieldValues,
   ConfigOption,
+  CityShapePreviewInput,
+  CityShapePreviewResult,
 } from '@/lib/configuration/types';
 import { getBrowserClient } from '@/lib/supabase/client';
 
@@ -20,13 +22,11 @@ import { TemplatePreview } from './template-preview';
  * the field can add a new row there. Lists keyed by a code are left out.
  */
 const OPTION_TABLES: Record<string, string> = {
-  countries: 'countries',
-  languages: 'languages',
-  cities: 'cities',
-  regions: 'regions',
+  // Countries, currencies, languages, regions and cities are left out: they
+  // come from reference data (ISO standards, official boundaries) and are
+  // added only on their own pages, where the server checks them.
   service_zones: 'service_zones',
   neighborhoods: 'neighborhoods',
-  currency_ids: 'currencies',
   vehicle_types: 'vehicle_types',
   vehicle_makes: 'vehicle_makes',
   cargo_categories: 'cargo_categories',
@@ -74,6 +74,7 @@ export function ConfigurationFormDialog({
   searchProfiles,
   preview,
   crossRules,
+  previewCityShape,
 }: {
   open: boolean;
   title: string;
@@ -86,6 +87,12 @@ export function ConfigurationFormDialog({
   searchProfiles?: (query: string) => Promise<ProfileHit[]>;
   preview?: { titleField: string; bodyField: string; variablesField?: string };
   crossRules?: ConfigCrossRule[];
+  /**
+   * Cities are assembled from one or more official districts. This server
+   * action derives the union, centre and default time zone without shipping
+   * the boundary JSON to the browser.
+   */
+  previewCityShape?: (input: CityShapePreviewInput) => Promise<CityShapePreviewResult>;
 }) {
   const [values, setValues] = useState<ConfigFieldValues>(initialValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -100,6 +107,8 @@ export function ConfigurationFormDialog({
   });
   const [profileHits, setProfileHits] = useState<ProfileHit[]>([]);
   const [uploadingField, setUploadingField] = useState<string | null>(null);
+  const [cityPreviewing, setCityPreviewing] = useState(false);
+  const autoCityName = useRef<string | null>(null);
   // Choices added with a "+" beside a field, by options list.
   const [addedOptions, setAddedOptions] = useState<Record<string, ConfigOption[]>>({});
 
@@ -115,6 +124,120 @@ export function ConfigurationFormDialog({
       clearTimeout(timer);
     };
   }, [open, profileQuery, searchProfiles]);
+
+  const cityCountryId = String(values.country_id ?? '');
+  const cityRegionId = String(values.region_id ?? '');
+  const cityDistrictKey = Array.isArray(values.reference_codes)
+    ? values.reference_codes.map(String).join('|')
+    : '';
+  const cityDistrictMetadata = useMemo(() => {
+    const firstDistrict = cityDistrictKey ? cityDistrictKey.split('|')[0] : '';
+    return (options.admin_districts ?? []).find((option) => option.value === firstDistrict)?.meta;
+  }, [cityDistrictKey, options]);
+  const cityCountryIsoCode = String(cityDistrictMetadata?.country_iso_code ?? '');
+  const cityRegionReferenceCode = String(cityDistrictMetadata?.region_reference_code ?? '');
+  const cityTimezone = String(cityDistrictMetadata?.timezone ?? '');
+
+  useEffect(() => {
+    const districtCodes = cityDistrictKey ? cityDistrictKey.split('|') : [];
+    if (
+      !open ||
+      !previewCityShape ||
+      !cityCountryId ||
+      !cityRegionId ||
+      !cityCountryIsoCode ||
+      !cityRegionReferenceCode ||
+      !districtCodes.length
+    ) {
+      setCityPreviewing(false);
+      return;
+    }
+
+    let cancelled = false;
+    const input: CityShapePreviewInput = {
+      countryIsoCode: cityCountryIsoCode,
+      regionReferenceCode: cityRegionReferenceCode,
+      timezone: cityTimezone || undefined,
+      districtCodes,
+    };
+    const timer = setTimeout(async () => {
+      setCityPreviewing(true);
+      try {
+        const result = await previewCityShape(input);
+        if (cancelled) return;
+        if (!result.success) {
+          setErrors((current) => ({ ...current, reference_codes: result.error }));
+          return;
+        }
+        setValues((current) => {
+          // A slower request for an earlier checkbox state must never replace
+          // a newer selection.
+          const currentCodes = Array.isArray(current.reference_codes)
+            ? current.reference_codes.map(String)
+            : [];
+          if (
+            String(current.country_id ?? '') !== cityCountryId ||
+            String(current.region_id ?? '') !== cityRegionId ||
+            currentCodes.join('|') !== input.districtCodes.join('|')
+          ) {
+            return current;
+          }
+
+          const next: ConfigFieldValues = {
+            ...current,
+            reference_codes: result.data.referenceCodes,
+            latitude: result.data.latitude,
+            longitude: result.data.longitude,
+            boundary: result.data.boundary,
+          };
+          // Preserve a name explicitly chosen by the operator. One official
+          // district can name a city; a combined city cannot be named safely
+          // from its component districts alone.
+          if (result.data.name && (!current.name || current.name === autoCityName.current)) {
+            next.name = result.data.name;
+            autoCityName.current = result.data.name;
+          } else if (!result.data.name && current.name === autoCityName.current) {
+            next.name = '';
+            autoCityName.current = null;
+          }
+          if (!current.timezone && (result.data.timezone || input.timezone)) {
+            next.timezone = result.data.timezone ?? input.timezone;
+          }
+          return next;
+        });
+        setErrors((current) => {
+          if (!current.reference_codes) return current;
+          const next = { ...current };
+          delete next.reference_codes;
+          return next;
+        });
+      } catch {
+        if (!cancelled) {
+          setErrors((current) => ({
+            ...current,
+            reference_codes:
+              'The city boundary could not be built. Try selecting the districts again.',
+          }));
+        }
+      } finally {
+        if (!cancelled) setCityPreviewing(false);
+      }
+    }, 150);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    cityCountryId,
+    cityCountryIsoCode,
+    cityDistrictKey,
+    cityRegionId,
+    cityRegionReferenceCode,
+    cityTimezone,
+    open,
+    previewCityShape,
+  ]);
 
   const visibleFields = useMemo(
     () => fields.filter((field) => isFieldVisible(field, values)),
@@ -156,7 +279,16 @@ export function ConfigurationFormDialog({
   const setValue = (name: string, value: unknown) => {
     const changedField = fields.find((field) => field.name === name);
     setValues((current) => {
-      const next = { ...current, [name]: value };
+      const next: ConfigFieldValues = { ...current, [name]: value };
+      // A choice that depends on this field (e.g. a region of the country)
+      // no longer belongs once this field changes.
+      if (current[name] !== value) {
+        for (const field of fields) {
+          if (field.optionsFilter?.field === name) {
+            next[field.name] = field.type === 'multi-select' ? [] : null;
+          }
+        }
+      }
       if (!changedField) return next;
       return applyAutofill(next, changedField, value);
     });
@@ -257,7 +389,21 @@ export function ConfigurationFormDialog({
   const renderField = (field: ConfigField) => {
     const value = values[field.name];
     const error = errors[field.name];
-    const loadedOptions = field.options ?? options[field.optionsKey ?? ''] ?? [];
+    const filter = field.optionsFilter;
+    const allLoadedOptions = field.options ?? options[field.optionsKey ?? ''] ?? [];
+    const loadedOptions = allLoadedOptions.filter(
+      (option) =>
+        !filter ||
+        String(option.meta?.[filter.metaKey] ?? '') === String(values[filter.field] ?? ''),
+    );
+    // Keep the saved selection visible while editing if its parent value is
+    // temporarily missing or stale. Otherwise a valid region id has no
+    // matching <option>, so the native select appears blank despite the city
+    // row retaining region_id.
+    const selectedOption = allLoadedOptions.find((option) => option.value === String(value ?? ''));
+    if (selectedOption && !loadedOptions.some((option) => option.value === selectedOption.value)) {
+      loadedOptions.push(selectedOption);
+    }
     const extraOptions = field.options ? [] : (addedOptions[field.optionsKey ?? ''] ?? []);
     const fieldOptions = [
       ...loadedOptions,
@@ -345,7 +491,16 @@ export function ConfigurationFormDialog({
               required={field.required}
               value={(value as string) ?? ''}
             >
-              {!field.required ? <option value="">{emptyLabel(field)}</option> : null}
+              {/* A required select starts on a placeholder: without it the browser shows the
+                  first option as chosen while the value is still empty, and saving then
+                  says the field is required (e.g. a list with one country). */}
+              {field.required ? (
+                <option disabled value="">
+                  Choose {field.label.toLowerCase()}…
+                </option>
+              ) : (
+                <option value="">{emptyLabel(field)}</option>
+              )}
               {fieldOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.secondary ? `${option.label} — ${option.secondary}` : option.label}
@@ -373,7 +528,11 @@ export function ConfigurationFormDialog({
                 </span>
               ) : null}
               {fieldOptions.length === 0 ? (
-                <span className="small muted">No options available.</span>
+                <span className="small muted">
+                  {filter && !values[filter.field]
+                    ? `Choose the ${(fields.find((f) => f.name === filter.field)?.label ?? filter.field).toLowerCase()} first.`
+                    : 'No options available.'}
+                </span>
               ) : (
                 fieldOptions.map((option) => {
                   const selected = Array.isArray(value)
@@ -529,6 +688,9 @@ export function ConfigurationFormDialog({
         {!isCheckbox ? <label htmlFor={field.name}>{field.label}</label> : null}
         {control}
         {field.help ? <div className="small muted">{field.help}</div> : null}
+        {field.name === 'reference_codes' && cityPreviewing ? (
+          <div className="small muted">Building the city boundary from the selected districts…</div>
+        ) : null}
         {error ? <div className="field-error">{error}</div> : null}
       </div>
     );

@@ -1,6 +1,6 @@
 // Planned: build pickup/destination inputs with map autocomplete in the mock UI
 // phase. Placeholder widget only.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class LocationInputCard extends StatelessWidget {
   const LocationInputCard({super.key});

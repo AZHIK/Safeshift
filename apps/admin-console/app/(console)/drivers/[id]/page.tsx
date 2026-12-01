@@ -171,7 +171,13 @@ function DetailItem({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-function DocumentCard({ document, registry=false }: { document: DocumentWithPreview; registry?:boolean }) {
+function DocumentCard({
+  document,
+  registry = false,
+}: {
+  document: DocumentWithPreview;
+  registry?: boolean;
+}) {
   const isImage = isImageDocument(document);
   return (
     <div className="driver-doc">
@@ -188,7 +194,9 @@ function DocumentCard({ document, registry=false }: { document: DocumentWithPrev
         )}
       </div>
       <div className="driver-doc-body">
-        {registry && document.is_current && <Link href={'/registry?document='+document.id}>Request registry check</Link>}
+        {registry && document.is_current && (
+          <Link href={'/registry?document=' + document.id}>Request registry check</Link>
+        )}
         <strong>{document.document_name ?? titleize(document.document_code)}</strong>
         {document.document_number ? (
           <span className="small muted">No. {document.document_number}</span>
@@ -292,6 +300,13 @@ export default async function DriverDetailPage({
   const history = detail.verification_history ?? [];
 
   const name = profile.full_name ?? profile.display_name ?? shortId(id);
+  // The profile picture every driver must have (migration 0194): a path in
+  // profile-photos, or a full URL from an older sign-in.
+  const avatar = profile.avatar_url
+    ? /^https?:\/\//i.test(profile.avatar_url)
+      ? profile.avatar_url
+      : await signedPreview(supabase, 'profile-photos', profile.avatar_url)
+    : null;
   const coordinates = driver.current_location?.coordinates;
   const canDecide = (request: VerificationRequestRow) =>
     request.request_type === 'vehicle_verification'
@@ -337,6 +352,21 @@ export default async function DriverDetailPage({
           <div className="card card-pad">
             <h2 className="card-title">Profile</h2>
             <p className="card-sub">Contact details and consent captured at registration.</p>
+            {avatar ? (
+              <a href={avatar} rel="noreferrer" target="_blank">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  alt={`${name}'s profile photo`}
+                  className="photo-avatar"
+                  src={avatar}
+                  style={{ margin: '8px 0' }}
+                />
+              </a>
+            ) : (
+              <div className="notice notice-error" style={{ margin: '8px 0' }}>
+                No profile photo. The driver cannot be approved until one is added.
+              </div>
+            )}
             <div className="driver-detail-grid">
               <DetailItem label="Full name">{profile.full_name ?? '—'}</DetailItem>
               <DetailItem label="Display name">{profile.display_name ?? '—'}</DetailItem>
@@ -539,8 +569,7 @@ export default async function DriverDetailPage({
                           <input type="hidden" name="request_id" value={request.id} />
                           <input type="hidden" name="return_to" value={`/drivers/${id}`} />
                           <label className="field small" htmlFor={`reason-${request.id}`}>
-                            Why are you rejecting this request? The applicant will see your
-                            answer.
+                            Why are you rejecting this request? The applicant will see your answer.
                           </label>
                           <textarea
                             className="input"

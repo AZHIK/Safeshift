@@ -1,4 +1,8 @@
-import { accountStatusAction, deleteAccountAction, deleteRecordAction } from '@/app/(console)/data/actions';
+import {
+  accountStatusAction,
+  deleteAccountAction,
+  deleteRecordAction,
+} from '@/app/(console)/data/actions';
 import { encodeKey, getRecordAccess, type RecordKey } from '@/lib/data-records';
 
 import { type MenuItem, RowMenu } from './row-menu';
@@ -31,7 +35,8 @@ export async function RecordActions({
   generic?: 'all' | 'view';
 }) {
   const access = await getRecordAccess();
-  const key = recordKey ?? (id === null || id === undefined || id === '' ? null : { id: String(id) });
+  const key =
+    recordKey ?? (id === null || id === undefined || id === '' ? null : { id: String(id) });
   const token = key ? encodeKey(key) : null;
   const menu: MenuItem[] = [];
 
@@ -40,7 +45,9 @@ export async function RecordActions({
 
   if (access.allowed(table) && token) {
     const base = `/data/${table}/${token}`;
-    menu.push({ kind: 'link', label: viewHref ? 'View all fields' : 'View', href: base });
+    // One way to view a row: the page's own detail screen when it has one,
+    // the record view otherwise (never both, which read as the same thing).
+    if (!viewHref) menu.push({ kind: 'link', label: 'View', href: base });
     const block = access.blocked.get(table);
     if (generic === 'view') {
       // The page's own actions cover editing.
@@ -54,7 +61,8 @@ export async function RecordActions({
           label: 'Delete',
           action: deleteRecordAction,
           fields: { table, key: token },
-          confirm: 'This permanently deletes the record. If other records still use it, the delete is refused and nothing changes.',
+          confirm:
+            'This permanently deletes the record. If other records still use it, the delete is refused and nothing changes.',
           danger: true,
         });
       }
@@ -78,21 +86,50 @@ export function accountItems({
   if (driver) {
     items.push(
       driver.suspended
-        ? { kind: 'form', label: 'Reinstate driver', action: accountStatusAction, fields: { profile_id: profileId, op: 'reinstate_driver' }, confirm: 'The driver can go online and receive jobs again.' }
-        : { kind: 'form', label: 'Deactivate driver', action: accountStatusAction, fields: { profile_id: profileId, op: 'suspend_driver' }, reason: 'Reason (kept in the audit log)', confirm: 'The driver goes offline and receives no jobs. Their account still works.', danger: true },
+        ? {
+            kind: 'form',
+            label: 'Reinstate driver',
+            action: accountStatusAction,
+            fields: { profile_id: profileId, op: 'reinstate_driver' },
+            confirm: 'The driver can go online and receive jobs again.',
+          }
+        : {
+            kind: 'form',
+            label: 'Deactivate driver',
+            action: accountStatusAction,
+            fields: { profile_id: profileId, op: 'suspend_driver' },
+            reason: 'Reason (kept in the audit log)',
+            confirm: 'The driver goes offline and receives no jobs. Their account still works.',
+            danger: true,
+          },
     );
   }
   items.push(
     isActive
-      ? { kind: 'form', label: 'Deactivate account', action: accountStatusAction, fields: { profile_id: profileId, op: 'suspend_account' }, reason: 'Reason (kept in the audit log)', confirm: 'Signs them out everywhere and blocks sign-in until reactivated.', danger: true }
-      : { kind: 'form', label: 'Reactivate account', action: accountStatusAction, fields: { profile_id: profileId, op: 'reactivate_account' }, confirm: 'They can sign in again.' },
+      ? {
+          kind: 'form',
+          label: 'Deactivate account',
+          action: accountStatusAction,
+          fields: { profile_id: profileId, op: 'suspend_account' },
+          reason: 'Reason (kept in the audit log)',
+          confirm: 'Signs them out everywhere and blocks sign-in until reactivated.',
+          danger: true,
+        }
+      : {
+          kind: 'form',
+          label: 'Reactivate account',
+          action: accountStatusAction,
+          fields: { profile_id: profileId, op: 'reactivate_account' },
+          confirm: 'They can sign in again.',
+        },
     {
       kind: 'form',
       label: 'Delete account',
       action: deleteAccountAction,
       fields: { profile_id: profileId },
       reason: 'Reason (kept in the audit log)',
-      confirm: 'Accounts with no trips or payments are removed completely. Otherwise their name, phone and email are erased and sign-in is blocked for good, while trips and payments stay for the records. This cannot be undone.',
+      confirm:
+        'Accounts with no trips or payments are removed completely. Otherwise their name, phone and email are erased and sign-in is blocked for good, while trips and payments stay for the records. This cannot be undone.',
       danger: true,
     },
   );

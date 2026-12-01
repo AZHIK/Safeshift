@@ -48,8 +48,14 @@ async function withGeometry(
   });
   if (error || !data) return;
   const byId = new Map(
-    (data as { id: string; boundary: string | null; centroid: string | null; location: string | null }[])
-      .map((entry) => [String(entry.id), entry]),
+    (
+      data as {
+        id: string;
+        boundary: string | null;
+        centroid: string | null;
+        location: string | null;
+      }[]
+    ).map((entry) => [String(entry.id), entry]),
   );
   for (const row of rows) {
     const geometry = byId.get(String(row.id));
@@ -101,52 +107,61 @@ export const countriesResource: ConfigResource = {
     { key: 'configurations', label: 'active configurations', blocking: true },
   ],
   fields: [
+    // Identity comes from the ISO standards (lib/reference-data.ts), never
+    // from typing: pick the country and its name, calling code, currency,
+    // language and time zone are filled in. lib/configuration/prepare.ts re-derives and checks
+    // them on the server.
     {
       name: 'iso_code',
-      label: 'ISO country code',
-      type: 'text',
+      label: 'Country',
+      type: 'select',
       required: true,
-      placeholder: 'TZ',
-      help: 'Enter the two-letter ISO code for the country you are adding to the database.',
-      validate: (value) =>
-        /^[A-Z]{2}$/.test(String(value ?? '').trim())
-          ? null
-          : 'Enter a two-letter uppercase ISO code.',
+      optionsKey: 'iso_countries',
+      help: 'Choose from the ISO 3166 list. The fields below are filled in from it. The country cannot be changed later.',
     },
     {
       name: 'name',
       label: 'Country name',
       type: 'text',
       required: true,
+      autofillFrom: 'name',
+      help: 'The standard English name, set from the country you chose.',
     },
     {
-      name: 'default_currency_id',
+      name: 'currency_code',
       label: 'Default currency',
       type: 'select',
-      optionsKey: 'currency_ids',
-      help: 'The currency the market settles in.',
+      required: true,
+      formOnly: true,
+      optionsKey: 'iso_currencies',
+      autofillFrom: 'currency_code',
+      help: 'ISO 4217. Set to the country’s currency; change it only if the market settles in another currency. It is added to Currencies automatically.',
     },
     {
-      name: 'default_language_id',
+      name: 'language_code',
       label: 'Default language',
       type: 'select',
-      optionsKey: 'languages',
-      help: 'The language the customer and driver apps start in.',
+      required: true,
+      formOnly: true,
+      optionsKey: 'iso_languages',
+      autofillFrom: 'language_code',
+      help: 'The language the apps and messages start in. Set to the country’s first official language. It is added to Languages automatically.',
     },
     {
       name: 'phone_code',
       label: 'Phone code',
       type: 'text',
-      placeholder: '+255',
-      help: "The dialling code the country's phone numbers use.",
+      autofillFrom: 'phone_code',
+      help: 'The international calling code, set from the country you chose.',
     },
     {
       name: 'default_timezone',
       label: 'Time zone',
-      type: 'text',
+      type: 'select',
       required: true,
-      placeholder: 'Africa/Dar_es_Salaam',
-      help: 'The IANA time zone the market runs in.',
+      optionsKey: 'iso_timezones',
+      autofillFrom: 'default_timezone',
+      help: 'IANA time zone. Set to the country’s own zone; it must be one of the country’s zones.',
     },
     {
       name: 'regulatory_framework',
@@ -262,7 +277,7 @@ export const regionsResource: ConfigResource = {
   softDelete: true,
   writeRpc: GEOGRAPHY_WRITE_RPC,
   referenceCountsRpc: GEOGRAPHY_REFERENCES_RPC,
-  selectSpec: 'id, country_id, name, code, is_active, countries(name, iso_code)',
+  selectSpec: 'id, country_id, name, code, reference_code, is_active, countries(name, iso_code)',
   uniqueColumns: [{ columns: ['country_id', 'name'], label: 'name in this country' }],
   columns: [
     { key: 'name', label: 'Region', sortable: true },
@@ -273,9 +288,32 @@ export const regionsResource: ConfigResource = {
   searchColumns: ['name', 'code'],
   references: [{ key: 'cities', label: 'active cities', blocking: true }],
   fields: [
-    { name: 'country_id', label: 'Country', type: 'select', required: true, optionsKey: 'countries' },
-    { name: 'name', label: 'Region name', type: 'text', required: true },
-    { name: 'code', label: 'Code', type: 'text', placeholder: 'DSM' },
+    {
+      name: 'country_id',
+      label: 'Country',
+      type: 'select',
+      required: true,
+      optionsKey: 'countries',
+    },
+    {
+      // Official level-1 areas of the chosen country (UN OCHA COD-AB,
+      // lib/admin-areas.ts). Required when the country has them.
+      name: 'reference_code',
+      label: 'Official region',
+      type: 'select',
+      optionsKey: 'admin_regions',
+      optionsFilter: { field: 'country_id', metaKey: 'country_id' },
+      help: 'Choose from the country’s official regions (UN OCHA administrative boundaries). The name is filled in.',
+    },
+    {
+      name: 'name',
+      label: 'Region name',
+      type: 'text',
+      required: true,
+      autofillFrom: 'name',
+      help: 'Set from the official region. Type it only for a country without official regions.',
+    },
+    { name: 'code', label: 'Short code', type: 'text', placeholder: 'DSM' },
     { name: 'is_active', label: 'Active', type: 'checkbox', defaultValue: true },
   ],
   defaultSort: { column: 'name', ascending: true },
@@ -295,7 +333,7 @@ export const citiesResource: ConfigResource = {
   writeRpc: GEOGRAPHY_WRITE_RPC,
   referenceCountsRpc: GEOGRAPHY_REFERENCES_RPC,
   selectSpec:
-    'id, country_id, region_id, name, timezone, latitude, longitude, is_active, launched_at, config, countries(name, iso_code), regions(name)',
+    'id, country_id, region_id, name, timezone, latitude, longitude, reference_codes, is_active, launched_at, config, countries(name, iso_code), regions(id, name)',
   uniqueColumns: [{ columns: ['region_id', 'name'], label: 'name in this region' }],
   columns: [
     { key: 'name', label: 'City', sortable: true },
@@ -313,23 +351,58 @@ export const citiesResource: ConfigResource = {
   augment: (rows, ctx) => withGeometry(rows, ctx, 'cities'),
   augmentRecord: (row, ctx) => withGeometry([row], ctx, 'cities'),
   fields: [
-    { name: 'country_id', label: 'Country', type: 'select', required: true, optionsKey: 'countries' },
-    { name: 'region_id', label: 'Region', type: 'select', required: true, optionsKey: 'regions' },
-    { name: 'name', label: 'City name', type: 'text', required: true },
+    {
+      name: 'country_id',
+      label: 'Country',
+      type: 'select',
+      required: true,
+      optionsKey: 'countries',
+    },
+    {
+      name: 'region_id',
+      label: 'Region',
+      type: 'select',
+      required: true,
+      optionsKey: 'regions',
+      optionsFilter: { field: 'country_id', metaKey: 'country_id' },
+    },
+    {
+      // Official level-2 districts of the region (UN OCHA COD-AB). The city's
+      // boundary is their union and its centre lies inside it.
+      name: 'reference_codes',
+      label: 'Districts',
+      type: 'multi-select',
+      optionsKey: 'admin_districts',
+      optionsFilter: { field: 'region_id', metaKey: 'region_id' },
+      help: 'Tick every district the city covers, e.g. Nyamagana and Ilemela for Mwanza. The boundary and centre are made from them.',
+    },
+    {
+      name: 'name',
+      label: 'City name',
+      type: 'text',
+      required: true,
+      placeholder: 'Dar es Salaam',
+    },
     {
       name: 'timezone',
       label: 'Time zone',
-      type: 'text',
-      required: true,
-      placeholder: 'Africa/Dar_es_Salaam',
+      type: 'select',
+      optionsKey: 'iso_timezones',
+      help: 'Leave empty to use the country’s time zone.',
     },
-    { name: 'latitude', label: 'Latitude', type: 'number', step: 0.0000001 },
+    {
+      name: 'latitude',
+      label: 'Latitude',
+      type: 'number',
+      step: 0.0000001,
+      help: 'Set from the districts. Type it only for a country without official districts.',
+    },
     { name: 'longitude', label: 'Longitude', type: 'number', step: 0.0000001 },
     {
-      ...wktField('Boundary (WKT)', ['POLYGON']),
+      ...wktField('Boundary (WKT)', ['POLYGON', 'MULTIPOLYGON']),
       name: 'boundary',
       required: false,
-      help: 'Optional WKT POLYGON. When set, only pickups inside it get a quote. Leave blank to use the city centre only.',
+      help: 'Set from the districts. Only bookings inside it get a quote. Type WKT only for a country without official districts.',
     },
     { name: 'config', label: 'Configuration', type: 'json', defaultValue: {} },
     { name: 'launched_at', label: 'Launched on', type: 'date' },
@@ -343,7 +416,8 @@ export const serviceZonesResource: ConfigResource = {
   singular: 'service zone',
   singularTitle: 'Service Zone',
   pluralTitle: 'Service Zones',
-  description: 'Operating and pricing polygons inside a city, used for dispatch and zone surcharges.',
+  description:
+    'Operating and pricing polygons inside a city, used for dispatch and zone surcharges.',
   permission: 'manage_geography',
   group: 'Geography',
   softDelete: true,
@@ -401,8 +475,7 @@ export const neighborhoodsResource: ConfigResource = {
   softDelete: true,
   writeRpc: GEOGRAPHY_WRITE_RPC,
   referenceCountsRpc: GEOGRAPHY_REFERENCES_RPC,
-  selectSpec:
-    'id, city_id, service_zone_id, name, is_active, cities(name), service_zones(name)',
+  selectSpec: 'id, city_id, service_zone_id, name, is_active, cities(name), service_zones(name)',
   uniqueColumns: [{ columns: ['city_id', 'name'], label: 'name in this city' }],
   columns: [
     { key: 'name', label: 'Neighbourhood', sortable: true },
@@ -454,7 +527,13 @@ export const addressesResource: ConfigResource = {
   augment: (rows, ctx) => withGeometry(rows, ctx, 'addresses'),
   augmentRecord: (row, ctx) => withGeometry([row], ctx, 'addresses'),
   fields: [
-    { name: 'country_id', label: 'Country', type: 'select', required: true, optionsKey: 'countries' },
+    {
+      name: 'country_id',
+      label: 'Country',
+      type: 'select',
+      required: true,
+      optionsKey: 'countries',
+    },
     { name: 'city_id', label: 'City', type: 'select', required: true, optionsKey: 'cities' },
     {
       name: 'neighborhood_id',

@@ -1,5 +1,5 @@
 // Planned: add password, phone, and multiline variants during mock UI phase.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Reusable text field wrapping [TextFormField] with app styling.
 class AppTextField extends StatelessWidget {

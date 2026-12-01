@@ -54,7 +54,7 @@ function randomIndex(size: number): number {
   return buffer[0] % size;
 }
 
-function supabaseAccounts(service: SupabaseClient): AccountStore {
+export function supabaseAccounts(service: SupabaseClient): AccountStore {
   return {
     async createUser({ email, password, fullName, phone }) {
       const { data, error } = await service.auth.admin.createUser({

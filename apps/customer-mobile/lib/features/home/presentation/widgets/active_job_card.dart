@@ -1,6 +1,6 @@
 // Planned: render the active job from home state in the mock UI phase.
 // Placeholder widget only.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ActiveJobCard extends StatelessWidget {
   const ActiveJobCard({super.key});
