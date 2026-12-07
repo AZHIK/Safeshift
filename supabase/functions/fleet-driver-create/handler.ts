@@ -87,8 +87,8 @@ export async function handle(
   if (!fleet) throw new ValidationError('Fleet not found', { field: 'fleet_id' });
   if (!fleet.is_active) throw new ValidationError('This fleet is suspended', { field: 'fleet_id' });
 
-  let homeCity: string | null = fleet.primary_city_id ?? null;
-  if (body.home_city_id) {
+  // The home city is always chosen for the driver: no default city.
+  {
     const { data: city, error } = await service
       .from('cities')
       .select('id, country_id, is_active')
@@ -100,8 +100,8 @@ export async function handle(
         field: 'home_city_id',
       });
     }
-    homeCity = city.id;
   }
+  const homeCity = body.home_city_id;
   if (body.licence_expiry < new Date().toISOString().slice(0, 10)) {
     throw new ValidationError('This licence has already expired', { field: 'licence_expiry' });
   }

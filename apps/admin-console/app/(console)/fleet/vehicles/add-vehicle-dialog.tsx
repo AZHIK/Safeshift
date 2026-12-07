@@ -261,10 +261,11 @@ function AddVehicleForm({
           </label>
         ) : null}
         <label className="field" htmlFor="vehicle-year">
-          Year
+          Year *
           <input
             className="input"
             id="vehicle-year"
+            required"
             inputMode="numeric"
             name="year"
             placeholder="2019"
@@ -273,8 +274,9 @@ function AddVehicleForm({
           <FieldError field="year" state={state} />
         </label>
         <label className="field" htmlFor="vehicle-color">
-          Colour
-          <input className="input" id="vehicle-color" name="color" />
+          Colour *
+          <input className="input" id="vehicle-color" minLength={3} name="color" required {...invalid('color')} />
+          <FieldError field="color" state={state} />
         </label>
         <label className="field" htmlFor="vehicle-home_city_id">
           Based in

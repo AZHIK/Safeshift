@@ -15,6 +15,9 @@ class DriverProfile {
     this.vehicleTypeId,
     this.vehicleClass = '',
     this.vehicleIconUrl,
+    this.termsAcceptedAt,
+    this.privacyAcceptedAt,
+    this.lastLoginAt,
   });
 
   final String id;
@@ -34,6 +37,13 @@ class DriverProfile {
 
   /// Icon path of that vehicle category, served from the catalogue bucket.
   final String? vehicleIconUrl;
+
+  /// When the Terms of Service and Privacy Policy were accepted.
+  final DateTime? termsAcceptedAt;
+  final DateTime? privacyAcceptedAt;
+
+  /// The last completed sign-in.
+  final DateTime? lastLoginAt;
 
   String get initials => fullName
       .split(RegExp(r'\s+'))
@@ -59,6 +69,9 @@ class DriverProfile {
     String? vehicleTypeId,
     String? vehicleClass,
     String? vehicleIconUrl,
+    DateTime? termsAcceptedAt,
+    DateTime? privacyAcceptedAt,
+    DateTime? lastLoginAt,
   }) {
     return DriverProfile(
       id: id ?? this.id,
@@ -72,6 +85,9 @@ class DriverProfile {
       vehicleTypeId: vehicleTypeId ?? this.vehicleTypeId,
       vehicleClass: vehicleClass ?? this.vehicleClass,
       vehicleIconUrl: vehicleIconUrl ?? this.vehicleIconUrl,
+      termsAcceptedAt: termsAcceptedAt ?? this.termsAcceptedAt,
+      privacyAcceptedAt: privacyAcceptedAt ?? this.privacyAcceptedAt,
+      lastLoginAt: lastLoginAt ?? this.lastLoginAt,
     );
   }
 }

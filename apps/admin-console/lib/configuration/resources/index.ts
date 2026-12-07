@@ -138,18 +138,18 @@ function item(slug: string, label: string, resource: ConfigResource): ConfigNavI
  * page and a model cannot be edited on the makes page.
  */
 export const CONFIGURATION_GROUPS: ConfigNavGroup[] = [
-  ...['Commercial', 'Governance'].map((label) => ({
-    label,
-    items: Object.entries(policyResources)
-      .filter(([, r]) => r.group === label)
-      .map(([slug, r]) => item(slug, r.pluralTitle, r)),
-  })),
   {
-    label: 'Geography',
+    label: '1. Market foundations',
     items: [
       item('currencies', 'Currencies', policyResources.currencies),
       item('languages', 'Languages', policyResources.languages),
       item('countries', 'Countries', countries),
+      item('country-configurations', 'Country Settings', countryConfigurations),
+    ],
+  },
+  {
+    label: '2. Operating locations',
+    items: [
       item('regions', 'Regions', regions),
       item('cities', 'Cities', cities),
       item('service-zones', 'Service Zones', serviceZones),
@@ -158,7 +158,7 @@ export const CONFIGURATION_GROUPS: ConfigNavGroup[] = [
     ],
   },
   {
-    label: 'Vehicles',
+    label: '3. Vehicle catalogue',
     items: [
       item('vehicle-types', 'Vehicle Types', vehicleTypes),
       {
@@ -175,7 +175,7 @@ export const CONFIGURATION_GROUPS: ConfigNavGroup[] = [
     ],
   },
   {
-    label: 'Cargo',
+    label: '4. Cargo catalogue',
     items: [
       item('cargo-categories', 'Categories', cargoCategories),
       item('cargo-types', 'Cargo Types', cargoTypes),
@@ -184,34 +184,45 @@ export const CONFIGURATION_GROUPS: ConfigNavGroup[] = [
     ],
   },
   {
-    label: 'Verification',
+    label: '5. Pricing',
     items: [
-      item('document-types', 'Document Types', documentTypes),
-      item('verification-checklists', 'Checklists', verificationChecklists),
+      item('tax-rates', 'Tax Rates', policyResources['tax-rates']),
+      item('commission-rules', 'Commission Rules', policyResources['commission-rules']),
+      item('surge', 'Surge Windows', policyResources.surge),
+      item('zone-overrides', 'Zone Price Overrides', policyResources['zone-overrides']),
     ],
   },
   {
-    label: 'Support & Safety',
+    label: '6. Operating rules',
     items: [
+      item('cancellation-policies', 'Cancellation Policies', cancellationPolicies),
+      item('dispatch-rules', 'Dispatch Rules', dispatchRules),
+      item('feature-flags', 'Feature Flags', featureFlags),
+      item('rating-categories', 'Rating Categories', ratingCategories),
+    ],
+  },
+  {
+    label: '7. Verification and support',
+    items: [
+      item('document-types', 'Document Types', documentTypes),
+      item('verification-checklists', 'Checklists', verificationChecklists),
       item('prohibited-items', 'Prohibited Items', prohibitedItems),
       item('saved-replies', 'Saved replies', policyResources['saved-replies']),
       item('support-categories', 'Support Categories', supportCategories),
     ],
   },
   {
-    label: 'Communication',
-    items: [item('notification-templates', 'Notification Templates', notificationTemplates)],
-  },
-  {
-    label: 'Platform',
+    label: '8. Governance and communication',
     items: [
-      item('cancellation-policies', 'Cancellation Policies', cancellationPolicies),
-      item('dispatch-rules', 'Dispatch Rules', dispatchRules),
-      item('rating-categories', 'Rating Categories', ratingCategories),
+      ...Object.entries(policyResources)
+        .filter(([, r]) => r.group === 'Governance')
+        .map(([slug, r]) => item(slug, r.pluralTitle, r)),
+      item('notification-templates', 'Notification Templates', notificationTemplates),
+      item('localization-strings', 'Localization Strings', localizationStrings),
     ],
   },
   {
-    label: 'Administration',
+    label: '9. Administration',
     items: [
       item('admin-roles', 'Admin Roles', adminRoles),
       item('permissions-catalog', 'Permissions Catalog', permissionsCatalog),

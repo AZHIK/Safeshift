@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -59,7 +60,12 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
     if (ok) {
       AppSnackbar.showSuccess(
         context,
-        evidence ? 'Photo attached to this move.' : 'Photo sent to driver.',
+        evidence
+            ? tr(
+                'Photo attached to this move.',
+                'Picha imeambatishwa kwenye safari hii.',
+              )
+            : tr('Photo sent to driver.', 'Picha imetumwa kwa dereva.'),
       );
     }
   }
@@ -78,16 +84,31 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
   }
 
   String _labelFor(String? status) => switch (status) {
-    'accepted' || 'heading_to_pickup' => 'Driver is heading to pickup',
-    'arrived' => 'Driver has arrived at pickup',
-    'cargo_verified' => 'Driver verified the cargo',
-    'loading' => 'Cargo is being loaded',
-    'in_transit' => 'On the way to destination',
-    'arrived_destination' => 'Driver has arrived at the destination',
-    'delivered' => 'Delivery confirmed',
-    'completed' => 'Move completed',
-    'cancelled' => 'Move cancelled',
-    _ => 'Looking for a driver',
+    'accepted' || 'heading_to_pickup' => tr(
+      'Driver is heading to pickup',
+      'Dereva anaelekea mahali pa kuchukua',
+    ),
+    'arrived' => tr(
+      'Driver has arrived at pickup',
+      'Dereva amefika mahali pa kuchukua',
+    ),
+    'cargo_verified' => tr(
+      'Driver verified the cargo',
+      'Dereva amethibitisha mzigo',
+    ),
+    'loading' => tr('Cargo is being loaded', 'Mzigo unapakiwa'),
+    'in_transit' => tr(
+      'On the way to destination',
+      'Njiani kuelekea unakoenda',
+    ),
+    'arrived_destination' => tr(
+      'Driver has arrived at the destination',
+      'Dereva amefika unakoenda',
+    ),
+    'delivered' => tr('Delivery confirmed', 'Kufikishwa kumethibitishwa'),
+    'completed' => tr('Move completed', 'Safari imekamilika'),
+    'cancelled' => tr('Move cancelled', 'Safari imeghairiwa'),
+    _ => tr('Looking for a driver', 'Inatafuta dereva'),
   };
 
   @override
@@ -99,15 +120,17 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
         ride.pickupAddress ??
         ride.pickup?.name ??
         booking?.pickup.name ??
-        'Pickup';
+        tr('Pickup', 'Kuchukua');
     final destination =
         ride.destinationAddress ??
         ride.destination?.name ??
         booking?.destination.name ??
-        'Destination';
+        tr('Destination', 'Unakoenda');
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Track your move')),
+      appBar: AppBar(
+        title: Text(tr('Track your move', 'Fuatilia safari yako')),
+      ),
       body: Column(
         children: <Widget>[
           Expanded(flex: 4, child: ShinyMapView(state: ride)),
@@ -119,8 +142,8 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(24),
                 ),
-                boxShadow: <BoxShadow>[
-                  const BoxShadow(
+                boxShadow: const <BoxShadow>[
+                  BoxShadow(
                     color: Color(0x14000000),
                     blurRadius: 16,
                     offset: Offset(0, -4),
@@ -159,8 +182,14 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                   else
                     Text(
                       ride.jobId == null
-                          ? 'Open this link from a move to see live status.'
-                          : 'Assigning the nearest driver…',
+                          ? tr(
+                              'Open this link from a move to see live status.',
+                              'Fungua kiungo hiki kutoka kwenye safari kuona hali ya moja kwa moja.',
+                            )
+                          : tr(
+                              'Assigning the nearest driver…',
+                              'Inampangia dereva wa karibu zaidi…',
+                            ),
                       textAlign: TextAlign.center,
                       style: TextStyles.body.copyWith(
                         color: context.colors.onSurfaceVariant,
@@ -182,7 +211,10 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                   Text(
                     ride.deliveryOtp == null
                         ? '${ride.distanceKm.toStringAsFixed(1)} km'
-                        : 'Delivery code: ${ride.deliveryOtp}',
+                        : tr(
+                            'Delivery code: ${ride.deliveryOtp}',
+                            'Msimbo wa kufikisha: ${ride.deliveryOtp}',
+                          ),
                     style: TextStyles.caption.copyWith(
                       color: ride.deliveryOtp == null
                           ? context.colors.onSurfaceVariant
@@ -202,7 +234,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                             ? null
                             : () => shareTrip(context, ref, ride.jobId!),
                         icon: const Icon(Icons.share_outlined),
-                        label: const Text('Share Trip'),
+                        label: Text(tr('Share Trip', 'Shiriki Safari')),
                       ),
                       TextButton.icon(
                         onPressed: ride.jobId == null
@@ -213,7 +245,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                           color: context.colors.error,
                         ),
                         label: Text(
-                          'Emergency',
+                          tr('Emergency', 'Dharura'),
                           style: TextStyle(color: context.colors.error),
                         ),
                       ),
@@ -226,7 +258,9 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                         : () => _attach(evidence: false),
                     icon: const Icon(Icons.chat_bubble_outline_rounded),
                     label: Text(
-                      _uploading ? 'Uploading…' : 'Send photo to driver',
+                      _uploading
+                          ? tr('Uploading…', 'Inapakia…')
+                          : tr('Send photo to driver', 'Tuma picha kwa dereva'),
                     ),
                   ),
                   const SizedBox(height: AppSizes.xs),
@@ -235,19 +269,21 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                         ? null
                         : () => _attach(evidence: true),
                     icon: const Icon(Icons.add_a_photo_outlined),
-                    label: const Text('Add delivery photo'),
+                    label: Text(
+                      tr('Add delivery photo', 'Ongeza picha ya kufikisha'),
+                    ),
                   ),
                   const SizedBox(height: AppSizes.md),
                   if (ride.jobStatus == 'arrived_destination')
                     PrimaryButton(
-                      label: 'Confirm delivery',
+                      label: tr('Confirm delivery', 'Thibitisha kufikishwa'),
                       isLoading: ride.isSubmitting,
                       onPressed: ref
                           .read(rideProvider.notifier)
                           .confirmDelivery,
                     ),
                   PrimaryButton(
-                    label: 'Back to home',
+                    label: tr('Back to home', 'Rudi mwanzo'),
                     onPressed: () => context.go('/home'),
                   ),
                 ],

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -7,14 +8,14 @@ class TripStatusStepper extends StatelessWidget {
   const TripStatusStepper({super.key, required this.currentStep});
   final int currentStep;
 
-  static const List<String> _labels = <String>[
-    'Heading to Pickup',
-    'At pickup',
-    'Cargo verified',
-    'Loading',
-    'In Transit',
-    'At destination',
-    'Delivered',
+  static List<String> get _labels => <String>[
+    tr('Heading to Pickup', 'Kuelekea Kuchukua'),
+    tr('At pickup', 'Mahali pa kuchukua'),
+    tr('Cargo verified', 'Mzigo umethibitishwa'),
+    tr('Loading', 'Inapakia'),
+    tr('In Transit', 'Safarini'),
+    tr('At destination', 'Imefika unakoenda'),
+    tr('Delivered', 'Imefikishwa'),
   ];
 
   @override

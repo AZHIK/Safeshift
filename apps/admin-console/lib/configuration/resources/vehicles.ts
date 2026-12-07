@@ -197,7 +197,7 @@ export const vehicleModelsResource: ConfigResource = {
   group: 'Vehicles',
   softDelete: true,
   selectSpec:
-    'id, make_id, name, vehicle_type_id, year_start, year_end, is_active, created_at, updated_at, vehicle_makes(name), vehicle_types(name)',
+    'id, make_id, name, vehicle_type_id, year_start, year_end, is_active, created_at, updated_at, make:vehicle_makes!vehicle_models_make_id_fkey(name), vehicle_type:vehicle_types!vehicle_models_vehicle_type_id_fkey(name)',
   uniqueColumns: [{ columns: ['make_id', 'name'], label: 'model name for this make' }],
   columns: [
     { key: 'make_name', label: 'Make' },

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/constants/app_sizes.dart';
@@ -39,7 +40,7 @@ class OnlineSheet extends ConsumerWidget {
             ),
             const SizedBox(width: AppSizes.sm),
             Text(
-              'Going online…',
+              tr('Going online…', 'Inaingia mtandaoni…'),
               style: TextStyles.body.copyWith(
                 color: context.colors.onSurfaceVariant,
                 fontWeight: FontWeight.w600,

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'job_rating.dart';
 
+import '../l10n/shared_strings.dart';
+
 /// Builds the app's own primary button so the panel matches each app.
 typedef RatingButtonBuilder = Widget Function(
   String label,
@@ -91,7 +93,7 @@ class _RatingPanelState extends State<RatingPanel> {
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Could not send your rating. Try again.');
+        setState(() => _error = SharedStrings.of(context).ratingSendFailed);
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -130,7 +132,7 @@ class _RatingPanelState extends State<RatingPanel> {
           children: [
             for (var i = 1; i <= 5; i++)
               IconButton(
-                tooltip: '$i star${i == 1 ? '' : 's'}',
+                tooltip: SharedStrings.of(context).stars(i),
                 onPressed: _sending ? null : () => _setScore(i),
                 iconSize: 38,
                 visualDensity: VisualDensity.compact,
@@ -151,8 +153,12 @@ class _RatingPanelState extends State<RatingPanel> {
                   children: [
                     Text(
                       _score >= 4
-                          ? '${ratingScoreWord(_score)}! What went well?'
-                          : '${ratingScoreWord(_score)}. What went wrong?',
+                          ? SharedStrings.of(context).ratingWentWell(
+                              SharedStrings.of(context).ratingScoreWord(_score),
+                            )
+                          : SharedStrings.of(context).ratingWentWrong(
+                              SharedStrings.of(context).ratingScoreWord(_score),
+                            ),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
@@ -168,7 +174,10 @@ class _RatingPanelState extends State<RatingPanel> {
                       children: [
                         for (final tag in tags)
                           FilterChip(
-                            label: Text(ratingTagLabel(tag)),
+                            label: Text(
+                              SharedStrings.of(context).ratingTag(tag) ??
+                                  ratingTagLabel(tag),
+                            ),
                             selected: _tags.contains(tag),
                             showCheckmark: false,
                             selectedColor: colors.primary.withValues(
@@ -196,15 +205,15 @@ class _RatingPanelState extends State<RatingPanel> {
                         minLines: 2,
                         maxLines: 4,
                         textCapitalization: TextCapitalization.sentences,
-                        decoration: const InputDecoration(
-                          hintText: 'Anything else? (optional)',
+                        decoration: InputDecoration(
+                          hintText: SharedStrings.of(context).ratingCommentHint,
                         ),
                       )
                     else
                       TextButton.icon(
                         onPressed: () => setState(() => _showComment = true),
                         icon: const Icon(Icons.edit_note_rounded),
-                        label: const Text('Add a comment'),
+                        label: Text(SharedStrings.of(context).addComment),
                       ),
                     if (_error != null)
                       Padding(
@@ -217,7 +226,9 @@ class _RatingPanelState extends State<RatingPanel> {
                       ),
                     const SizedBox(height: 4),
                     widget.buttonBuilder(
-                      status.rated ? 'Update rating' : 'Submit rating',
+                      status.rated
+                          ? SharedStrings.of(context).updateRating
+                          : SharedStrings.of(context).submitRating,
                       _send,
                       _sending,
                     ),
@@ -226,7 +237,7 @@ class _RatingPanelState extends State<RatingPanel> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Ratings are anonymous.',
+          SharedStrings.of(context).ratingsAnonymous,
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
         ),
@@ -250,14 +261,14 @@ class _RatingPanelState extends State<RatingPanel> {
           ],
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Thanks for your rating',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        Text(
+          SharedStrings.of(context).ratingThanks,
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         if (widget.status.canRate)
           TextButton(
             onPressed: () => setState(() => _editing = true),
-            child: const Text('Edit rating'),
+            child: Text(SharedStrings.of(context).editRating),
           ),
       ],
     );

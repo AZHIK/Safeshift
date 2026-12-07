@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../core/config/mock_mode.dart';
 import '../../../core/errors/error_handler.dart';
@@ -187,7 +188,10 @@ class HomeNotifier extends Notifier<HomeState> {
         state = state.copyWith(
           driverStatus: DriverStatus.offline,
           isLoading: false,
-          errorMessage: 'Add a vehicle and wait for it to be verified before going online.',
+          errorMessage: tr(
+            'Add a vehicle and wait for it to be verified before going online.',
+            'Ongeza gari na usubiri lithibitishwe kabla ya kuingia mtandaoni.',
+          ),
         );
         return;
       }
@@ -327,7 +331,12 @@ class HomeNotifier extends Notifier<HomeState> {
   }) async {
     final job = state.activeJob;
     if (job == null) {
-      state = state.copyWith(errorMessage: 'No active job to attach proof to.');
+      state = state.copyWith(
+        errorMessage: tr(
+          'No active job to attach proof to.',
+          'Hakuna kazi inayoendelea ya kuambatisha uthibitisho.',
+        ),
+      );
       return false;
     }
     state = state.copyWith(isSubmitting: true, clearError: true);
@@ -359,7 +368,12 @@ class HomeNotifier extends Notifier<HomeState> {
   }) async {
     final job = state.activeJob;
     if (job == null) {
-      state = state.copyWith(errorMessage: 'No active job to chat about.');
+      state = state.copyWith(
+        errorMessage: tr(
+          'No active job to chat about.',
+          'Hakuna kazi inayoendelea ya kuzungumzia.',
+        ),
+      );
       return false;
     }
     state = state.copyWith(isSubmitting: true, clearError: true);
@@ -451,7 +465,12 @@ class HomeNotifier extends Notifier<HomeState> {
     }
     final job = state.activeJob;
     if (job == null || code.trim().length != 6) {
-      state = state.copyWith(errorMessage: 'Enter the 6-digit delivery code.');
+      state = state.copyWith(
+        errorMessage: tr(
+          'Enter the 6-digit delivery code.',
+          'Weka msimbo wa kufikisha wa tarakimu 6.',
+        ),
+      );
       return false;
     }
     state = state.copyWith(isSubmitting: true, clearError: true);
@@ -460,8 +479,10 @@ class HomeNotifier extends Notifier<HomeState> {
       if (!ok) {
         state = state.copyWith(
           isSubmitting: false,
-          errorMessage:
-              'That delivery code is incorrect. Ask the customer again.',
+          errorMessage: tr(
+            'That delivery code is incorrect. Ask the customer again.',
+            'Msimbo huo wa kufikisha si sahihi. Muulize mteja tena.',
+          ),
         );
         return false;
       }
@@ -507,7 +528,10 @@ class HomeNotifier extends Notifier<HomeState> {
       state = state.copyWith(
         driverStatus: DriverStatus.delivered,
         isSubmitting: false,
-        errorMessage: 'Delivery verified. Completing the trip will retry.',
+        errorMessage: tr(
+          'Delivery verified. Completing the trip will retry.',
+          'Kufikisha kumethibitishwa. Kukamilisha safari kutajaribiwa tena.',
+        ),
       );
       return;
     }
@@ -552,7 +576,10 @@ class HomeNotifier extends Notifier<HomeState> {
           driverStatus: DriverStatus.offline,
           clearIncoming: true,
           clearActive: true,
-          errorMessage: 'Add a vehicle and wait for it to be verified before going online.',
+          errorMessage: tr(
+            'Add a vehicle and wait for it to be verified before going online.',
+            'Ongeza gari na usubiri lithibitishwe kabla ya kuingia mtandaoni.',
+          ),
         );
         return;
       }
@@ -763,17 +790,32 @@ class HomeNotifier extends Notifier<HomeState> {
       return switch (outcome.outcome) {
         'cancelled' =>
           reason == null || reason.isEmpty
-              ? 'This job was cancelled.'
-              : 'This job was cancelled: $reason',
+              ? tr('This job was cancelled.', 'Kazi hii imeghairiwa.')
+              : tr(
+                  'This job was cancelled: $reason',
+                  'Kazi hii imeghairiwa: $reason',
+                ),
         'released' =>
           reason == null || reason.isEmpty
-              ? 'This job was given to another driver.'
-              : 'This job was given to another driver. Reason: $reason',
+              ? tr(
+                  'This job was given to another driver.',
+                  'Kazi hii imepewa dereva mwingine.',
+                )
+              : tr(
+                  'This job was given to another driver. Reason: $reason',
+                  'Kazi hii imepewa dereva mwingine. Sababu: $reason',
+                ),
         'assigned' => null,
-        _ => 'This job is no longer assigned to you.',
+        _ => tr(
+          'This job is no longer assigned to you.',
+          'Kazi hii si yako tena.',
+        ),
       };
     } catch (_) {
-      return 'This job is no longer assigned to you.';
+      return tr(
+        'This job is no longer assigned to you.',
+        'Kazi hii si yako tena.',
+      );
     }
   }
 
@@ -839,17 +881,26 @@ class HomeNotifier extends Notifier<HomeState> {
   /// "I can't do this job": hands it back so another driver can take it.
   Future<bool> releaseActiveJob(String reason) => _leaveActiveJob(
     (jobId) => _repo.releaseJob(jobId, reason),
-    'Job released. We are finding the customer another driver.',
+    tr(
+      'Job released. We are finding the customer another driver.',
+      'Kazi imeachiwa. Tunamtafutia mteja dereva mwingine.',
+    ),
   );
 
   Future<bool> reportCustomerNoShow() => _leaveActiveJob(
     _repo.reportCustomerNoShow,
-    'Recorded as a customer no-show. You are free for new jobs.',
+    tr(
+      'Recorded as a customer no-show. You are free for new jobs.',
+      'Imerekodiwa kuwa mteja hakufika. Uko huru kwa kazi mpya.',
+    ),
   );
 
   Future<bool> reportCargoMismatch(String reason) => _leaveActiveJob(
     (jobId) => _repo.reportCargoMismatch(jobId, reason),
-    'Cargo refused and the job was cancelled. You are free for new jobs.',
+    tr(
+      'Cargo refused and the job was cancelled. You are free for new jobs.',
+      'Mzigo umekataliwa na kazi imeghairiwa. Uko huru kwa kazi mpya.',
+    ),
   );
 
   void _startPolling() {
@@ -1018,12 +1069,24 @@ class HomeNotifier extends Notifier<HomeState> {
       intervalDuration: interval,
       foregroundNotificationConfig: ForegroundNotificationConfig(
         notificationTitle: onJob
-            ? 'SafeShift Driver is on a trip'
-            : 'SafeShift Driver is online',
+            ? tr(
+                'SafeShift Driver is on a trip',
+                'SafeShift Driver iko safarini',
+              )
+            : tr(
+                'SafeShift Driver is online',
+                'SafeShift Driver iko mtandaoni',
+              ),
         notificationText: onJob
-            ? 'Sharing your live location with the customer.'
-            : 'Sharing your location so nearby customers can find you.',
-        notificationChannelName: 'Driver location',
+            ? tr(
+                'Sharing your live location with the customer.',
+                'Inashiriki mahali ulipo moja kwa moja na mteja.',
+              )
+            : tr(
+                'Sharing your location so nearby customers can find you.',
+                'Inashiriki mahali ulipo ili wateja wa karibu wakupate.',
+              ),
+        notificationChannelName: tr('Driver location', 'Mahali pa dereva'),
         notificationIcon: const AndroidResource(name: 'ic_launcher'),
         enableWakeLock: true,
         setOngoing: true,
@@ -1278,10 +1341,16 @@ final homeProvider = NotifierProvider<HomeNotifier, HomeState>(
 
 /// Short reason used where a location problem is reported as text.
 String locationIssueMessage(LocationIssue issue) => switch (issue) {
-  LocationIssue.serviceOff =>
+  LocationIssue.serviceOff => tr(
     'Turn on location so customers can find you nearby.',
-  LocationIssue.permissionDenied =>
+    'Washa mahali ili wateja wa karibu wakupate.',
+  ),
+  LocationIssue.permissionDenied => tr(
     'Allow location access so customers can find you nearby.',
-  LocationIssue.permissionBlocked =>
+    'Ruhusu ufikiaji wa mahali ili wateja wa karibu wakupate.',
+  ),
+  LocationIssue.permissionBlocked => tr(
     'Location access is blocked. Enable it in Settings.',
+    'Ufikiaji wa mahali umezuiwa. Uwashe kwenye Mipangilio.',
+  ),
 };

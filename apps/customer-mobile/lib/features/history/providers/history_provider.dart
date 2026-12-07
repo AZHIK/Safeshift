@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../core/cache/cache_service.dart';
 import '../../../core/network/supabase_client.dart';
@@ -10,7 +11,7 @@ import '../../ride/data/ride_repository.dart';
 
 class HistoryFilterNotifier extends Notifier<String> {
   @override
-  String build() => 'All';
+  String build() => tr('All', 'Zote');
 
   void select(String filter) => state = filter;
 }

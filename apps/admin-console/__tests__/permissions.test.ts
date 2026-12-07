@@ -181,8 +181,7 @@ describe('configuration permissions', () => {
       }),
     );
 
-    const offline = ['feature-flags', 'country-configurations', 'localization-strings'];
-    expect(visible.sort()).toEqual(Object.keys(EXPECTED).filter((slug) => !offline.includes(slug)).sort());
+    expect(visible.sort()).toEqual(Object.keys(EXPECTED).sort());
   });
 
   it('uses the permission check before every write', async () => {

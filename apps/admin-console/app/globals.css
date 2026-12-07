@@ -1324,6 +1324,22 @@ td.col-actions {
   display: flex;
   flex-direction: column;
 }
+.tools-subgroup + .tools-subgroup {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, #e5e7eb);
+}
+.tools-subgroup-title {
+  margin: 14px 10px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tools-subgroup:first-child .tools-subgroup-title {
+  margin-top: 14px;
+}
 .tools-link {
   display: block;
   padding: 8px 10px;

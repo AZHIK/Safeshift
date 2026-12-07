@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/constants/app_sizes.dart';
@@ -35,7 +36,7 @@ class SearchingSheet extends ConsumerWidget {
             const _PulsingDot(),
             const SizedBox(width: AppSizes.sm),
             Text(
-              'Searching for jobs nearby…',
+              tr('Searching for jobs nearby…', 'Inatafuta kazi karibu nawe…'),
               style: TextStyles.body.copyWith(
                 color: context.colors.onSurfaceVariant,
                 fontWeight: FontWeight.w600,

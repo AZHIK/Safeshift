@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../core/config/env_config.dart';
 import '../models/place_suggestion.dart';
@@ -261,7 +262,9 @@ class PlacesRepository {
     final point = parseGeoPoint(addr['location']);
     if (point == null) return null;
     final label = row['label'] as String?;
-    final line1 = addr['line_1'] as String? ?? 'Saved place';
+    final line1 =
+        addr['line_1'] as String? ??
+        tr('Saved place', 'Mahali palipohifadhiwa');
     final district = _district(addr);
     return RidePlace(
       id: row['id'] as String,
@@ -280,7 +283,7 @@ class PlacesRepository {
   RidePlace? _addressPlaceFromRow(Map<String, dynamic> row) {
     final point = parseGeoPoint(row['location']);
     if (point == null) return null;
-    final line1 = row['line_1'] as String? ?? 'Address';
+    final line1 = row['line_1'] as String? ?? tr('Address', 'Anwani');
     final district = _district(row);
     return RidePlace(
       id: row['id'] as String,

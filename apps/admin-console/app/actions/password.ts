@@ -41,6 +41,11 @@ export async function changePasswordAction(
     password,
     data: { must_change_password: false },
   });
+  if (!error) {
+    // The console reads must_change_password from the access token, so issue
+    // a fresh token that no longer carries the old flag.
+    await supabase.auth.refreshSession();
+  }
   if (error) {
     const same = /different|same/i.test(error.message);
     return {

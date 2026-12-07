@@ -2,6 +2,8 @@ import { ProviderUnavailableError } from './errors.ts';
 import { readOptionalSecret, readSecret } from './vault.ts';
 import { SelcomClient } from './providers/selcom.ts';
 import { FlutterwaveClient } from './providers/flutterwave.ts';
+import { ClickPesaClient } from './providers/clickpesa.ts';
+import { SnippeClient } from './providers/snippe.ts';
 import { MesejiClient } from './providers/meseji.ts';
 import { BrevoClient } from './providers/brevo.ts';
 import { FcmClient, parseServiceAccount } from './providers/fcm.ts';
@@ -43,6 +45,42 @@ export async function flutterwaveClient(
       undefined,
     baseUrl: Deno.env.get('FLUTTERWAVE_BASE_URL') ?? undefined,
     redirectUrl: Deno.env.get('FLUTTERWAVE_REDIRECT_URL') ?? undefined,
+    requestId,
+    fetchImpl,
+  });
+}
+
+export async function clickPesaClient(
+  requestId?: string,
+  fetchImpl?: FetchLike,
+): Promise<ClickPesaClient> {
+  const clientId = await readOptionalSecret('CLICKPESA_CLIENT_ID');
+  const apiKey = await readOptionalSecret('CLICKPESA_API_KEY');
+  if (!clientId || !apiKey) {
+    throw new ProviderUnavailableError('clickpesa', 'ClickPesa credentials are not configured');
+  }
+  return new ClickPesaClient({
+    clientId,
+    apiKey,
+    checksumKey: (await readOptionalSecret('CLICKPESA_CHECKSUM_KEY')) ?? undefined,
+    baseUrl: Deno.env.get('CLICKPESA_BASE_URL') ?? undefined,
+    requestId,
+    fetchImpl,
+  });
+}
+
+export async function snippeClient(
+  requestId?: string,
+  fetchImpl?: FetchLike,
+): Promise<SnippeClient> {
+  const apiKey = await readOptionalSecret('SNIPPE_API_KEY');
+  if (!apiKey) {
+    throw new ProviderUnavailableError('snippe', 'Snippe API key is not configured');
+  }
+  return new SnippeClient({
+    apiKey,
+    webhookSecret: (await readOptionalSecret('SNIPPE_WEBHOOK_SECRET')) ?? undefined,
+    baseUrl: Deno.env.get('SNIPPE_BASE_URL') ?? undefined,
     requestId,
     fetchImpl,
   });

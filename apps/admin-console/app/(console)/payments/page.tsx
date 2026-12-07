@@ -89,7 +89,16 @@ export default async function PaymentsPage({
 
   return (
     <>
-      <PageHeader records={['payments']} title="Payments" description="Charges and refunds. Open a charge to refund it." />
+      <PageHeader
+        actions={
+          <Link className="btn" href="/payments/providers">
+            Payment providers
+          </Link>
+        }
+        records={['payments']}
+        title="Payments"
+        description="Charges and refunds. Open a charge to refund it."
+      />
       <Notice searchParams={params} />
       {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
 

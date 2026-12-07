@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../../core/constants/app_sizes.dart';
 import '../../../../../core/theme/text_styles.dart';
@@ -31,7 +32,7 @@ class CargoVerifiedSheet extends ConsumerWidget {
       children: [
         const SheetHandle(),
         Text(
-          'Cargo verified',
+          tr('Cargo verified', 'Mzigo umethibitishwa'),
           style: TextStyles.headline.copyWith(fontSize: 18),
         ),
         const SizedBox(height: AppSizes.sm),
@@ -39,9 +40,11 @@ class CargoVerifiedSheet extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'The customer can see this step. Check the description, '
-                'weight, value and photos before loading.',
+              Text(
+                tr(
+                  'The customer can see this step. Check the description, weight, value and photos before loading.',
+                  'Mteja anaona hatua hii. Hakiki maelezo, uzito, thamani na picha kabla ya kupakia.',
+                ),
                 style: TextStyles.body,
               ),
               LoadDetails(job: job),
@@ -50,7 +53,9 @@ class CargoVerifiedSheet extends ConsumerWidget {
                 child: TextButton.icon(
                   onPressed: () => showCargoReviewSheet(context, job, ref: ref),
                   icon: const Icon(Icons.inventory_2_outlined, size: 16),
-                  label: const Text('Review cargo & photos'),
+                  label: Text(
+                    tr('Review cargo & photos', 'Hakiki mzigo na picha'),
+                  ),
                 ),
               ),
             ],
@@ -58,13 +63,13 @@ class CargoVerifiedSheet extends ConsumerWidget {
         ),
         const SizedBox(height: AppSizes.md),
         PrimaryButton(
-          label: 'Start loading',
+          label: tr('Start loading', 'Anza kupakia'),
           icon: Icons.inventory_2_outlined,
           onPressed: () => ref.read(homeProvider.notifier).advanceStage(),
         ),
         TextButton(
           onPressed: () => showTripProblemSheet(context),
-          child: const Text('Problem with the cargo'),
+          child: Text(tr('Problem with the cargo', 'Tatizo na mzigo')),
         ),
       ],
     );

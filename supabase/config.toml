@@ -499,6 +499,18 @@ verify_jwt = false
 [functions.payment-flutterwave-webhook]
 verify_jwt = false
 
+[functions.payment-initiate]
+verify_jwt = false
+
+[functions.payment-webhook]
+verify_jwt = false
+
+[functions.wallet-topup-initiate]
+verify_jwt = false
+
+[functions.wallet-topup-status]
+verify_jwt = false
+
 [functions.payment-refund]
 verify_jwt = false
 

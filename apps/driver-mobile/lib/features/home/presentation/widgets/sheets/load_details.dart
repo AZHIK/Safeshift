@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/constants/app_sizes.dart';
@@ -41,7 +42,10 @@ class LoadDetails extends ConsumerWidget {
       chips.add(
         _Chip(
           icon: Icons.shield_outlined,
-          label: 'Value TZS ${NumberFormat('#,##0').format(value)}',
+          label: tr(
+            'Value TZS ${NumberFormat('#,##0').format(value)}',
+            'Thamani TZS ${NumberFormat('#,##0').format(value)}',
+          ),
         ),
       );
     }
@@ -94,7 +98,7 @@ class LoadDetails extends ConsumerWidget {
             child: TextButton.icon(
               onPressed: () => showCargoReviewSheet(context, job, ref: ref),
               icon: const Icon(Icons.open_in_full_outlined, size: 16),
-              label: const Text('Review cargo & photos'),
+              label: Text(tr('Review cargo & photos', 'Hakiki mzigo na picha')),
             ),
           ),
         ],

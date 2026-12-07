@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../models/place_suggestion.dart';
 import '../models/ride_place.dart';
@@ -141,7 +142,10 @@ class PlaceSearchController extends ChangeNotifier {
     if (resolved != null) return resolved;
 
     if (!suggestion.hasPlaceId) {
-      _errorMessage = 'That place could not be identified. Try another result.';
+      _errorMessage = tr(
+        'That place could not be identified. Try another result.',
+        'Mahali hapo hapakutambulika. Jaribu jibu lingine.',
+      );
       notifyListeners();
       return null;
     }
@@ -172,7 +176,10 @@ class PlaceSearchController extends ChangeNotifier {
     } catch (_) {
       if (_disposed) return null;
       _resolvingPlaceId = null;
-      _errorMessage = 'That place could not be resolved. Please try again.';
+      _errorMessage = tr(
+        'That place could not be resolved. Please try again.',
+        'Mahali hapo hapakuweza kupatikana. Tafadhali jaribu tena.',
+      );
       notifyListeners();
       return null;
     }
@@ -207,13 +214,19 @@ class PlaceSearchController extends ChangeNotifier {
       _isResolvingCurrentLocation = false;
       _errorMessage = error.type == PlacesErrorType.cancelled
           ? null
-          : 'Address lookup failed; using your GPS coordinates.';
+          : tr(
+              'Address lookup failed; using your GPS coordinates.',
+              'Imeshindikana kupata anwani; tunatumia viwianishi vyako vya GPS.',
+            );
       notifyListeners();
       return _gpsFallback(location);
     } catch (_) {
       if (_disposed) return null;
       _isResolvingCurrentLocation = false;
-      _errorMessage = 'Address lookup failed; using your GPS coordinates.';
+      _errorMessage = tr(
+        'Address lookup failed; using your GPS coordinates.',
+        'Imeshindikana kupata anwani; tunatumia viwianishi vyako vya GPS.',
+      );
       notifyListeners();
       return _gpsFallback(location);
     }
@@ -278,7 +291,10 @@ class PlaceSearchController extends ChangeNotifier {
       if (_disposed || generation != _requestGeneration) return;
       _isSearching = false;
       _suggestions = _savedSuggestionsMatching(query);
-      _errorMessage = 'Something went wrong while searching. Please try again.';
+      _errorMessage = tr(
+        'Something went wrong while searching. Please try again.',
+        'Hitilafu imetokea wakati wa kutafuta. Tafadhali jaribu tena.',
+      );
       notifyListeners();
     } finally {
       if (identical(_cancelToken, cancelToken)) _cancelToken = null;
@@ -339,7 +355,10 @@ class PlaceSearchController extends ChangeNotifier {
       _savedPlaces = places;
     } catch (_) {
       if (_disposed) return;
-      _savedErrorMessage = 'Saved places could not be loaded.';
+      _savedErrorMessage = tr(
+        'Saved places could not be loaded.',
+        'Imeshindikana kupakia maeneo yaliyohifadhiwa.',
+      );
     } finally {
       if (!_disposed) {
         _isLoadingSaved = false;
@@ -405,8 +424,8 @@ class PlaceSearchController extends ChangeNotifier {
       id:
           'gps:${location.latitude.toStringAsFixed(6)},'
           '${location.longitude.toStringAsFixed(6)}',
-      name: 'Current location',
-      district: 'GPS coordinates',
+      name: tr('Current location', 'Mahali ulipo sasa'),
+      district: tr('GPS coordinates', 'Viwianishi vya GPS'),
       latitude: location.latitude,
       longitude: location.longitude,
       source: RidePlaceSource.gps,

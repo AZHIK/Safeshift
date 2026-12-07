@@ -1,14 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:safeshift_shared/safeshift_shared.dart'
+    show formatDarEsSalaamDateTime, languageName, showLanguageSheet, tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/errors/error_handler.dart';
+import '../../../../core/l10n/app_locale.dart';
+import '../../../../core/network/supabase_client.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/widgets/cards/info_card.dart';
 import '../../../../core/widgets/feedback/app_snackbar.dart';
 import '../../../../features/auth/providers/auth_provider.dart';
+import '../../../vehicle/presentation/widgets/make_model_fields.dart';
+import '../../../vehicle/providers/vehicle_provider.dart';
 import '../../providers/profile_provider.dart';
 
 /// Pushed route: driver profile with links to vehicle/documents/ratings.
@@ -22,7 +29,7 @@ class ProfileScreen extends ConsumerWidget {
 
     if (driverAsync.isLoading && driver == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Profile')),
+        appBar: AppBar(title: Text(tr('Profile', 'Wasifu'))),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
@@ -33,7 +40,7 @@ class ProfileScreen extends ConsumerWidget {
         stackTrace: driverAsync.stackTrace,
       );
       return Scaffold(
-        appBar: AppBar(title: const Text('Profile')),
+        appBar: AppBar(title: Text(tr('Profile', 'Wasifu'))),
         body: Padding(
           padding: const EdgeInsets.all(AppSizes.lg),
           child: Column(
@@ -56,7 +63,7 @@ class ProfileScreen extends ConsumerWidget {
                 onPressed: () => ref
                     .read(driverProfileStateProvider.notifier)
                     .refreshProfile(),
-                child: const Text('Try again'),
+                child: Text(tr('Try again', 'Jaribu tena')),
               ),
             ],
           ),
@@ -68,7 +75,7 @@ class ProfileScreen extends ConsumerWidget {
       // The router normally keeps unregistered drivers on /driver-onboarding,
       // but handle a missing profile gracefully instead of crashing on null.
       return Scaffold(
-        appBar: AppBar(title: const Text('Profile')),
+        appBar: AppBar(title: Text(tr('Profile', 'Wasifu'))),
         body: Padding(
           padding: const EdgeInsets.all(AppSizes.lg),
           child: Column(
@@ -81,14 +88,17 @@ class ProfileScreen extends ConsumerWidget {
                 color: context.colors.onSurfaceVariant,
               ),
               const SizedBox(height: AppSizes.md),
-              const Text(
-                'No profile yet',
+              Text(
+                tr('No profile yet', 'Bado hakuna wasifu'),
                 textAlign: TextAlign.center,
                 style: TextStyles.headline,
               ),
               const SizedBox(height: AppSizes.xs),
               Text(
-                'Complete your profile to start driving.',
+                tr(
+                  'Complete your profile to start driving.',
+                  'Kamilisha wasifu wako ili uanze kuendesha.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyles.body.copyWith(
                   color: context.colors.onSurfaceVariant,
@@ -98,7 +108,7 @@ class ProfileScreen extends ConsumerWidget {
               FilledButton.icon(
                 onPressed: () => context.go('/driver-onboarding'),
                 icon: const Icon(Icons.arrow_forward_rounded),
-                label: const Text('Continue onboarding'),
+                label: Text(tr('Continue onboarding', 'Endelea na usajili')),
               ),
             ],
           ),
@@ -106,7 +116,7 @@ class ProfileScreen extends ConsumerWidget {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(title: Text(tr('Profile', 'Wasifu'))),
       body: ListView(
         padding: const EdgeInsets.all(AppSizes.lg),
         children: [
@@ -140,7 +150,10 @@ class ProfileScreen extends ConsumerWidget {
                           ),
                           if (driver.verified)
                             Tooltip(
-                              message: 'Verified driver',
+                              message: tr(
+                                'Verified driver',
+                                'Dereva aliyethibitishwa',
+                              ),
                               child: Icon(
                                 Icons.verified_rounded,
                                 size: 18,
@@ -158,7 +171,10 @@ class ProfileScreen extends ConsumerWidget {
                             color: context.colors.tertiary,
                           ),
                           Text(
-                            ' ${driver.rating.toStringAsFixed(1)} · ${driver.completedTrips} trips',
+                            tr(
+                              ' ${driver.rating.toStringAsFixed(1)} · ${driver.completedTrips} trips',
+                              ' ${driver.rating.toStringAsFixed(1)} · safari ${driver.completedTrips}',
+                            ),
                             style: TextStyles.caption.copyWith(
                               color: context.colors.onSurfaceVariant,
                             ),
@@ -178,92 +194,135 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSizes.md),
-          const _SectionTitle('Driver'),
-          _Tile(
-            icon: Icons.phone_outlined,
-            label: driver.phone,
-            onTap: () => AppSnackbar.showInfo(
-              context,
-              'Phone actions are not available yet',
-            ),
+          _SectionTitle(tr('Personal details', 'Taarifa binafsi')),
+          _DetailCard(
+            rows: [
+              _Detail(
+                Icons.phone_outlined,
+                tr('Phone', 'Simu'),
+                driver.phone.isEmpty ? null : driver.phone,
+              ),
+              if (driver.email.isNotEmpty)
+                _Detail(
+                  Icons.mail_outline_rounded,
+                  tr('Email', 'Barua pepe'),
+                  driver.email,
+                ),
+              _Detail(
+                Icons.translate_rounded,
+                tr('Language', 'Lugha'),
+                languageName(ref.watch(appLocaleProvider).languageCode),
+                onTap: () => showLanguageSheet(
+                  context,
+                  selected: ref.read(appLocaleProvider).languageCode,
+                  onChanged: ref.read(appLocaleProvider.notifier).choose,
+                ),
+              ),
+              _Detail(
+                Icons.gavel_rounded,
+                tr('Terms accepted', 'Masharti yamekubaliwa'),
+                _when(driver.termsAcceptedAt),
+              ),
+              _Detail(
+                Icons.privacy_tip_outlined,
+                tr('Privacy policy accepted', 'Sera ya faragha imekubaliwa'),
+                _when(driver.privacyAcceptedAt),
+              ),
+              _Detail(
+                Icons.login_rounded,
+                tr('Last sign-in', 'Kuingia mara ya mwisho'),
+                _when(driver.lastLoginAt),
+              ),
+            ],
           ),
+          const SizedBox(height: AppSizes.sm),
+          _SectionTitle(tr('Your vehicle', 'Gari lako')),
+          const _VehicleDetails(),
+          const SizedBox(height: AppSizes.sm),
+          _SectionTitle(tr('Driver', 'Dereva')),
           _Tile(
             icon: Icons.local_shipping_outlined,
-            label: 'Vehicle',
+            label: tr('Vehicle', 'Gari'),
             onTap: () => context.push('/vehicle'),
           ),
           _Tile(
             icon: Icons.badge_outlined,
-            label: 'Documents',
+            label: tr('Documents', 'Nyaraka'),
             onTap: () => context.push('/documents'),
           ),
           _Tile(
             icon: Icons.star_outline_rounded,
-            label: 'Ratings',
+            label: tr('Ratings', 'Tathmini'),
             onTap: () => context.push('/ratings'),
           ),
           _Tile(
             icon: Icons.verified_user_outlined,
-            label: 'Verification status',
+            label: tr('Verification status', 'Hali ya uthibitisho'),
             onTap: () => context.push('/verification'),
           ),
           const SizedBox(height: AppSizes.sm),
-          const _SectionTitle('Account'),
+          _SectionTitle(tr('Account', 'Akaunti')),
           _Tile(
             icon: Icons.manage_accounts_outlined,
-            label: 'Account Settings',
+            label: tr('Account Settings', 'Mipangilio ya Akaunti'),
             onTap: () => context.push('/settings/account'),
           ),
           _Tile(
             icon: Icons.notifications_none_rounded,
-            label: 'Notifications',
+            label: tr('Notifications', 'Arifa'),
             onTap: () => context.push('/settings/notifications'),
           ),
           const SizedBox(height: AppSizes.sm),
-          const _SectionTitle('Safety'),
+          _SectionTitle(tr('Safety', 'Usalama')),
           _Tile(
             icon: Icons.contact_emergency_outlined,
-            label: 'Emergency Contacts',
+            label: tr('Emergency Contacts', 'Watu wa Dharura'),
             onTap: () => context.push('/safety/contacts'),
           ),
           const SizedBox(height: AppSizes.sm),
-          const _SectionTitle('Support'),
+          _SectionTitle(tr('Support', 'Msaada')),
           _Tile(
             icon: Icons.gavel_outlined,
-            label: 'Disputes',
+            label: tr('Disputes', 'Malalamiko'),
             onTap: () => context.push('/disputes'),
           ),
           _Tile(
             icon: Icons.headset_mic_outlined,
-            label: 'Contact Support',
+            label: tr('Contact Support', 'Wasiliana na Msaada'),
             onTap: () => context.push('/support'),
           ),
           _Tile(
             icon: Icons.description_outlined,
-            label: 'Terms & Privacy',
+            label: tr('Terms & Privacy', 'Masharti na Faragha'),
             onTap: () => context.push('/settings/privacy'),
           ),
           const SizedBox(height: AppSizes.sm),
-          const _SectionTitle('About'),
-          const _TileStatic(label: 'App version', value: 'v0.1.0'),
+          _SectionTitle(tr('About', 'Kuhusu')),
+          _TileStatic(
+            label: tr('App version', 'Toleo la programu'),
+            value: 'v0.1.0',
+          ),
           const SizedBox(height: AppSizes.lg),
           OutlinedButton.icon(
             onPressed: () async {
               final confirm = await showDialog<bool>(
                 context: context,
                 builder: (context) => AlertDialog(
-                  title: const Text('Log out?'),
-                  content: const Text(
-                    'You will need to sign in again to drive.',
+                  title: Text(tr('Log out?', 'Utoke?')),
+                  content: Text(
+                    tr(
+                      'You will need to sign in again to drive.',
+                      'Utahitaji kuingia tena ili kuendesha.',
+                    ),
                   ),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Cancel'),
+                      child: Text(tr('Cancel', 'Ghairi')),
                     ),
                     FilledButton(
                       onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Log out'),
+                      child: Text(tr('Log out', 'Toka')),
                     ),
                   ],
                 ),
@@ -275,7 +334,7 @@ class ProfileScreen extends ConsumerWidget {
               }
             },
             icon: const Icon(Icons.logout_rounded),
-            label: const Text('Log Out'),
+            label: Text(tr('Log Out', 'Toka')),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
               foregroundColor: context.colors.error,
@@ -287,6 +346,202 @@ class ProfileScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+String? _when(DateTime? value) =>
+    value == null ? null : formatDarEsSalaamDateTime(value);
+
+/// One labelled value; a missing value reads "Not added".
+class _Detail {
+  const _Detail(this.icon, this.label, this.value, {this.onTap});
+
+  final IconData icon;
+  final String label;
+  final String? value;
+  final VoidCallback? onTap;
+}
+
+class _DetailCard extends StatelessWidget {
+  const _DetailCard({required this.rows});
+
+  final List<_Detail> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        children: [
+          for (final row in rows)
+            ListTile(
+              dense: true,
+              leading: Icon(row.icon),
+              title: Text(
+                row.label,
+                style: TextStyles.caption.copyWith(
+                  color: context.colors.onSurfaceVariant,
+                ),
+              ),
+              subtitle: Text(
+                row.value ?? tr('Not added', 'Haijaongezwa'),
+                style: TextStyles.title.copyWith(
+                  color: row.value == null
+                      ? context.colors.onSurfaceVariant
+                      : null,
+                ),
+              ),
+              trailing: row.onTap == null
+                  ? null
+                  : const Icon(Icons.chevron_right_rounded),
+              onTap: row.onTap,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The driver's current vehicle, with make and model editable here.
+class _VehicleDetails extends ConsumerWidget {
+  const _VehicleDetails();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final vehicleAsync = ref.watch(vehicleStateProvider);
+    final vehicle = vehicleAsync.value;
+    if (vehicle == null) {
+      return _DetailCard(
+        rows: [
+          _Detail(
+            Icons.local_shipping_outlined,
+            tr('Vehicle', 'Gari'),
+            vehicleAsync.isLoading
+                ? tr('Loading…', 'Inapakia…')
+                : tr('No vehicle assigned yet.', 'Bado hujapangiwa gari.'),
+          ),
+        ],
+      );
+    }
+    final makeModel = [
+      vehicle.make,
+      vehicle.model,
+    ].whereType<String>().where((part) => part.trim().isNotEmpty).join(' ');
+    return _DetailCard(
+      rows: [
+        _Detail(
+          Icons.category_outlined,
+          tr('Type', 'Aina'),
+          vehicle.vehicleType,
+        ),
+        _Detail(
+          Icons.directions_car_outlined,
+          tr('Make & model', 'Mtengenezaji na modeli'),
+          makeModel.isEmpty ? null : makeModel,
+          onTap: () =>
+              _editMakeModel(context, ref, vehicle.id, vehicle.vehicleTypeId),
+        ),
+        _Detail(
+          Icons.pin_outlined,
+          tr('Plate number', 'Namba ya usajili'),
+          vehicle.registrationNumber.isEmpty
+              ? null
+              : vehicle.registrationNumber,
+        ),
+        _Detail(
+          Icons.event_outlined,
+          tr('Year', 'Mwaka'),
+          vehicle.year?.toString(),
+        ),
+        _Detail(Icons.palette_outlined, tr('Colour', 'Rangi'), vehicle.color),
+        _Detail(
+          Icons.scale_outlined,
+          tr('Capacity', 'Uwezo wa kubeba'),
+          vehicle.capacityKg == null ? null : '${vehicle.capacityKg} kg',
+        ),
+      ],
+    );
+  }
+
+  Future<void> _editMakeModel(
+    BuildContext context,
+    WidgetRef ref,
+    String vehicleId,
+    String? vehicleTypeId,
+  ) async {
+    final client = ref.read(supabaseProvider);
+    String? makeId;
+    String? modelId;
+    final save = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSizes.lg,
+            0,
+            AppSizes.lg,
+            MediaQuery.viewInsetsOf(sheetContext).bottom + AppSizes.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tr('Make & model', 'Mtengenezaji na modeli'),
+                style: TextStyles.headline,
+              ),
+              const SizedBox(height: AppSizes.md),
+              MakeModelFields(
+                client: client,
+                vehicleTypeId: vehicleTypeId,
+                makeId: makeId,
+                modelId: modelId,
+                onChanged: (make, model) => setSheetState(() {
+                  makeId = make;
+                  modelId = model;
+                }),
+              ),
+              const SizedBox(height: AppSizes.md),
+              FilledButton(
+                onPressed: makeId == null
+                    ? null
+                    : () => Navigator.pop(sheetContext, true),
+                child: Text(tr('Save', 'Hifadhi')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (save != true || makeId == null) return;
+    try {
+      await client
+          .from('vehicles')
+          .update({'make_id': makeId, 'model_id': modelId})
+          .eq('id', vehicleId)
+          .select('id')
+          .single();
+      await ref.read(vehicleStateProvider.notifier).refresh();
+      if (context.mounted) {
+        AppSnackbar.showSuccess(
+          context,
+          tr('Vehicle details saved.', 'Taarifa za gari zimehifadhiwa.'),
+        );
+      }
+    } catch (error, stack) {
+      if (!context.mounted) return;
+      AppSnackbar.showError(
+        context,
+        error is PostgrestException && error.code == 'PGRST116'
+            ? tr(
+                'Only the vehicle owner can change these details.',
+                'Ni mmiliki wa gari tu anayeweza kubadilisha taarifa hizi.',
+              )
+            : ErrorHandler.map(error, stackTrace: stack).message,
+      );
+    }
   }
 }
 

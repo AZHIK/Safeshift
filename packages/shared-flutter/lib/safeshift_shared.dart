@@ -1,4 +1,5 @@
 export 'src/auth/google_sign_in_button.dart';
+export 'src/auth/sign_in_record.dart';
 export 'src/catalog/catalog_empty_notice.dart';
 export 'src/catalog/catalog_icon.dart';
 export 'src/catalog/catalog_option.dart';
@@ -13,6 +14,8 @@ export 'src/geo/camera_framing.dart';
 export 'src/geo/marker_glide.dart';
 export 'src/geo/route_geometry.dart';
 export 'src/geo/vehicle_marker.dart';
+export 'src/l10n/language_picker.dart';
+export 'src/l10n/shared_strings.dart';
 export 'src/phone/phone_number_field.dart';
 export 'src/phone/phone_validation.dart';
 export 'src/rating/job_rating.dart';

@@ -24,7 +24,7 @@ export async function handle(
   const destination = body.destination;
 
   const maps = deps.maps ?? (await googleMapsClient(ctx.requestId));
-  const result = await maps.calculateRoute(origin, destination, body.mode);
+  const result = await maps.calculateRoute(origin, destination, body.mode, body.waypoints ?? []);
 
   logger.info('route_computed', {
     user_id: auth.userId,

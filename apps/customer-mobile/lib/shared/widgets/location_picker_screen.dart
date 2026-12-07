@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:safeshift_shared/safeshift_shared.dart'
-    show SafeShiftThemeContext, safeShiftDarkMapStyle;
+    show SafeShiftThemeContext, safeShiftDarkMapStyle, tr;
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/text_styles.dart';
@@ -22,7 +22,7 @@ import '../utils/geo.dart';
 Future<RidePlace?> showLocationPicker({
   required BuildContext context,
   required GeoPoint initial,
-  String title = 'Adjust location',
+  String? title,
 }) {
   return Navigator.of(context).push<RidePlace>(
     MaterialPageRoute<RidePlace>(
@@ -32,14 +32,12 @@ Future<RidePlace?> showLocationPicker({
 }
 
 class LocationPickerScreen extends ConsumerStatefulWidget {
-  const LocationPickerScreen({
-    super.key,
-    required this.initial,
-    this.title = 'Adjust location',
-  });
+  const LocationPickerScreen({super.key, required this.initial, this.title});
 
   final GeoPoint initial;
-  final String title;
+
+  /// Defaults to "Adjust location" in the app language.
+  final String? title;
 
   @override
   ConsumerState<LocationPickerScreen> createState() =>
@@ -143,7 +141,10 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
       setState(() {
         _preview = null;
         _isResolving = false;
-        _error = 'Could not resolve this point. You can still confirm it.';
+        _error = tr(
+          'Could not resolve this point. You can still confirm it.',
+          'Imeshindikana kutambua sehemu hii. Bado unaweza kuithibitisha.',
+        );
       });
     } finally {
       if (identical(_cancelToken, cancelToken)) _cancelToken = null;
@@ -157,7 +158,13 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
       final message = ref.read(currentLocationProvider).message;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message ?? 'Your location is unavailable right now.'),
+          content: Text(
+            message ??
+                tr(
+                  'Your location is unavailable right now.',
+                  'Mahali ulipo hapatikani kwa sasa.',
+                ),
+          ),
         ),
       );
       return;
@@ -182,8 +189,8 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
             id:
                 'map:${_center.latitude.toStringAsFixed(6)},'
                 '${_center.longitude.toStringAsFixed(6)}',
-            name: 'Pinned location',
-            district: 'Map selection',
+            name: tr('Pinned location', 'Mahali palipobandikwa'),
+            district: tr('Map selection', 'Chaguo kwenye ramani'),
             latitude: _center.latitude,
             longitude: _center.longitude,
             source: RidePlaceSource.map,
@@ -198,7 +205,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title),
+        title: Text(widget.title ?? tr('Adjust location', 'Rekebisha mahali')),
         leading: BackButton(onPressed: () => Navigator.of(context).pop()),
       ),
       body: Stack(
@@ -236,7 +243,10 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
               shape: const CircleBorder(),
               elevation: 4,
               child: IconButton(
-                tooltip: 'Use my current location',
+                tooltip: tr(
+                  'Use my current location',
+                  'Tumia mahali nilipo sasa',
+                ),
                 onPressed: _useMyLocation,
                 icon: Icon(
                   Icons.my_location_rounded,
@@ -279,7 +289,10 @@ class _PickerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final place = preview;
     final title =
-        place?.name ?? (isResolving ? 'Finding address…' : 'Pinned location');
+        place?.name ??
+        (isResolving
+            ? tr('Finding address…', 'Inatafuta anwani…')
+            : tr('Pinned location', 'Mahali palipobandikwa'));
     final address = place?.addressLine ?? '';
     return InfoCard(
       child: Column(
@@ -324,7 +337,7 @@ class _PickerCard extends StatelessWidget {
           ],
           const SizedBox(height: 10),
           PrimaryButton(
-            label: 'Confirm location',
+            label: tr('Confirm location', 'Thibitisha mahali'),
             icon: Icons.check_rounded,
             isLoading: isResolving,
             onPressed: isResolving ? null : onConfirm,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../../core/constants/app_sizes.dart';
 import '../../../../../core/theme/text_styles.dart';
@@ -46,16 +47,27 @@ class _TripProblemSheet extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SheetHandle(),
-          const Text('What went wrong?', style: TextStyles.title),
+          Text(
+            tr('What went wrong?', 'Nini kimeharibika?'),
+            style: TextStyles.title,
+          ),
           const SizedBox(height: AppSizes.sm),
           if (atPickup)
             _NoShowTile(waitEnds: waitEnds, enabled: !home.isSubmitting),
           if (canRefuseCargo)
             ListTile(
               leading: const Icon(Icons.inventory_2_outlined),
-              title: const Text("Cargo doesn't match the booking"),
-              subtitle: const Text(
-                'Too big, too heavy, or not allowed in your vehicle',
+              title: Text(
+                tr(
+                  'Cargo doesn\'t match the booking',
+                  'Mzigo haulingani na agizo',
+                ),
+              ),
+              subtitle: Text(
+                tr(
+                  'Too big, too heavy, or not allowed in your vehicle',
+                  'Ni mkubwa mno, mzito mno, au hauruhusiwi kwenye gari lako',
+                ),
               ),
               enabled: !home.isSubmitting,
               onTap: () => _refuseCargo(context, ref),
@@ -63,21 +75,33 @@ class _TripProblemSheet extends ConsumerWidget {
           if (canRelease)
             ListTile(
               leading: const Icon(Icons.undo_rounded),
-              title: const Text("I can't do this job"),
-              subtitle: const Text(
-                'We will give it to another driver. Releasing jobs often '
-                'affects your acceptance rate.',
+              title: Text(
+                tr('I can\'t do this job', 'Siwezi kufanya kazi hii'),
+              ),
+              subtitle: Text(
+                tr(
+                  'We will give it to another driver. Releasing jobs often affects your acceptance rate.',
+                  'Tutampa dereva mwingine. Kuachia kazi mara kwa mara huathiri kiwango chako cha kukubali.',
+                ),
               ),
               enabled: !home.isSubmitting,
               onTap: () => _release(context, ref),
             ),
           ListTile(
             leading: const Icon(Icons.support_agent_outlined),
-            title: const Text('Something else'),
-            subtitle: const Text('Contact SafeShift support'),
+            title: Text(tr('Something else', 'Jambo jingine')),
+            subtitle: Text(
+              tr(
+                'Contact SafeShift support',
+                'Wasiliana na msaada wa SafeShift',
+              ),
+            ),
             onTap: () => AppSnackbar.showInfo(
               context,
-              'Support chat is not available yet',
+              tr(
+                'Support chat is not available yet',
+                'Mazungumzo ya msaada bado hayapatikani',
+              ),
             ),
           ),
         ],
@@ -86,23 +110,36 @@ class _TripProblemSheet extends ConsumerWidget {
   }
 
   Future<void> _release(BuildContext context, WidgetRef ref) async {
-    const reasons = <String>[
-      'Vehicle problem',
-      'Personal emergency',
-      'Pickup is too far or traffic is too heavy',
-      'Customer asked me to cancel',
-    ];
+    // The reason is sent to SafeShift in English; the driver reads it in
+    // the app language.
+    final reasons = <String, String>{
+      'Vehicle problem': tr('Vehicle problem', 'Tatizo la gari'),
+      'Personal emergency': tr('Personal emergency', 'Dharura binafsi'),
+      'Pickup is too far or traffic is too heavy': tr(
+        'Pickup is too far or traffic is too heavy',
+        'Mahali pa kuchukua ni mbali mno au foleni ni kubwa',
+      ),
+      'Customer asked me to cancel': tr(
+        'Customer asked me to cancel',
+        'Mteja ameniomba nighairi',
+      ),
+    };
     final reason = await showDialog<String>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
-        title: const Text('Why can\'t you do this job?'),
+        title: Text(
+          tr(
+            'Why can\'t you do this job?',
+            'Kwa nini huwezi kufanya kazi hii?',
+          ),
+        ),
         children: [
-          for (final r in reasons)
+          for (final r in reasons.entries)
             SimpleDialogOption(
-              onPressed: () => Navigator.of(dialogContext).pop(r),
+              onPressed: () => Navigator.of(dialogContext).pop(r.key),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(r),
+                child: Text(r.value),
               ),
             ),
         ],
@@ -116,10 +153,13 @@ class _TripProblemSheet extends ConsumerWidget {
   Future<void> _refuseCargo(BuildContext context, WidgetRef ref) async {
     final reason = await showDialog<String>(
       context: context,
-      builder: (_) => const _ReasonDialog(
-        title: 'What does not match?',
-        hint: 'For example: a fridge instead of 3 boxes, about 300 kg',
-        confirmLabel: 'Refuse cargo',
+      builder: (_) => _ReasonDialog(
+        title: tr('What does not match?', 'Nini hakilingani?'),
+        hint: tr(
+          'For example: a fridge instead of 3 boxes, about 300 kg',
+          'Mfano: friji badala ya maboksi 3, karibu kg 300',
+        ),
+        confirmLabel: tr('Refuse cargo', 'Kataa mzigo'),
       ),
     );
     if (reason == null || !context.mounted) return;
@@ -163,14 +203,19 @@ class _NoShowTileState extends ConsumerState<_NoShowTile> {
     final left = ends?.difference(DateTime.now());
     final ready = left != null && left.isNegative;
     final subtitle = ends == null
-        ? 'Checking your waiting time…'
+        ? tr('Checking your waiting time…', 'Inaangalia muda wako wa kusubiri…')
         : ready
-        ? 'You waited the full free time. The customer pays the '
-              'cancellation fee.'
-        : 'Available in ${_format(left!)}. Try calling the customer first.';
+        ? tr(
+            'You waited the full free time. The customer pays the cancellation fee.',
+            'Umesubiri muda wote wa bure. Mteja atalipa ada ya kughairi.',
+          )
+        : tr(
+            'Available in ${_format(left!)}. Try calling the customer first.',
+            'Inapatikana baada ya ${_format(left)}. Jaribu kumpigia mteja kwanza.',
+          );
     return ListTile(
       leading: const Icon(Icons.person_off_outlined),
-      title: const Text("Customer didn't show up"),
+      title: Text(tr('Customer didn\'t show up', 'Mteja hakufika')),
       subtitle: Text(subtitle),
       enabled: widget.enabled && ready,
       onTap: () => _confirm(context),
@@ -185,19 +230,21 @@ class _NoShowTileState extends ConsumerState<_NoShowTile> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Report a no-show?'),
-        content: const Text(
-          'This cancels the move as a customer no-show. Only do this if you '
-          'could not reach the customer at the pickup.',
+        title: Text(tr('Report a no-show?', 'Ripoti kutofika kwa mteja?')),
+        content: Text(
+          tr(
+            'This cancels the move as a customer no-show. Only do this if you could not reach the customer at the pickup.',
+            'Hii inaghairi safari kwa sababu mteja hakufika. Fanya hivi tu kama hukuweza kumpata mteja mahali pa kuchukua.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep waiting'),
+            child: Text(tr('Keep waiting', 'Endelea kusubiri')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Report no-show'),
+            child: Text(tr('Report no-show', 'Ripoti kutofika')),
           ),
         ],
       ),
@@ -248,7 +295,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Back'),
+          child: Text(tr('Back', 'Rudi')),
         ),
         FilledButton(
           onPressed: _controller.text.trim().length < 3

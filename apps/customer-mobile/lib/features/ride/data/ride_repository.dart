@@ -20,6 +20,12 @@ class QuoteSnapshot {
     required this.durationMin,
     required this.currencyCode,
     required this.expiresAt,
+    this.promoDiscount = 0,
+    this.promoCode,
+    this.loadingCharge = 0,
+    this.unloadingCharge = 0,
+    this.equipmentCharge = 0,
+    this.multiStopCharge = 0,
   });
 
   final String quoteId;
@@ -33,6 +39,29 @@ class QuoteSnapshot {
   final int durationMin;
   final String currencyCode;
   final DateTime? expiresAt;
+
+  /// Discount from the applied promo code, before VAT.
+  final double promoDiscount;
+  final String? promoCode;
+
+  /// Net extras, before multipliers and VAT.
+  final double loadingCharge;
+  final double unloadingCharge;
+  final double equipmentCharge;
+  final double multiStopCharge;
+}
+
+/// Equipment a customer can ask the vehicle to carry.
+class EquipmentOption {
+  const EquipmentOption({
+    required this.id,
+    required this.name,
+    this.description,
+  });
+
+  final String id;
+  final String name;
+  final String? description;
 }
 
 class CustomerJobSnapshot {
@@ -242,8 +271,15 @@ class RideRepository {
     int? valueTzs,
     DateTime? scheduledAt,
     String? cargoDescription,
+    double? volumeM3,
+    List<RidePlace> stops = const <RidePlace>[],
+    List<String> equipmentIds = const <String>[],
+    bool loadingHelp = false,
+    bool unloadingHelp = false,
+    String? promoCode,
   }) async {
     final description = cargoDescription?.trim();
+    final promo = promoCode?.trim();
     final response = await _client.functions.invoke(
       ApiConfig.quoteCalculate,
       body: <String, dynamic>{
@@ -265,20 +301,40 @@ class RideRepository {
           'scheduled_at': scheduledAt.toUtc().toIso8601String(),
         if (description != null && description.isNotEmpty)
           'cargo_description': description,
+        'cargo_volume_m3': ?volumeM3,
+        if (stops.isNotEmpty)
+          'stops': <Map<String, dynamic>>[
+            for (final stop in stops)
+              <String, dynamic>{
+                'lat': stop.latitude,
+                'lng': stop.longitude,
+                'address': stop.formattedAddress ?? stop.name,
+              },
+          ],
+        if (equipmentIds.isNotEmpty) 'equipment_ids': equipmentIds,
+        if (loadingHelp) 'loading_help': true,
+        if (unloadingHelp) 'unloading_help': true,
+        if (promo != null && promo.isNotEmpty) 'promo_code': promo,
       },
     );
     final envelope = response.data;
     if (envelope is! Map || envelope['data'] is! Map) {
-      throw const FormatException(
-        'Quote service returned an invalid response.',
+      throw FormatException(
+        tr(
+          'Quote service returned an invalid response.',
+          'Huduma ya bei imerudisha jibu lisilo sahihi.',
+        ),
       );
     }
     final result = (envelope['data'] as Map).cast<String, dynamic>();
     final quoteId = result['quote_id'] as String?;
     final snapshot = (result['breakdown'] as Map?)?.cast<String, dynamic>();
     if (quoteId == null || snapshot == null) {
-      throw const FormatException(
-        'Quote service returned an incomplete quote.',
+      throw FormatException(
+        tr(
+          'Quote service returned an incomplete quote.',
+          'Huduma ya bei imerudisha bei isiyokamilika.',
+        ),
       );
     }
     final finalPart =
@@ -289,6 +345,9 @@ class RideRepository {
         <String, dynamic>{};
 
     double money(Object? value) => (value as num?)?.toDouble() ?? 0;
+    final promoPart =
+        (snapshot['promo'] as Map?)?.cast<String, dynamic>() ??
+        <String, dynamic>{};
 
     return QuoteSnapshot(
       quoteId: quoteId,
@@ -302,7 +361,32 @@ class RideRepository {
       durationMin: (calculation['duration_min'] as num?)?.toInt() ?? 0,
       currencyCode: (finalPart['currency_code'] as String?) ?? 'TZS',
       expiresAt: DateTime.tryParse('${finalPart['expires_at'] ?? ''}'),
+      promoDiscount: money(finalPart['promo_discount']),
+      promoCode: promoPart['applied'] == true
+          ? promoPart['code'] as String?
+          : null,
+      loadingCharge: money(calculation['loading_charge']),
+      unloadingCharge: money(calculation['unloading_charge']),
+      equipmentCharge: money(calculation['equipment_surcharge']),
+      multiStopCharge: money(calculation['multi_stop_charge']),
     );
+  }
+
+  /// Active equipment from the catalogue, by name.
+  Future<List<EquipmentOption>> equipmentCatalog() async {
+    final rows = await _client
+        .from('vehicle_equipment_catalog')
+        .select('id, name, description')
+        .eq('is_active', true)
+        .order('name');
+    return <EquipmentOption>[
+      for (final row in rows)
+        EquipmentOption(
+          id: row['id'] as String,
+          name: row['name'] as String,
+          description: row['description'] as String?,
+        ),
+    ];
   }
 
   Future<CustomerJobSnapshot> createJob(

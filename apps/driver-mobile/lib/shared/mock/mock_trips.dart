@@ -1,3 +1,5 @@
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
+
 // Mock completed-trips history for the driver.
 
 class CompletedTrip {
@@ -45,7 +47,7 @@ List<CompletedTrip> get mockTrips => <CompletedTrip>[
     destination: 'Posta, Kivukoni',
     distanceKm: 11.1,
     fareTzs: 54000,
-    paymentMethod: 'Cash',
+    paymentMethod: tr('Cash', 'Pesa taslimu'),
     customerName: 'David Lyimo',
     rating: 5,
     date: DateTime.now().subtract(const Duration(hours: 7)),
@@ -69,7 +71,7 @@ List<CompletedTrip> get mockTrips => <CompletedTrip>[
     destination: 'Temeke Hospital',
     distanceKm: 16.2,
     fareTzs: 78000,
-    paymentMethod: 'Cash',
+    paymentMethod: tr('Cash', 'Pesa taslimu'),
     customerName: 'Juma Komba',
     rating: 5,
     date: DateTime.now().subtract(const Duration(days: 2)),
@@ -93,7 +95,7 @@ List<CompletedTrip> get mockTrips => <CompletedTrip>[
     destination: 'Tabata Kimanga',
     distanceKm: 8.2,
     fareTzs: 40000,
-    paymentMethod: 'Cash',
+    paymentMethod: tr('Cash', 'Pesa taslimu'),
     customerName: 'Rehema Said',
     rating: 4,
     date: DateTime.now().subtract(const Duration(days: 5)),
@@ -117,7 +119,7 @@ List<CompletedTrip> get mockTrips => <CompletedTrip>[
     destination: 'Kariakoo Market',
     distanceKm: 19.3,
     fareTzs: 54000,
-    paymentMethod: 'Cash',
+    paymentMethod: tr('Cash', 'Pesa taslimu'),
     customerName: 'Ibrahim Haji',
     rating: 4,
     date: DateTime.now().subtract(const Duration(days: 12)),

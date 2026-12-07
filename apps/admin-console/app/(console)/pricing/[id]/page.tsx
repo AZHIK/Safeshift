@@ -33,7 +33,13 @@ type Version = {
   effective_to: string | null;
   published_at: string | null;
   notes: string | null;
-  pricing_plan_base_rates: { base_fare: number; per_km_rate: number; per_min_rate: number }[] | null;
+  pricing_plan_base_rates: {
+    base_fare: number;
+    per_km_rate: number;
+    per_min_rate: number;
+    minimum_charge: number;
+    vat_rate: number;
+  }[] | null;
 };
 type Plan = {
   id: string;
@@ -62,7 +68,7 @@ export default async function PricingPlanPage({
   const { data, error } = await supabase
     .from('pricing_plans')
     .select(
-      'id, code, name, description, is_active, countries(name), cities(name), service_zones(name), vehicle_types(name), pricing_plan_versions(id, version_number, currency_code, effective_from, effective_to, published_at, notes, pricing_plan_base_rates(base_fare, per_km_rate, per_min_rate))',
+      'id, code, name, description, is_active, countries(name), cities(name), service_zones(name), vehicle_types(name), pricing_plan_versions(id, version_number, currency_code, effective_from, effective_to, published_at, notes)',
     )
     .eq('id', id)
     .maybeSingle();
@@ -77,6 +83,22 @@ export default async function PricingPlanPage({
   if (!data) notFound();
 
   const plan = data as unknown as Plan;
+  const versionIds = (plan.pricing_plan_versions ?? []).map((version) => version.id);
+  const { data: baseRateData, error: baseRateError } = versionIds.length
+    ? await supabase
+        .from('pricing_plan_base_rates')
+        .select('pricing_plan_version_id, base_fare, per_km_rate, per_min_rate, minimum_charge, vat_rate')
+        .in('pricing_plan_version_id', versionIds)
+    : { data: [], error: null };
+  const baseRatesByVersion = new Map(
+    ((baseRateData ?? []) as unknown as ({ pricing_plan_version_id: string } & NonNullable<Version['pricing_plan_base_rates']>[number])[]).map(
+      (rate) => [rate.pricing_plan_version_id, rate],
+    ),
+  );
+  for (const version of plan.pricing_plan_versions ?? []) {
+    const rate = baseRatesByVersion.get(version.id);
+    version.pricing_plan_base_rates = rate ? [rate] : [];
+  }
   const now = new Date();
   const versions = [...(plan.pricing_plan_versions ?? [])]
     .sort((a, b) => b.version_number - a.version_number)
@@ -110,6 +132,7 @@ export default async function PricingPlanPage({
         }
       />
       <Notice searchParams={query} />
+      {baseRateError ? <div className="notice notice-error">{friendlyError(baseRateError.message)}</div> : null}
 
       <div className="split">
         <div className="card">
@@ -121,7 +144,7 @@ export default async function PricingPlanPage({
             </p>
           </div>
           <DataTable
-            columns={['Version', 'Status', 'In force', 'Base · per km · per min', 'Notes']}
+            columns={['Version', 'Status', 'In force', 'Rates', 'Notes']}
             empty="This plan has no versions."
             actions={versions.map((v) => (
               <RecordActions
@@ -161,10 +184,15 @@ export default async function PricingPlanPage({
                   </span>
                 ),
                 rates ? (
-                  <span key="r" className="nowrap">
-                    {formatMoney(rates.base_fare, v.currency_code)} · {formatMoney(rates.per_km_rate, v.currency_code)} ·{' '}
-                    {formatMoney(rates.per_min_rate, v.currency_code)}
-                  </span>
+                  <div key="r">
+                    <div className="nowrap">
+                      {formatMoney(rates.base_fare, v.currency_code)} base · {formatMoney(rates.per_km_rate, v.currency_code)}/km ·{' '}
+                      {formatMoney(rates.per_min_rate, v.currency_code)}/min
+                    </div>
+                    <div className="small muted">
+                      Minimum {formatMoney(rates.minimum_charge, v.currency_code)} · VAT {Number(rates.vat_rate ?? 0) * 100}%
+                    </div>
+                  </div>
                 ) : (
                   '—'
                 ),

@@ -144,9 +144,9 @@ export function DraftEditor({
           {money('per_km_rate', 'Per km', 'Used beyond the last distance tier')}
           {money('per_min_rate', 'Per minute')}
           {money('minimum_charge', 'Minimum charge')}
-          {money('loading_fee', 'Loading fee')}
-          {money('unloading_fee', 'Unloading fee')}
-          {money('waiting_per_min_rate', 'Waiting, per minute')}
+          {money('loading_fee', 'Loading fee', 'Charged only when the customer asks for loading help')}
+          {money('unloading_fee', 'Unloading fee', 'Charged only when the customer asks for unloading help')}
+          {money('waiting_per_min_rate', 'Waiting, per minute', 'Billed, plus VAT, for pickup waiting beyond the free minutes')}
           <label className="field">
             Free waiting minutes
             <input

@@ -23,6 +23,20 @@ export const quoteSchema = z.object({
   waiting_minutes: z.number().int().min(0).max(1_440).optional(),
   equipment_ids: z.array(z.string().uuid()).max(20).optional(),
   promo_code_id: optionalUuid,
+  /** Promo code as the customer typed it; resolved to promo_code_id server-side. */
+  promo_code: z
+    .string()
+    .trim()
+    .transform((value) => value.toUpperCase())
+    .pipe(z.string().regex(/^[A-Z0-9][A-Z0-9_-]{2,31}$/, 'promo code format is invalid'))
+    .optional(),
+  /** Extra stops between pickup and destination, in route order. */
+  stops: z
+    .array(coordinateSchema.extend({ address: z.string().trim().min(1).max(500) }))
+    .max(8)
+    .optional(),
+  loading_help: z.boolean().optional(),
+  unloading_help: z.boolean().optional(),
 });
 
 export const paymentInitiateSchema = z
@@ -43,6 +57,32 @@ export const paymentInitiateSchema = z
       path: ['phone'],
     },
   );
+
+const gatewayCode = z.enum(['selcom', 'flutterwave', 'clickpesa', 'snippe']);
+const mobileMoneyPhone = z
+  .string()
+  .trim()
+  .regex(/^\+?[0-9]{9,15}$/, 'phone must be a mobile money number such as 255712345678');
+
+/** payment-initiate: pay a job through the country's active gateway. */
+export const gatewayPaymentInitiateSchema = z.object({
+  job_id: z.string().uuid(),
+  phone: mobileMoneyPhone,
+  provider_code: gatewayCode.optional(),
+  payment_method_id: optionalUuid,
+});
+
+/** wallet-topup-initiate: a driver or fleet owner loads their wallet. */
+export const walletTopupSchema = z.object({
+  amount: z.number().int().min(1_000).max(5_000_000),
+  phone: mobileMoneyPhone,
+  provider_code: gatewayCode.optional(),
+  fleet_id: optionalUuid,
+});
+
+export const walletTopupStatusSchema = z.object({
+  topup_id: z.string().uuid(),
+});
 
 export const refundSchema = z.object({
   payment_id: z.string().uuid(),
@@ -101,7 +141,7 @@ export const fleetDriverCreateSchema = z.object({
     .max(254)
     .optional()
     .or(z.literal('').transform(() => undefined)),
-  home_city_id: optionalUuid,
+  home_city_id: z.string().uuid('Choose the driver\'s home city'),
   // Required, as in the driver app's own sign-up (one standard, migration 0192).
   licence_number: z.string().trim().min(2, 'Enter the driving licence number').max(64),
   licence_expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the licence expiry date'),
@@ -164,6 +204,8 @@ export const mapsDistanceSchema = z.object({
 export const mapsRouteSchema = z.object({
   origin: coordinateSchema,
   destination: coordinateSchema,
+  /** Intermediate stops, visited in order. */
+  waypoints: z.array(coordinateSchema).max(8).optional(),
   mode: z.enum(['driving']).default('driving'),
 });
 
@@ -174,7 +216,7 @@ export const mapsGeocodeSchema = z.union([
 
 export const payoutSchema = z.object({
   payout_id: z.string().uuid(),
-  provider_code: z.enum(['selcom', 'flutterwave']).optional(),
+  provider_code: gatewayCode.optional(),
 });
 
 export const dataExportSchema = z

@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:safeshift_shared/safeshift_shared.dart' show InboxListener;
+import 'package:safeshift_shared/safeshift_shared.dart'
+    show InboxListener, safeShiftLocales;
 
+import 'core/l10n/app_locale.dart';
 import 'core/network/supabase_client.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'core/deep_links/deep_link_service.dart';
@@ -56,6 +58,7 @@ class _SafeShiftDriverAppState extends ConsumerState<SafeShiftDriverApp> {
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
+    final locale = ref.watch(appLocaleProvider);
     final profileId = ref.watch(
       authProvider.select(
         (state) => state.isAuthenticated ? state.currentUser?.id : null,
@@ -71,17 +74,25 @@ class _SafeShiftDriverAppState extends ConsumerState<SafeShiftDriverApp> {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
+      // Swahili by default; English when the person chose it.
+      locale: locale,
+      supportedLocales: safeShiftLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: Theme.of(context).appBarTheme.systemOverlayStyle!,
-        child: inboxClient == null || profileId == null
-            ? child!
-            : InboxListener(
-                key: ValueKey(profileId),
-                client: inboxClient,
-                profileId: profileId,
-                onOpen: () => router.push('/settings/notifications'),
-                child: child!,
-              ),
+        // A new language rebuilds every screen; the router keeps the page.
+        child: KeyedSubtree(
+          key: ValueKey(locale.languageCode),
+          child: inboxClient == null || profileId == null
+              ? child!
+              : InboxListener(
+                  key: ValueKey(profileId),
+                  client: inboxClient,
+                  profileId: profileId,
+                  onOpen: () => router.push('/settings/notifications'),
+                  child: child!,
+                ),
+        ),
       ),
       routerConfig: router,
     );

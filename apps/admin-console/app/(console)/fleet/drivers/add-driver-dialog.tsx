@@ -207,12 +207,15 @@ function AddDriverForm({
           Home city *
           <select
             className="input"
-            defaultValue={defaultCity ?? ''}
+            defaultValue=""
             id="driver-home_city_id"
             name="home_city_id"
             required
             {...invalid('home_city_id')}
           >
+            <option disabled value="">
+              Choose a city
+            </option>
             {cities.map((city) => (
               <option key={city.id} value={city.id}>
                 {city.name}

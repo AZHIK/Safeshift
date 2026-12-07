@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -19,12 +20,20 @@ class HistoryScreen extends ConsumerWidget {
     'In Progress',
   ];
 
+  /// The filter key in the app language.
+  static String _filterLabel(String filter) => switch (filter) {
+    'Completed' => tr('Completed', 'Imekamilika'),
+    'Cancelled' => tr('Cancelled', 'Imeghairiwa'),
+    'In Progress' => tr('In Progress', 'Inaendelea'),
+    _ => tr('All', 'Zote'),
+  };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(historyFilterProvider);
     final jobsAsync = ref.watch(filteredHistoryProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('My Trips')),
+      appBar: AppBar(title: Text(tr('My Trips', 'Safari Zangu'))),
       body: Column(
         children: <Widget>[
           SizedBox(
@@ -41,7 +50,7 @@ class HistoryScreen extends ConsumerWidget {
                 final filter = _filters[index];
                 final isSelected = selected == filter;
                 return ChoiceChip(
-                  label: Text(filter),
+                  label: Text(_filterLabel(filter)),
                   selected: isSelected,
                   showCheckmark: false,
                   selectedColor: context.colors.primary,
@@ -81,7 +90,7 @@ class HistoryScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: AppSizes.md),
                         PrimaryButton(
-                          label: 'Try again',
+                          label: tr('Try again', 'Jaribu tena'),
                           onPressed: () =>
                               ref.read(historyProvider.notifier).refresh(),
                         ),
@@ -104,12 +113,15 @@ class HistoryScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: AppSizes.md),
                             Text(
-                              'No trips yet',
+                              tr('No trips yet', 'Bado hakuna safari'),
                               style: TextStyles.title.copyWith(fontSize: 18),
                             ),
                             const SizedBox(height: AppSizes.md),
                             PrimaryButton(
-                              label: 'Book your first move',
+                              label: tr(
+                                'Book your first move',
+                                'Agiza safari yako ya kwanza',
+                              ),
                               onPressed: () => context.go('/home'),
                             ),
                           ],

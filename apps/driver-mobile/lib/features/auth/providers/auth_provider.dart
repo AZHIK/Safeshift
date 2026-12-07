@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as supa;
+import 'package:safeshift_shared/safeshift_shared.dart'
+    show recordSignIn, safeShiftLanguageCode, tr;
 
 import '../../../core/cache/cache_service.dart';
 import '../../../core/errors/error_handler.dart';
@@ -125,7 +127,9 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<User> verifyOtp(String code) async {
     final phone = state.phoneNumber;
     if (phone == null || phone.isEmpty) {
-      const failure = AuthFailure('Request a new code first.');
+      final failure = AuthFailure(
+        tr('Request a new code first.', 'Omba msimbo mpya kwanza.'),
+      );
       state = state.copyWith(
         status: AuthStatus.error,
         failureMessage: failure.message,
@@ -151,6 +155,13 @@ class AuthNotifier extends Notifier<AuthState> {
         driverRegistered: registration?.registered,
         driverVerificationStatus: registration?.verificationStatus,
         isInitialized: true,
+      );
+      // Last sign-in, accepted terms and language, on the profile.
+      unawaited(
+        recordSignIn(
+          ref.read(supabaseProvider),
+          language: safeShiftLanguageCode,
+        ),
       );
       unawaited(
         ref
@@ -183,6 +194,14 @@ class AuthNotifier extends Notifier<AuthState> {
       if (outcome == GoogleSignInOutcome.signedIn) {
         // Stay in the loading state until the profile is ready.
         await _loadProfile(showLoading: false);
+        if (ref.mounted) {
+          unawaited(
+            recordSignIn(
+              ref.read(supabaseProvider),
+              language: safeShiftLanguageCode,
+            ),
+          );
+        }
       } else {
         state = state.copyWith(isLoading: false);
       }
@@ -211,8 +230,11 @@ class AuthNotifier extends Notifier<AuthState> {
     try {
       final authUser = _service.client.auth.currentUser;
       if (authUser == null) {
-        throw const AuthFailure(
-          'Your session has expired. Please sign in again.',
+        throw AuthFailure(
+          tr(
+            'Your session has expired. Please sign in again.',
+            'Muda wako wa kuingia umeisha. Tafadhali ingia tena.',
+          ),
         );
       }
       await _service.ensureProfile(
@@ -220,7 +242,12 @@ class AuthNotifier extends Notifier<AuthState> {
       );
       final user = await _service.fetchUserProfile();
       if (user == null) {
-        throw const AuthFailure('Your profile is still being created.');
+        throw AuthFailure(
+          tr(
+            'Your profile is still being created.',
+            'Wasifu wako bado unaundwa.',
+          ),
+        );
       }
       final registration = appRole == 'driver'
           ? await _service.fetchDriverRegistration(userId: user.id)
@@ -233,6 +260,15 @@ class AuthNotifier extends Notifier<AuthState> {
         driverRegistered: registration?.registered,
         driverVerificationStatus: registration?.verificationStatus,
         isInitialized: true,
+      );
+      // Accepted terms and language on the profile.
+      unawaited(
+        recordSignIn(
+          ref.read(supabaseProvider),
+          language: safeShiftLanguageCode,
+          // Also runs at app start: only fills in what is missing.
+          newSignIn: false,
+        ),
       );
       unawaited(
         ref

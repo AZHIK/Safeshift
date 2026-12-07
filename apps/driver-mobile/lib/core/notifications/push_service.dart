@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 /// Firebase Cloud Messaging + local foreground notifications for drivers.
 ///
@@ -128,17 +129,20 @@ class PushService {
         id: notification?.hashCode ?? message.messageId.hashCode,
         title: title,
         body: body,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'safeshift_driver_offers',
-            'SafeShift move offers',
-            channelDescription: 'New move offers and trip updates',
+            tr('SafeShift move offers', 'Ofa za safari za SafeShift'),
+            channelDescription: tr(
+              'New move offers and trip updates',
+              'Ofa mpya za safari na taarifa za safari',
+            ),
             importance: Importance.max,
             priority: Priority.max,
             category: AndroidNotificationCategory.call,
             playSound: true,
           ),
-          iOS: DarwinNotificationDetails(
+          iOS: const DarwinNotificationDetails(
             presentAlert: true,
             presentBadge: true,
             presentSound: true,

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../l10n/shared_strings.dart';
+
 /// A vehicle category — one row of `public.vehicle_types`.
 ///
 /// The catalogue lives in the database, so an app never carries a hard-coded
@@ -39,9 +41,9 @@ class VehicleTypeOption {
     if (kg <= 0) return '';
     if (kg >= 1000) {
       final tonnes = kg ~/ 1000;
-      return 'Up to $tonnes tonne${tonnes >= 2 ? 's' : ''}';
+      return SharedStrings.current.capacityTonnes(tonnes);
     }
-    return 'Up to $kg kg';
+    return SharedStrings.current.capacityKg(kg);
   }
 }
 

@@ -247,6 +247,7 @@ export class GoogleMapsClient {
     origin: { lat: number; lng: number },
     destination: { lat: number; lng: number },
     mode = 'driving',
+    waypoints: { lat: number; lng: number }[] = [],
   ): Promise<RouteResult> {
     const travelMode = ROUTE_TRAVEL_MODES[mode] ?? 'DRIVE';
     const routingPreference = travelMode === 'DRIVE' ? 'TRAFFIC_AWARE' : undefined;
@@ -267,6 +268,12 @@ export class GoogleMapsClient {
       polylineEncoding: 'ENCODED_POLYLINE',
     };
     if (routingPreference) body.routingPreference = routingPreference;
+    if (waypoints.length > 0) {
+      // Stops are visited in the given order; via=false makes each a real stop.
+      body.intermediates = waypoints.map((point) => ({
+        location: { latLng: { latitude: point.lat, longitude: point.lng } },
+      }));
+    }
 
     // Compute Routes is served from /directions/v2 on the Routes API host.
     // There is no /v1:computeRoutes path; requesting it 404s with an empty

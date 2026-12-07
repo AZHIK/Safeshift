@@ -8,6 +8,7 @@ const TABS = [
   { path: '/fleet/vehicles', label: 'Vehicles' },
   { path: '/fleet/jobs', label: 'Jobs' },
   { path: '/fleet/earnings', label: 'Earnings' },
+  { path: '/fleet/wallet', label: 'Wallet' },
   { path: '/fleet/settings', label: 'Fleet details' },
 ];
 

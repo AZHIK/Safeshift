@@ -21,18 +21,8 @@ String _date(dynamic value) {
   return DateFormat('d MMM yyyy, HH:mm').format(parsed.toLocal());
 }
 
-String _statusLabel(dynamic value) {
-  final text = (value ?? '').toString();
-  if (text.isEmpty) return 'Unknown';
-  return text
-      .split('_')
-      .map(
-        (part) => part.isEmpty
-            ? part
-            : '${part[0].toUpperCase()}${part.substring(1)}',
-      )
-      .join(' ');
-}
+/// A server code (status, type, category) in the app language.
+String _statusLabel(dynamic value) => codeLabel(value);
 
 String _userId(WidgetRef ref) {
   final id = ref.read(supabaseProvider).auth.currentUser?.id;
@@ -97,7 +87,7 @@ class BusinessHubScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final client = ref.read(supabaseProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Business')),
+      appBar: AppBar(title: Text(tr('Business', 'Biashara'))),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: client
             .from('business_members')
@@ -125,10 +115,16 @@ class BusinessHubScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Business account', style: TextStyles.title),
+                    Text(
+                      tr('Business account', 'Akaunti ya biashara'),
+                      style: TextStyles.title,
+                    ),
                     const SizedBox(height: 4),
                     Text(
-                      'Register your company to book recurring jobs, add team members, and receive invoices.',
+                      tr(
+                        'Register your company to book recurring jobs, add team members, and receive invoices.',
+                        'Sajili kampuni yako ili kuagiza kazi zinazojirudia, kuongeza wanatimu, na kupokea ankara.',
+                      ),
                       style: TextStyles.body.copyWith(
                         color: context.colors.onSurfaceVariant,
                       ),
@@ -137,17 +133,23 @@ class BusinessHubScreen extends ConsumerWidget {
                     FilledButton.icon(
                       onPressed: () => context.push('/business/register'),
                       icon: const Icon(Icons.add_business_rounded),
-                      label: const Text('Register a business'),
+                      label: Text(tr('Register a business', 'Sajili biashara')),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: AppSizes.md),
               if (memberships.isEmpty)
-                const AppEmptyState(
+                AppEmptyState(
                   icon: Icons.business_outlined,
-                  title: 'No business accounts yet',
-                  message: 'Register a company to unlock recurring jobs and consolidated billing.',
+                  title: tr(
+                    'No business accounts yet',
+                    'Bado hakuna akaunti za biashara',
+                  ),
+                  message: tr(
+                    'Register a company to unlock recurring jobs and consolidated billing.',
+                    'Sajili kampuni ili kufungua kazi zinazojirudia na ankara za pamoja.',
+                  ),
                 )
               else
                 ...memberships.map((row) {
@@ -174,7 +176,9 @@ class BusinessHubScreen extends ConsumerWidget {
                                 ),
                               ),
                               _Pill(
-                                label: verified ? 'Verified' : 'Pending review',
+                                label: verified
+                                    ? tr('Verified', 'Imethibitishwa')
+                                    : tr('Pending review', 'Inasubiri ukaguzi'),
                                 color: verified
                                     ? context.colors.secondary
                                     : context.colors.tertiary,
@@ -191,8 +195,14 @@ class BusinessHubScreen extends ConsumerWidget {
                           const SizedBox(height: AppSizes.sm),
                           Text(
                             verified
-                                ? 'Recurring jobs are enabled. Credit limit TZS ${NumberFormat('#,##0').format(account['credit_limit'] ?? 0)}.'
-                                : 'An admin must verify the business before recurring jobs can be scheduled.',
+                                ? tr(
+                                    'Recurring jobs are enabled. Credit limit TZS ${NumberFormat('#,##0').format(account['credit_limit'] ?? 0)}.',
+                                    'Kazi zinazojirudia zimewezeshwa. Kikomo cha mkopo TZS ${NumberFormat('#,##0').format(account['credit_limit'] ?? 0)}.',
+                                  )
+                                : tr(
+                                    'An admin must verify the business before recurring jobs can be scheduled.',
+                                    'Msimamizi lazima athibitishe biashara kabla kazi zinazojirudia hazijapangwa.',
+                                  ),
                             style: TextStyles.body,
                           ),
                           const SizedBox(height: AppSizes.md),
@@ -203,7 +213,9 @@ class BusinessHubScreen extends ConsumerWidget {
                                   onPressed: () =>
                                       context.push('/business/recurring'),
                                   icon: const Icon(Icons.repeat_rounded),
-                                  label: const Text('Recurring jobs'),
+                                  label: Text(
+                                    tr('Recurring jobs', 'Kazi zinazojirudia'),
+                                  ),
                                 ),
                               ),
                             ],
@@ -305,7 +317,13 @@ class _BusinessRegisterScreenState
         'priority': 'normal',
       });
       if (!mounted) return;
-      AppSnackbar.showSuccess(context, 'Business submitted for verification.');
+      AppSnackbar.showSuccess(
+        context,
+        tr(
+          'Business submitted for verification.',
+          'Biashara imetumwa kwa uthibitisho.',
+        ),
+      );
       context.go('/business');
     } catch (error) {
       if (mounted) AppSnackbar.showError(context, error.toString());
@@ -317,7 +335,7 @@ class _BusinessRegisterScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Register business')),
+      appBar: AppBar(title: Text(tr('Register business', 'Sajili biashara'))),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -325,24 +343,37 @@ class _BusinessRegisterScreenState
           children: [
             TextFormField(
               controller: _legal,
-              decoration: const InputDecoration(labelText: 'Legal name *'),
+              decoration: InputDecoration(
+                labelText: tr('Legal name *', 'Jina rasmi *'),
+              ),
               validator: (value) => (value ?? '').trim().length < 2
-                  ? 'Enter the registered legal name'
+                  ? tr(
+                      'Enter the registered legal name',
+                      'Weka jina rasmi lililosajiliwa',
+                    )
                   : null,
             ),
             const SizedBox(height: AppSizes.sm),
             TextFormField(
               controller: _trading,
-              decoration: const InputDecoration(labelText: 'Trading name'),
+              decoration: InputDecoration(
+                labelText: tr('Trading name', 'Jina la biashara'),
+              ),
             ),
             const SizedBox(height: AppSizes.sm),
             TextFormField(
               controller: _registration,
-              decoration: const InputDecoration(
-                labelText: 'BRELA registration number *',
+              decoration: InputDecoration(
+                labelText: tr(
+                  'BRELA registration number *',
+                  'Namba ya usajili wa BRELA *',
+                ),
               ),
               validator: (value) => (value ?? '').trim().isEmpty
-                  ? 'Registration number is required'
+                  ? tr(
+                      'Registration number is required',
+                      'Namba ya usajili inahitajika',
+                    )
                   : null,
             ),
             const SizedBox(height: AppSizes.sm),
@@ -353,21 +384,23 @@ class _BusinessRegisterScreenState
             const SizedBox(height: AppSizes.sm),
             TextFormField(
               controller: _industry,
-              decoration: const InputDecoration(labelText: 'Industry'),
+              decoration: InputDecoration(labelText: tr('Industry', 'Sekta')),
             ),
             const SizedBox(height: AppSizes.sm),
             TextFormField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Contact email'),
+              decoration: InputDecoration(
+                labelText: tr('Contact email', 'Barua pepe ya mawasiliano'),
+              ),
             ),
             const SizedBox(height: AppSizes.sm),
             TextFormField(
               controller: _phone,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'Contact phone',
-                hintText: '0712 345 678 or +254…',
+              decoration: InputDecoration(
+                labelText: tr('Contact phone', 'Simu ya mawasiliano'),
+                hintText: tr('0712 345 678 or +254…', '0712 345 678 au +254…'),
               ),
               // Optional, but when given it must fit the country's plan.
               validator: (value) => value == null || value.trim().isEmpty
@@ -384,11 +417,16 @@ class _BusinessRegisterScreenState
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.verified_user_outlined),
-              label: const Text('Submit for verification'),
+              label: Text(
+                tr('Submit for verification', 'Tuma kwa uthibitisho'),
+              ),
             ),
             const SizedBox(height: AppSizes.sm),
             Text(
-              'An admin reviews the registration number and TIN. Recurring jobs unlock after approval.',
+              tr(
+                'An admin reviews the registration number and TIN. Recurring jobs unlock after approval.',
+                'Msimamizi hukagua namba ya usajili na TIN. Kazi zinazojirudia hufunguliwa baada ya kuidhinishwa.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyles.caption.copyWith(
                 color: context.colors.onSurfaceVariant,
@@ -408,11 +446,11 @@ class RecurringTemplatesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final client = ref.read(supabaseProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Recurring jobs')),
+      appBar: AppBar(title: Text(tr('Recurring jobs', 'Kazi zinazojirudia'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showCreate(context, ref),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('New template'),
+        label: Text(tr('New template', 'Kiolezo kipya')),
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: client
@@ -428,10 +466,16 @@ class RecurringTemplatesScreen extends ConsumerWidget {
           if (snapshot.hasError) return AppErrorView(error: snapshot.error!);
           final rows = snapshot.data ?? const <Map<String, dynamic>>[];
           if (rows.isEmpty) {
-            return const AppEmptyState(
+            return AppEmptyState(
               icon: Icons.repeat_rounded,
-              title: 'No recurring templates',
-              message: 'Create a weekly or daily template. It will generate scheduled jobs for verified businesses.',
+              title: tr(
+                'No recurring templates',
+                'Hakuna violezo vya kazi zinazojirudia',
+              ),
+              message: tr(
+                'Create a weekly or daily template. It will generate scheduled jobs for verified businesses.',
+                'Unda kiolezo cha kila wiki au kila siku. Kitatengeneza kazi zilizopangwa kwa biashara zilizothibitishwa.',
+              ),
             );
           }
           return ListView.separated(
@@ -459,7 +503,9 @@ class RecurringTemplatesScreen extends ConsumerWidget {
                           ),
                         ),
                         _Pill(
-                          label: row['is_active'] == true ? 'Active' : 'Paused',
+                          label: row['is_active'] == true
+                              ? tr('Active', 'Inatumika')
+                              : tr('Paused', 'Imesitishwa'),
                           color: row['is_active'] == true
                               ? context.colors.secondary
                               : context.colors.onSurfaceVariant,
@@ -475,7 +521,10 @@ class RecurringTemplatesScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppSizes.sm),
                     Text(
-                      '${jobs.length} generated occurrence(s)',
+                      tr(
+                        '${jobs.length} generated occurrence(s)',
+                        'Kazi ${jobs.length} zimetengenezwa',
+                      ),
                       style: TextStyles.body,
                     ),
                     const SizedBox(height: AppSizes.sm),
@@ -499,7 +548,9 @@ class RecurringTemplatesScreen extends ConsumerWidget {
                               : Icons.play_arrow_rounded,
                         ),
                         label: Text(
-                          row['is_active'] == true ? 'Pause' : 'Resume',
+                          row['is_active'] == true
+                              ? tr('Pause', 'Sitisha')
+                              : tr('Resume', 'Endelea'),
                         ),
                       ),
                     ),
@@ -528,7 +579,10 @@ class RecurringTemplatesScreen extends ConsumerWidget {
     if (verified.isEmpty) {
       AppSnackbar.showInfo(
         context,
-        'Verify a business account before creating recurring jobs.',
+        tr(
+          'Verify a business account before creating recurring jobs.',
+          'Thibitisha akaunti ya biashara kabla ya kuunda kazi zinazojirudia.',
+        ),
       );
       return;
     }
@@ -565,15 +619,18 @@ class RecurringTemplatesScreen extends ConsumerWidget {
             child: ListView(
               shrinkWrap: true,
               children: [
-                const Text(
-                  'New recurring template',
+                Text(
+                  tr(
+                    'New recurring template',
+                    'Kiolezo kipya cha kazi zinazojirudia',
+                  ),
                   style: TextStyles.headline,
                 ),
                 const SizedBox(height: AppSizes.md),
                 DropdownButtonFormField<String>(
                   initialValue: accountId,
-                  decoration: const InputDecoration(
-                    labelText: 'Business account',
+                  decoration: InputDecoration(
+                    labelText: tr('Business account', 'Akaunti ya biashara'),
                   ),
                   items: verified
                       .map(
@@ -588,11 +645,12 @@ class RecurringTemplatesScreen extends ConsumerWidget {
                 const SizedBox(height: AppSizes.sm),
                 TextFormField(
                   controller: name,
-                  decoration: const InputDecoration(
-                    labelText: 'Template name *',
+                  decoration: InputDecoration(
+                    labelText: tr('Template name *', 'Jina la kiolezo *'),
                   ),
-                  validator: (v) =>
-                      (v ?? '').trim().isEmpty ? 'Name is required' : null,
+                  validator: (v) => (v ?? '').trim().isEmpty
+                      ? tr('Name is required', 'Jina linahitajika')
+                      : null,
                 ),
                 const SizedBox(height: AppSizes.sm),
                 TextFormField(
@@ -605,20 +663,20 @@ class RecurringTemplatesScreen extends ConsumerWidget {
                 const SizedBox(height: AppSizes.sm),
                 TextFormField(
                   controller: time,
-                  decoration: const InputDecoration(
-                    labelText: 'Time (HH:mm) *',
+                  decoration: InputDecoration(
+                    labelText: tr('Time (HH:mm) *', 'Muda (HH:mm) *'),
                     hintText: '08:00',
                   ),
                   validator: (v) =>
                       RegExp(r'^\d{2}:\d{2}$').hasMatch((v ?? '').trim())
                       ? null
-                      : 'Use HH:mm',
+                      : tr('Use HH:mm', 'Tumia HH:mm'),
                 ),
                 const SizedBox(height: AppSizes.sm),
                 DropdownButtonFormField<String>(
                   initialValue: vehicleTypeId,
-                  decoration: const InputDecoration(
-                    labelText: 'Vehicle type *',
+                  decoration: InputDecoration(
+                    labelText: tr('Vehicle type *', 'Aina ya gari *'),
                   ),
                   items: vehicleTypes
                       .map(
@@ -634,8 +692,11 @@ class RecurringTemplatesScreen extends ConsumerWidget {
                 const SizedBox(height: AppSizes.sm),
                 DropdownButtonFormField<String>(
                   initialValue: pickupId,
-                  decoration: const InputDecoration(
-                    labelText: 'Pickup saved address',
+                  decoration: InputDecoration(
+                    labelText: tr(
+                      'Pickup saved address',
+                      'Anwani iliyohifadhiwa ya kuchukulia',
+                    ),
                   ),
                   items: savedAddresses
                       .map(
@@ -644,7 +705,7 @@ class RecurringTemplatesScreen extends ConsumerWidget {
                           child: Text(
                             (row['label'] ??
                                     (row['addresses'] as Map?)?['line_1'] ??
-                                    'Address')
+                                    tr('Address', 'Anwani'))
                                 .toString(),
                           ),
                         ),
@@ -655,8 +716,11 @@ class RecurringTemplatesScreen extends ConsumerWidget {
                 const SizedBox(height: AppSizes.sm),
                 DropdownButtonFormField<String>(
                   initialValue: destinationId,
-                  decoration: const InputDecoration(
-                    labelText: 'Destination saved address',
+                  decoration: InputDecoration(
+                    labelText: tr(
+                      'Destination saved address',
+                      'Anwani iliyohifadhiwa ya kufikisha',
+                    ),
                   ),
                   items: savedAddresses
                       .map(
@@ -665,7 +729,7 @@ class RecurringTemplatesScreen extends ConsumerWidget {
                           child: Text(
                             (row['label'] ??
                                     (row['addresses'] as Map?)?['line_1'] ??
-                                    'Address')
+                                    tr('Address', 'Anwani'))
                                 .toString(),
                           ),
                         ),
@@ -701,7 +765,7 @@ class RecurringTemplatesScreen extends ConsumerWidget {
                       }
                     }
                   },
-                  child: const Text('Create template'),
+                  child: Text(tr('Create template', 'Unda kiolezo')),
                 ),
               ],
             ),
@@ -805,7 +869,13 @@ class _NotificationPreferencesScreenState
           .from('notification_preferences')
           .upsert(rows, onConflict: 'profile_id,category,channel');
       if (mounted) {
-        AppSnackbar.showSuccess(context, 'Notification preferences saved.');
+        AppSnackbar.showSuccess(
+          context,
+          tr(
+            'Notification preferences saved.',
+            'Mapendeleo ya arifa yamehifadhiwa.',
+          ),
+        );
       }
     } catch (error) {
       if (mounted) AppSnackbar.showError(context, error.toString());
@@ -824,7 +894,7 @@ class _NotificationPreferencesScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: AppBar(title: Text(tr('Notifications', 'Arifa'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -835,7 +905,10 @@ class _NotificationPreferencesScreenState
                   onOpenTicket: (id) => context.push('/support/$id'),
                 ),
                 Text(
-                  'Choose how SafeShift contacts you. Safety alerts should normally stay enabled.',
+                  tr(
+                    'Choose how SafeShift contacts you. Safety alerts should normally stay enabled.',
+                    'Chagua jinsi SafeShift inavyowasiliana nawe. Tahadhari za usalama zinapaswa kubaki zimewashwa.',
+                  ),
                   style: TextStyles.body.copyWith(
                     color: context.colors.onSurfaceVariant,
                   ),
@@ -869,15 +942,21 @@ class _NotificationPreferencesScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Quiet hours', style: TextStyles.title),
+                      Text(
+                        tr('Quiet hours', 'Saa za utulivu'),
+                        style: TextStyles.title,
+                      ),
                       const SizedBox(height: AppSizes.sm),
                       Row(
                         children: [
                           Expanded(
                             child: TextField(
                               controller: _quietStart,
-                              decoration: const InputDecoration(
-                                labelText: 'From (HH:mm)',
+                              decoration: InputDecoration(
+                                labelText: tr(
+                                  'From (HH:mm)',
+                                  'Kuanzia (HH:mm)',
+                                ),
                               ),
                             ),
                           ),
@@ -885,8 +964,8 @@ class _NotificationPreferencesScreenState
                           Expanded(
                             child: TextField(
                               controller: _quietEnd,
-                              decoration: const InputDecoration(
-                                labelText: 'To (HH:mm)',
+                              decoration: InputDecoration(
+                                labelText: tr('To (HH:mm)', 'Hadi (HH:mm)'),
                               ),
                             ),
                           ),
@@ -899,7 +978,7 @@ class _NotificationPreferencesScreenState
                 FilledButton.icon(
                   onPressed: _saving ? null : _save,
                   icon: const Icon(Icons.save_outlined),
-                  label: const Text('Save preferences'),
+                  label: Text(tr('Save preferences', 'Hifadhi mapendeleo')),
                 ),
               ],
             ),
@@ -957,7 +1036,12 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
                 : _display.text.trim(),
           })
           .eq('id', _userId(ref));
-      if (mounted) AppSnackbar.showSuccess(context, 'Profile updated.');
+      if (mounted) {
+        AppSnackbar.showSuccess(
+          context,
+          tr('Profile updated.', 'Wasifu umesasishwa.'),
+        );
+      }
     } catch (error) {
       if (mounted) AppSnackbar.showError(context, error.toString());
     } finally {
@@ -974,7 +1058,11 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
       if (!check.isValid) {
         AppSnackbar.showError(
           context,
-          check.error ?? 'Enter a valid mobile number',
+          check.error ??
+              tr(
+                'Enter a valid mobile number',
+                'Weka namba sahihi ya simu ya mkononi',
+              ),
         );
         return;
       }
@@ -991,8 +1079,14 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
         AppSnackbar.showInfo(
           context,
           email
-              ? 'Check your inbox to confirm the new email.'
-              : 'Check your SMS for the verification code.',
+              ? tr(
+                  'Check your inbox to confirm the new email.',
+                  'Angalia barua pepe yako kuthibitisha anwani mpya.',
+                )
+              : tr(
+                  'Check your SMS for the verification code.',
+                  'Angalia SMS yako kupata msimbo wa uthibitisho.',
+                ),
         );
       }
     } catch (error) {
@@ -1012,7 +1106,9 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Account settings')),
+      appBar: AppBar(
+        title: Text(tr('Account settings', 'Mipangilio ya akaunti')),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -1020,45 +1116,60 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
               children: [
                 TextFormField(
                   controller: _name,
-                  decoration: const InputDecoration(labelText: 'Full name'),
+                  decoration: InputDecoration(
+                    labelText: tr('Full name', 'Jina kamili'),
+                  ),
                 ),
                 const SizedBox(height: AppSizes.sm),
                 TextFormField(
                   controller: _display,
-                  decoration: const InputDecoration(labelText: 'Display name'),
+                  decoration: InputDecoration(
+                    labelText: tr('Display name', 'Jina la kuonyesha'),
+                  ),
                 ),
                 const SizedBox(height: AppSizes.sm),
                 FilledButton(
                   onPressed: _saving ? null : _saveProfile,
-                  child: const Text('Save profile'),
+                  child: Text(tr('Save profile', 'Hifadhi wasifu')),
                 ),
                 const SizedBox(height: AppSizes.lg),
                 _SectionCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Contact details', style: TextStyles.title),
+                      Text(
+                        tr('Contact details', 'Maelezo ya mawasiliano'),
+                        style: TextStyles.title,
+                      ),
                       const SizedBox(height: AppSizes.sm),
                       TextField(
                         controller: _email,
                         keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(labelText: 'Email'),
+                        decoration: InputDecoration(
+                          labelText: tr('Email', 'Barua pepe'),
+                        ),
                       ),
                       const SizedBox(height: AppSizes.sm),
                       OutlinedButton(
                         onPressed: () => _changeContact(email: true),
-                        child: const Text('Update email'),
+                        child: Text(tr('Update email', 'Badilisha barua pepe')),
                       ),
                       const SizedBox(height: AppSizes.md),
-                      PhoneNumberField(controller: _phone, label: 'Phone'),
+                      PhoneNumberField(
+                        controller: _phone,
+                        label: tr('Phone', 'Simu'),
+                      ),
                       const SizedBox(height: AppSizes.sm),
                       OutlinedButton(
                         onPressed: () => _changeContact(email: false),
-                        child: const Text('Update phone'),
+                        child: Text(tr('Update phone', 'Badilisha simu')),
                       ),
                       const SizedBox(height: AppSizes.sm),
                       Text(
-                        'Changing a phone or email triggers re-verification before it becomes active.',
+                        tr(
+                          'Changing a phone or email triggers re-verification before it becomes active.',
+                          'Kubadilisha simu au barua pepe kunahitaji uthibitisho upya kabla ya kuanza kutumika.',
+                        ),
                         style: TextStyles.caption.copyWith(
                           color: context.colors.onSurfaceVariant,
                         ),
@@ -1071,7 +1182,10 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Sessions', style: TextStyles.title),
+                      Text(
+                        tr('Sessions', 'Vipindi vya kuingia'),
+                        style: TextStyles.title,
+                      ),
                       const SizedBox(height: AppSizes.sm),
                       FutureBuilder<List<Map<String, dynamic>>>(
                         future: ref
@@ -1090,8 +1204,11 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
                             return const LinearProgressIndicator();
                           }
                           if (sessions.isEmpty) {
-                            return const Text(
-                              'No active sessions found.',
+                            return Text(
+                              tr(
+                                'No active sessions found.',
+                                'Hakuna vipindi vinavyotumika.',
+                              ),
                               style: TextStyles.body,
                             );
                           }
@@ -1105,12 +1222,15 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
                                     title: Text(
                                       (session['device_name'] ??
                                               session['platform'] ??
-                                              'Device')
+                                              tr('Device', 'Kifaa'))
                                           .toString(),
                                       style: TextStyles.body,
                                     ),
                                     subtitle: Text(
-                                      'Last seen ${_date(session['last_seen_at'])}',
+                                      tr(
+                                        'Last seen ${_date(session['last_seen_at'])}',
+                                        'Mara ya mwisho ${_date(session['last_seen_at'])}',
+                                      ),
                                       style: TextStyles.caption,
                                     ),
                                   ),
@@ -1129,12 +1249,20 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
                           if (context.mounted) {
                             AppSnackbar.showSuccess(
                               context,
-                              'Other sessions signed out.',
+                              tr(
+                                'Other sessions signed out.',
+                                'Vipindi vingine vimetolewa.',
+                              ),
                             );
                           }
                         },
                         icon: const Icon(Icons.logout_rounded),
-                        label: const Text('Sign out other sessions'),
+                        label: Text(
+                          tr(
+                            'Sign out other sessions',
+                            'Toka kwenye vipindi vingine',
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -1143,7 +1271,7 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.lock_outline_rounded),
-                  title: const Text('Privacy & data'),
+                  title: Text(tr('Privacy & data', 'Faragha na data')),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => context.push('/settings/privacy'),
                 ),
@@ -1191,8 +1319,11 @@ class PrivacyDataScreen extends ConsumerWidget {
         AppSnackbar.showSuccess(
           context,
           type == 'delete'
-              ? 'Deletion request submitted.'
-              : 'Export request submitted.',
+              ? tr('Deletion request submitted.', 'Ombi la kufuta limetumwa.')
+              : tr(
+                  'Export request submitted.',
+                  'Ombi la nakala ya data limetumwa.',
+                ),
         );
       }
     } catch (error) {
@@ -1203,7 +1334,7 @@ class PrivacyDataScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Privacy & data')),
+      appBar: AppBar(title: Text(tr('Privacy & data', 'Faragha na data'))),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: ref
             .read(supabaseProvider)
@@ -1222,10 +1353,16 @@ class PrivacyDataScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Your data rights', style: TextStyles.title),
+                    Text(
+                      tr('Your data rights', 'Haki zako za data'),
+                      style: TextStyles.title,
+                    ),
                     const SizedBox(height: AppSizes.sm),
                     Text(
-                      'Request a portable copy of your data or ask us to delete your account. Identity is verified before processing.',
+                      tr(
+                        'Request a portable copy of your data or ask us to delete your account. Identity is verified before processing.',
+                        'Omba nakala ya data yako au tuombe tufute akaunti yako. Utambulisho wako huthibitishwa kabla ya kushughulikiwa.',
+                      ),
                       style: TextStyles.body.copyWith(
                         color: context.colors.onSurfaceVariant,
                       ),
@@ -1234,28 +1371,37 @@ class PrivacyDataScreen extends ConsumerWidget {
                     FilledButton.icon(
                       onPressed: () => _request(context, ref, 'export'),
                       icon: const Icon(Icons.download_rounded),
-                      label: const Text('Request data export'),
+                      label: Text(
+                        tr('Request data export', 'Omba nakala ya data'),
+                      ),
                     ),
                     const SizedBox(height: AppSizes.sm),
                     OutlinedButton.icon(
                       onPressed: () => _request(context, ref, 'delete'),
                       icon: const Icon(Icons.delete_outline_rounded),
-                      label: const Text('Request account deletion'),
+                      label: Text(
+                        tr(
+                          'Request account deletion',
+                          'Omba kufutwa kwa akaunti',
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: AppSizes.md),
-              const Text('Requests', style: TextStyles.title),
+              Text(tr('Requests', 'Maombi'), style: TextStyles.title),
               const SizedBox(height: AppSizes.sm),
               if (snapshot.connectionState == ConnectionState.waiting)
                 const Center(child: CircularProgressIndicator())
               else if (rows.isEmpty)
-                const AppEmptyState(
+                AppEmptyState(
                   icon: Icons.privacy_tip_outlined,
-                  title: 'No privacy requests',
-                  message:
-                      'Your export and deletion requests will appear here.',
+                  title: tr('No privacy requests', 'Hakuna maombi ya faragha'),
+                  message: tr(
+                    'Your export and deletion requests will appear here.',
+                    'Maombi yako ya nakala na ya kufuta yataonekana hapa.',
+                  ),
                 )
               else
                 ...rows.map(
@@ -1268,7 +1414,10 @@ class PrivacyDataScreen extends ConsumerWidget {
                       ),
                       title: Text(row['request_number'].toString()),
                       subtitle: Text(
-                        '${_statusLabel(row['request_type'])} · ${_statusLabel(row['status'])}\nRequested ${_date(row['requested_at'])}',
+                        tr(
+                          '${_statusLabel(row['request_type'])} · ${_statusLabel(row['status'])}\nRequested ${_date(row['requested_at'])}',
+                          '${_statusLabel(row['request_type'])} · ${_statusLabel(row['status'])}\nIliombwa ${_date(row['requested_at'])}',
+                        ),
                       ),
                       isThreeLine: true,
                     ),
@@ -1291,11 +1440,11 @@ class DisputesListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Disputes')),
+      appBar: AppBar(title: Text(tr('Disputes', 'Malalamiko'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/disputes/new'),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Open dispute'),
+        label: Text(tr('Open dispute', 'Fungua lalamiko')),
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: ref
@@ -1311,11 +1460,13 @@ class DisputesListScreen extends ConsumerWidget {
           if (snapshot.hasError) return AppErrorView(error: snapshot.error!);
           final rows = snapshot.data ?? const <Map<String, dynamic>>[];
           if (rows.isEmpty) {
-            return const AppEmptyState(
+            return AppEmptyState(
               icon: Icons.gavel_outlined,
-              title: 'No disputes',
-              message:
-                  'Report damage, loss, delay, fare, or safety concerns here.',
+              title: tr('No disputes', 'Hakuna malalamiko'),
+              message: tr(
+                'Report damage, loss, delay, fare, or safety concerns here.',
+                'Ripoti uharibifu, upotevu, kuchelewa, nauli, au masuala ya usalama hapa.',
+              ),
             );
           }
           return ListView.separated(
@@ -1371,7 +1522,13 @@ class _DisputeCreateScreenState extends ConsumerState<DisputeCreateScreen> {
 
   Future<void> _submit() async {
     if (_summary.text.trim().length < 5 || _jobId == null) {
-      AppSnackbar.showError(context, 'Choose a job and describe the issue.');
+      AppSnackbar.showError(
+        context,
+        tr(
+          'Choose a job and describe the issue.',
+          'Chagua kazi kisha ueleze tatizo.',
+        ),
+      );
       return;
     }
     setState(() => _saving = true);
@@ -1414,7 +1571,10 @@ class _DisputeCreateScreenState extends ConsumerState<DisputeCreateScreen> {
         });
       }
       if (!mounted) return;
-      AppSnackbar.showSuccess(context, 'Dispute submitted.');
+      AppSnackbar.showSuccess(
+        context,
+        tr('Dispute submitted.', 'Lalamiko limetumwa.'),
+      );
       context.pushReplacement('/disputes/$disputeId');
     } catch (error) {
       if (mounted) AppSnackbar.showError(context, error.toString());
@@ -1433,7 +1593,7 @@ class _DisputeCreateScreenState extends ConsumerState<DisputeCreateScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Open dispute')),
+      appBar: AppBar(title: Text(tr('Open dispute', 'Fungua lalamiko'))),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: ref
             .read(supabaseProvider)
@@ -1448,7 +1608,7 @@ class _DisputeCreateScreenState extends ConsumerState<DisputeCreateScreen> {
             children: [
               DropdownButtonFormField<String>(
                 initialValue: _jobId,
-                decoration: const InputDecoration(labelText: 'Job *'),
+                decoration: InputDecoration(labelText: tr('Job *', 'Kazi *')),
                 items: jobs
                     .map(
                       (job) => DropdownMenuItem(
@@ -1464,7 +1624,9 @@ class _DisputeCreateScreenState extends ConsumerState<DisputeCreateScreen> {
               const SizedBox(height: AppSizes.sm),
               DropdownButtonFormField<String>(
                 initialValue: _type,
-                decoration: const InputDecoration(labelText: 'Issue type'),
+                decoration: InputDecoration(
+                  labelText: tr('Issue type', 'Aina ya tatizo'),
+                ),
                 items:
                     const [
                           'damage',
@@ -1489,8 +1651,8 @@ class _DisputeCreateScreenState extends ConsumerState<DisputeCreateScreen> {
               TextField(
                 controller: _summary,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'What happened? *',
+                decoration: InputDecoration(
+                  labelText: tr('What happened? *', 'Nini kilitokea? *'),
                   alignLabelWithHint: true,
                 ),
               ),
@@ -1498,8 +1660,11 @@ class _DisputeCreateScreenState extends ConsumerState<DisputeCreateScreen> {
               TextField(
                 controller: _resolution,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'What outcome would you like?',
+                decoration: InputDecoration(
+                  labelText: tr(
+                    'What outcome would you like?',
+                    'Ungependa nini kifanyike?',
+                  ),
                 ),
               ),
               const SizedBox(height: AppSizes.sm),
@@ -1507,14 +1672,16 @@ class _DisputeCreateScreenState extends ConsumerState<DisputeCreateScreen> {
                 onPressed: _pick,
                 icon: const Icon(Icons.photo_camera_outlined),
                 label: Text(
-                  _photo == null ? 'Attach a photo' : 'Photo attached',
+                  _photo == null
+                      ? tr('Attach a photo', 'Ambatisha picha')
+                      : tr('Photo attached', 'Picha imeambatishwa'),
                 ),
               ),
               const SizedBox(height: AppSizes.lg),
               FilledButton.icon(
                 onPressed: _saving ? null : _submit,
                 icon: const Icon(Icons.send_rounded),
-                label: const Text('Submit dispute'),
+                label: Text(tr('Submit dispute', 'Tuma lalamiko')),
               ),
             ],
           );
@@ -1565,7 +1732,7 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
   Widget build(BuildContext context) {
     final client = ref.read(supabaseProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Dispute')),
+      appBar: AppBar(title: Text(tr('Dispute', 'Lalamiko'))),
       body: FutureBuilder<Map<String, dynamic>>(
         future: client
             .from('disputes')
@@ -1615,7 +1782,10 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
                           if (dispute['requested_resolution'] != null) ...[
                             const SizedBox(height: AppSizes.sm),
                             Text(
-                              'Requested: ${dispute['requested_resolution']}',
+                              tr(
+                                'Requested: ${dispute['requested_resolution']}',
+                                'Ombi: ${dispute['requested_resolution']}',
+                              ),
                               style: TextStyles.caption.copyWith(
                                 color: context.colors.onSurfaceVariant,
                               ),
@@ -1626,7 +1796,7 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
                     ),
                     if (attachments.isNotEmpty) ...[
                       const SizedBox(height: AppSizes.md),
-                      const Text('Evidence', style: TextStyles.title),
+                      Text(tr('Evidence', 'Ushahidi'), style: TextStyles.title),
                       const SizedBox(height: AppSizes.sm),
                       ...attachments.map(
                         (attachment) => ListTile(
@@ -1647,11 +1817,14 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
                       ),
                     ],
                     const SizedBox(height: AppSizes.md),
-                    const Text('Conversation', style: TextStyles.title),
+                    Text(
+                      tr('Conversation', 'Mazungumzo'),
+                      style: TextStyles.title,
+                    ),
                     const SizedBox(height: AppSizes.sm),
                     if (messages.isEmpty)
                       Text(
-                        'No messages yet.',
+                        tr('No messages yet.', 'Bado hakuna ujumbe.'),
                         style: TextStyles.body.copyWith(
                           color: context.colors.onSurfaceVariant,
                         ),
@@ -1701,8 +1874,8 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
                       Expanded(
                         child: TextField(
                           controller: _message,
-                          decoration: const InputDecoration(
-                            hintText: 'Add a message',
+                          decoration: InputDecoration(
+                            hintText: tr('Add a message', 'Ongeza ujumbe'),
                           ),
                         ),
                       ),
@@ -1732,11 +1905,11 @@ class SupportHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Support')),
+      appBar: AppBar(title: Text(tr('Support', 'Msaada'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/support/new'),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('New ticket'),
+        label: Text(tr('New ticket', 'Tiketi mpya')),
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: ref
@@ -1754,11 +1927,13 @@ class SupportHomeScreen extends ConsumerWidget {
           if (snapshot.hasError) return AppErrorView(error: snapshot.error!);
           final rows = snapshot.data ?? const <Map<String, dynamic>>[];
           if (rows.isEmpty) {
-            return const AppEmptyState(
+            return AppEmptyState(
               icon: Icons.support_agent_rounded,
-              title: 'No support tickets',
-              message:
-                  'Open a ticket for account, payment, app, or trip issues.',
+              title: tr('No support tickets', 'Hakuna tiketi za msaada'),
+              message: tr(
+                'Open a ticket for account, payment, app, or trip issues.',
+                'Fungua tiketi kwa masuala ya akaunti, malipo, programu, au safari.',
+              ),
             );
           }
           return ListView.separated(
@@ -1807,7 +1982,10 @@ class _SupportCreateScreenState extends ConsumerState<SupportCreateScreen> {
         _message.text.trim().isEmpty) {
       AppSnackbar.showError(
         context,
-        'Choose a category and fill in the subject and message.',
+        tr(
+          'Choose a category and fill in the subject and message.',
+          'Chagua aina kisha ujaze kichwa na ujumbe.',
+        ),
       );
       return;
     }
@@ -1852,7 +2030,9 @@ class _SupportCreateScreenState extends ConsumerState<SupportCreateScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('New support ticket')),
+      appBar: AppBar(
+        title: Text(tr('New support ticket', 'Tiketi mpya ya msaada')),
+      ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: ref
             .read(supabaseProvider)
@@ -1867,7 +2047,9 @@ class _SupportCreateScreenState extends ConsumerState<SupportCreateScreen> {
             children: [
               DropdownButtonFormField<String>(
                 initialValue: _categoryId,
-                decoration: const InputDecoration(labelText: 'Category *'),
+                decoration: InputDecoration(
+                  labelText: tr('Category *', 'Aina *'),
+                ),
                 items: categories
                     .map(
                       (category) => DropdownMenuItem(
@@ -1881,14 +2063,16 @@ class _SupportCreateScreenState extends ConsumerState<SupportCreateScreen> {
               const SizedBox(height: AppSizes.sm),
               TextField(
                 controller: _subject,
-                decoration: const InputDecoration(labelText: 'Subject *'),
+                decoration: InputDecoration(
+                  labelText: tr('Subject *', 'Kichwa *'),
+                ),
               ),
               const SizedBox(height: AppSizes.sm),
               TextField(
                 controller: _message,
                 maxLines: 6,
-                decoration: const InputDecoration(
-                  labelText: 'Describe the issue *',
+                decoration: InputDecoration(
+                  labelText: tr('Describe the issue *', 'Eleza tatizo *'),
                   alignLabelWithHint: true,
                 ),
               ),
@@ -1896,7 +2080,7 @@ class _SupportCreateScreenState extends ConsumerState<SupportCreateScreen> {
               FilledButton.icon(
                 onPressed: _saving ? null : _submit,
                 icon: const Icon(Icons.send_rounded),
-                label: const Text('Create ticket'),
+                label: Text(tr('Create ticket', 'Unda tiketi')),
               ),
             ],
           );
@@ -1947,7 +2131,7 @@ class _SupportDetailScreenState extends ConsumerState<SupportDetailScreen> {
   Widget build(BuildContext context) {
     final client = ref.read(supabaseProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Ticket')),
+      appBar: AppBar(title: Text(tr('Ticket', 'Tiketi'))),
       body: FutureBuilder<Map<String, dynamic>>(
         future: client
             .from('support_tickets')
@@ -2029,8 +2213,8 @@ class _SupportDetailScreenState extends ConsumerState<SupportDetailScreen> {
                       Expanded(
                         child: TextField(
                           controller: _message,
-                          decoration: const InputDecoration(
-                            hintText: 'Reply to support',
+                          decoration: InputDecoration(
+                            hintText: tr('Reply to support', 'Jibu msaada'),
                           ),
                         ),
                       ),
@@ -2066,26 +2250,28 @@ class EmergencyContactsScreen extends ConsumerWidget {
       // SOS alerts go out by SMS, so the contact must be a valid mobile.
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('Add emergency contact'),
+          title: Text(tr('Add emergency contact', 'Ongeza mtu wa dharura')),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: name,
-                  decoration: const InputDecoration(labelText: 'Name'),
+                  decoration: InputDecoration(labelText: tr('Name', 'Jina')),
                   onChanged: (_) => setLocal(() {}),
                 ),
                 const SizedBox(height: AppSizes.sm),
                 PhoneNumberField(
                   controller: phone,
-                  label: 'Mobile number',
+                  label: tr('Mobile number', 'Namba ya simu ya mkononi'),
                   onChanged: (_) => setLocal(() {}),
                 ),
                 const SizedBox(height: AppSizes.sm),
                 TextField(
                   controller: relation,
-                  decoration: const InputDecoration(labelText: 'Relationship'),
+                  decoration: InputDecoration(
+                    labelText: tr('Relationship', 'Uhusiano'),
+                  ),
                 ),
               ],
             ),
@@ -2093,14 +2279,14 @@ class EmergencyContactsScreen extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel', 'Ghairi')),
             ),
             FilledButton(
               onPressed:
                   name.text.trim().isNotEmpty && checkPhone(phone.text).isValid
                   ? () => Navigator.pop(context, true)
                   : null,
-              child: const Text('Save'),
+              child: Text(tr('Save', 'Hifadhi')),
             ),
           ],
         ),
@@ -2119,7 +2305,10 @@ class EmergencyContactsScreen extends ConsumerWidget {
         'notify_on_sos': true,
       });
       if (context.mounted) {
-        AppSnackbar.showSuccess(context, 'Emergency contact added.');
+        AppSnackbar.showSuccess(
+          context,
+          tr('Emergency contact added.', 'Mtu wa dharura ameongezwa.'),
+        );
       }
     } catch (error) {
       if (context.mounted) AppSnackbar.showError(context, error.toString());
@@ -2129,7 +2318,7 @@ class EmergencyContactsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Emergency contacts')),
+      appBar: AppBar(title: Text(tr('Emergency contacts', 'Watu wa dharura'))),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _add(context, ref),
         child: const Icon(Icons.add_rounded),
@@ -2148,10 +2337,13 @@ class EmergencyContactsScreen extends ConsumerWidget {
           if (snapshot.hasError) return AppErrorView(error: snapshot.error!);
           final rows = snapshot.data ?? const <Map<String, dynamic>>[];
           if (rows.isEmpty) {
-            return const AppEmptyState(
+            return AppEmptyState(
               icon: Icons.emergency_outlined,
-              title: 'No emergency contacts',
-              message: 'Add someone SafeShift can notify on trip start or when you raise an SOS.',
+              title: tr('No emergency contacts', 'Hakuna watu wa dharura'),
+              message: tr(
+                'Add someone SafeShift can notify on trip start or when you raise an SOS.',
+                'Ongeza mtu ambaye SafeShift itamjulisha safari ikianza au ukipiga SOS.',
+              ),
             );
           }
           return ListView.separated(
@@ -2165,7 +2357,10 @@ class EmergencyContactsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.contact_emergency_outlined),
                   title: Text(row['name'].toString()),
                   subtitle: Text(
-                    '${row['phone']} · ${row['relationship'] ?? 'Contact'}\nSOS: ${row['notify_on_sos'] == true ? 'on' : 'off'} · Trip start: ${row['notify_on_trip_start'] == true ? 'on' : 'off'}',
+                    tr(
+                      '${row['phone']} · ${row['relationship'] ?? 'Contact'}\nSOS: ${row['notify_on_sos'] == true ? 'on' : 'off'} · Trip start: ${row['notify_on_trip_start'] == true ? 'on' : 'off'}',
+                      '${row['phone']} · ${row['relationship'] ?? 'Mtu'}\nSOS: ${row['notify_on_sos'] == true ? 'imewashwa' : 'imezimwa'} · Safari ikianza: ${row['notify_on_trip_start'] == true ? 'imewashwa' : 'imezimwa'}',
+                    ),
                   ),
                   isThreeLine: true,
                   trailing: IconButton(
@@ -2224,14 +2419,17 @@ Future<void> shareTrip(
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Trip link ready'),
+          title: Text(tr('Trip link ready', 'Kiungo cha safari kiko tayari')),
           content: Text(
-            'Copied to clipboard. Anyone with this link can see live trip status for 24 hours.\n\n$url',
+            tr(
+              'Copied to clipboard. Anyone with this link can see live trip status for 24 hours.\n\n$url',
+              'Kimenakiliwa. Yeyote mwenye kiungo hiki anaweza kuona hali ya safari moja kwa moja kwa saa 24.\n\n$url',
+            ),
           ),
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Done'),
+              child: Text(tr('Done', 'Imekamilika')),
             ),
           ],
         ),
@@ -2246,14 +2444,17 @@ Future<void> raiseSos(BuildContext context, WidgetRef ref, String jobId) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Raise SOS?'),
-      content: const Text(
-        'SafeShift will alert your emergency contacts and the on-call safety team. Only use this in a genuine emergency.',
+      title: Text(tr('Raise SOS?', 'Piga SOS?')),
+      content: Text(
+        tr(
+          'SafeShift will alert your emergency contacts and the on-call safety team. Only use this in a genuine emergency.',
+          'SafeShift itawajulisha watu wako wa dharura na timu ya usalama iliyo zamu. Tumia hii tu katika dharura halisi.',
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel', 'Ghairi')),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -2261,7 +2462,7 @@ Future<void> raiseSos(BuildContext context, WidgetRef ref, String jobId) async {
             foregroundColor: context.colors.onError,
           ),
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Raise SOS'),
+          child: Text(tr('Raise SOS', 'Piga SOS')),
         ),
       ],
     ),
@@ -2291,7 +2492,10 @@ Future<void> raiseSos(BuildContext context, WidgetRef ref, String jobId) async {
     if (context.mounted) {
       AppSnackbar.showSuccess(
         context,
-        'SOS raised. Safety team and emergency contacts notified.',
+        tr(
+          'SOS raised. Safety team and emergency contacts notified.',
+          'SOS imepigwa. Timu ya usalama na watu wa dharura wamejulishwa.',
+        ),
       );
     }
   } catch (error) {
@@ -2324,7 +2528,10 @@ class _MyReviewsScreenState extends ConsumerState<MyReviewsScreen> {
     if (jobs.isEmpty) {
       AppSnackbar.showInfo(
         context,
-        'No completed trips with a driver to rate yet.',
+        tr(
+          'No completed trips with a driver to rate yet.',
+          'Bado hakuna safari zilizokamilika za kumpa dereva tathmini.',
+        ),
       );
       return;
     }
@@ -2335,13 +2542,13 @@ class _MyReviewsScreenState extends ConsumerState<MyReviewsScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Rate your driver'),
+          title: Text(tr('Rate your driver', 'Mpe dereva tathmini')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
                 initialValue: jobId,
-                decoration: const InputDecoration(labelText: 'Trip'),
+                decoration: InputDecoration(labelText: tr('Trip', 'Safari')),
                 items: jobs
                     .map(
                       (job) => DropdownMenuItem(
@@ -2373,18 +2580,18 @@ class _MyReviewsScreenState extends ConsumerState<MyReviewsScreen> {
               TextField(
                 controller: comment,
                 maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Comment'),
+                decoration: InputDecoration(labelText: tr('Comment', 'Maoni')),
               ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel', 'Ghairi')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Submit'),
+              child: Text(tr('Submit', 'Tuma')),
             ),
           ],
         ),
@@ -2397,7 +2604,10 @@ class _MyReviewsScreenState extends ConsumerState<MyReviewsScreen> {
       await RatingRepository(client)
           .submit(jobId: jobId, score: score, comment: comment.text);
       if (mounted) {
-        AppSnackbar.showSuccess(context, 'Thanks for your review.');
+        AppSnackbar.showSuccess(
+          context,
+          tr('Thanks for your review.', 'Asante kwa maoni yako.'),
+        );
         setState(() {});
       }
     } catch (error) {
@@ -2408,11 +2618,11 @@ class _MyReviewsScreenState extends ConsumerState<MyReviewsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ratings & reviews')),
+      appBar: AppBar(title: Text(tr('Ratings & reviews', 'Tathmini na maoni'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _rateJob,
         icon: const Icon(Icons.star_rounded),
-        label: const Text('Rate a trip'),
+        label: Text(tr('Rate a trip', 'Toa tathmini ya safari')),
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: ref
@@ -2430,10 +2640,13 @@ class _MyReviewsScreenState extends ConsumerState<MyReviewsScreen> {
           if (snapshot.hasError) return AppErrorView(error: snapshot.error!);
           final rows = snapshot.data ?? const <Map<String, dynamic>>[];
           if (rows.isEmpty) {
-            return const AppEmptyState(
+            return AppEmptyState(
               icon: Icons.star_outline_rounded,
-              title: 'No reviews yet',
-              message: 'Rate a completed trip to help keep SafeShift reliable.',
+              title: tr('No reviews yet', 'Bado hakuna maoni'),
+              message: tr(
+                'Rate a completed trip to help keep SafeShift reliable.',
+                'Toa tathmini ya safari iliyokamilika ili kusaidia SafeShift kuwa ya kuaminika.',
+              ),
             );
           }
           return ListView.separated(

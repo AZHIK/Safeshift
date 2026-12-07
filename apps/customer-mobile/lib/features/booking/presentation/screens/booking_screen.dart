@@ -44,8 +44,12 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   Future<void> _chooseAddress({required bool pickup}) async {
     await showAddressSuggestionSheet(
       context: context,
-      title: pickup ? 'Choose pickup' : 'Choose destination',
-      hintText: pickup ? 'Search pickup location' : 'Search destination',
+      title: pickup
+          ? tr('Choose pickup', 'Chagua mahali pa kuchukua')
+          : tr('Choose destination', 'Chagua unakoenda'),
+      hintText: pickup
+          ? tr('Search pickup location', 'Tafuta mahali pa kuchukua')
+          : tr('Search destination', 'Tafuta unakoenda'),
       onSelected: (location) => setState(() {
         if (pickup) {
           _pickup = location;
@@ -72,17 +76,17 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               ListTile(
-                title: const Text('Now'),
+                title: Text(tr('Now', 'Sasa')),
                 leading: const Icon(Icons.bolt_rounded),
                 onTap: () => Navigator.pop(context, 'now'),
               ),
               ListTile(
-                title: const Text('In 1 hour'),
+                title: Text(tr('In 1 hour', 'Baada ya saa 1')),
                 leading: const Icon(Icons.schedule_rounded),
                 onTap: () => Navigator.pop(context, 'hour'),
               ),
               ListTile(
-                title: const Text('Custom time'),
+                title: Text(tr('Custom time', 'Chagua muda')),
                 leading: const Icon(Icons.calendar_month_rounded),
                 onTap: () => Navigator.pop(context, 'custom'),
               ),
@@ -162,7 +166,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         _pickup != null && _destination != null && _vehicle != null;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('New Booking'),
+        title: Text(tr('New Booking', 'Agizo Jipya')),
         leading: BackButton(onPressed: () => context.pop()),
       ),
       body: ListView(
@@ -173,13 +177,16 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
           AppSizes.xl,
         ),
         children: <Widget>[
-          const _SectionTitle(
-            title: 'Where are we going?',
-            subtitle: 'Choose your pickup and destination.',
+          _SectionTitle(
+            title: tr('Where are we going?', 'Tunaenda wapi?'),
+            subtitle: tr(
+              'Choose your pickup and destination.',
+              'Chagua mahali pa kuchukua na unakoenda.',
+            ),
           ),
           const SizedBox(height: AppSizes.md),
           _AddressCard(
-            label: 'Pickup address',
+            label: tr('Pickup address', 'Anwani ya kuchukua'),
             location: _pickup,
             icon: Icons.trip_origin_rounded,
             color: context.colors.secondary,
@@ -187,21 +194,29 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
           ),
           const SizedBox(height: AppSizes.sm),
           _AddressCard(
-            label: 'Destination',
+            label: tr('Destination', 'Unakoenda'),
             location: _destination,
             icon: Icons.location_on_rounded,
             color: context.colors.error,
             onTap: () => _chooseAddress(pickup: false),
           ),
           const SizedBox(height: AppSizes.lg),
-          const _SectionTitle(
-            title: 'What are you moving?',
-            subtitle: 'Choose the closest cargo type.',
+          _SectionTitle(
+            title: tr('What are you moving?', 'Unahamisha nini?'),
+            subtitle: tr(
+              'Choose the closest cargo type.',
+              'Chagua aina ya mzigo inayokaribia zaidi.',
+            ),
           ),
           const SizedBox(height: AppSizes.md),
           cargoAsync.when(
             loading: () => const LinearProgressIndicator(),
-            error: (_, _) => const Text('Could not load cargo types.'),
+            error: (_, _) => Text(
+              tr(
+                'Could not load cargo types.',
+                'Imeshindikana kupakia aina za mizigo.',
+              ),
+            ),
             data: (categories) => categories.isEmpty
                 ? const CatalogEmptyNotice(kind: CatalogKind.cargo)
                 : SizedBox(
@@ -241,14 +256,22 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                   ),
           ),
           const SizedBox(height: AppSizes.lg),
-          const _SectionTitle(
-            title: 'Choose a vehicle',
-            subtitle: 'Pick a size that fits your load.',
+          _SectionTitle(
+            title: tr('Choose a vehicle', 'Chagua gari'),
+            subtitle: tr(
+              'Pick a size that fits your load.',
+              'Chagua ukubwa unaotosha mzigo wako.',
+            ),
           ),
           const SizedBox(height: AppSizes.md),
           vehiclesAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, _) => const Text('Could not load vehicle types.'),
+            error: (_, _) => Text(
+              tr(
+                'Could not load vehicle types.',
+                'Imeshindikana kupakia aina za magari.',
+              ),
+            ),
             data: (vehicles) => vehicles.isEmpty
                 ? const CatalogEmptyNotice(kind: CatalogKind.vehicles)
                 : Column(
@@ -280,14 +303,14 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        const Text(
-                          'Schedule your move',
+                        Text(
+                          tr('Schedule your move', 'Panga safari yako'),
                           style: TextStyles.title,
                         ),
                         const SizedBox(height: 3),
                         Text(
                           _scheduledTime == null
-                              ? 'As soon as possible'
+                              ? tr('As soon as possible', 'Haraka iwezekanavyo')
                               : DateFormat('EEE, d MMM · h:mm a')
                                     .format(_scheduledTime!),
                           style: TextStyles.caption.copyWith(
@@ -316,7 +339,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             AppSizes.md,
           ),
           child: PrimaryButton(
-            label: 'Get Quote',
+            label: tr('Get Quote', 'Pata Bei'),
             onPressed: canContinue ? _getQuote : null,
           ),
         ),
@@ -379,7 +402,7 @@ class _AddressCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  location?.name ?? 'Select a location',
+                  location?.name ?? tr('Select a location', 'Chagua mahali'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyles.title.copyWith(

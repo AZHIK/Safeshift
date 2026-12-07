@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../constants/app_colors.dart';
 import '../../constants/app_sizes.dart';
@@ -24,8 +25,8 @@ import '../../../shared/widgets/location_picker_screen.dart';
 Future<void> showAddressSuggestionSheet({
   required BuildContext context,
   required ValueChanged<RidePlace> onSelected,
-  String title = 'Choose a location',
-  String hintText = 'Search for a place, street, or landmark',
+  String? title,
+  String? hintText,
   GeoPoint? initialReference,
   String? language,
 }) {
@@ -49,15 +50,17 @@ class AddressSuggestionSheet extends ConsumerStatefulWidget {
   const AddressSuggestionSheet({
     super.key,
     required this.onSelected,
-    this.title = 'Choose a location',
-    this.hintText = 'Search for a place, street, or landmark',
+    this.title,
+    this.hintText,
     this.initialReference,
     this.language = 'en',
   });
 
   final ValueChanged<RidePlace> onSelected;
-  final String title;
-  final String hintText;
+
+  /// Default wording is in the app language.
+  final String? title;
+  final String? hintText;
   final GeoPoint? initialReference;
 
   /// Provider language for address components (for example `en` or `sw`).
@@ -163,7 +166,13 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
       if (latest.needsSettings) {
         await _showLocationRecoveryDialog(latest);
       } else {
-        _showSnack(latest.message ?? 'Your location is unavailable right now.');
+        _showSnack(
+          latest.message ??
+              tr(
+                'Your location is unavailable right now.',
+                'Mahali ulipo hapatikani kwa sasa.',
+              ),
+        );
       }
       return;
     }
@@ -182,7 +191,13 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
       if (state.needsSettings) {
         await _showLocationRecoveryDialog(state);
       } else {
-        _showSnack(state.message ?? 'Your location is unavailable right now.');
+        _showSnack(
+          state.message ??
+              tr(
+                'Your location is unavailable right now.',
+                'Mahali ulipo hapatikani kwa sasa.',
+              ),
+        );
       }
       return;
     }
@@ -213,7 +228,11 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
     if (!mounted) return;
     if (place == null) {
       _showSnack(
-        _search.errorMessage ?? 'Could not use your current location.',
+        _search.errorMessage ??
+            tr(
+              'Could not use your current location.',
+              'Imeshindikana kutumia mahali ulipo sasa.',
+            ),
       );
       return;
     }
@@ -224,37 +243,51 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
     final reasons = <String>[];
     if (location.isPoorAccuracy) {
       reasons.add(
-        'GPS accuracy is about ${location.accuracyLabel}, which may be too '
-        'wide for a courier to find the exact point.',
+        tr(
+          'GPS accuracy is about ${location.accuracyLabel}, which may be too wide for a courier to find the exact point.',
+          'Usahihi wa GPS ni karibu ${location.accuracyLabel}, ambao unaweza kuwa mpana mno kwa dereva kupata sehemu kamili.',
+        ),
       );
     }
     if (location.isLastKnown || location.isStale) {
-      reasons.add('This is an older fix from ${location.ageLabel}.');
+      reasons.add(
+        tr(
+          'This is an older fix from ${location.ageLabel}.',
+          'Hii ni taarifa ya zamani ya ${location.ageLabel}.',
+        ),
+      );
     }
     if (location.isMocked) {
-      reasons.add('Your device reports a simulated location.');
+      reasons.add(
+        tr(
+          'Your device reports a simulated location.',
+          'Simu yako inaripoti mahali bandia.',
+        ),
+      );
     }
 
     return showDialog<_LocationChoice>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Check your location'),
+        title: Text(tr('Check your location', 'Angalia mahali ulipo')),
         content: Text(
-          '${reasons.join(' ')}\n\nYou can refine the pin on the map before '
-          'confirming.',
+          tr(
+            '${reasons.join(' ')}\n\nYou can refine the pin on the map before confirming.',
+            '${reasons.join(' ')}\n\nUnaweza kurekebisha alama kwenye ramani kabla ya kuthibitisha.',
+          ),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(context, _LocationChoice.cancel),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel', 'Ghairi')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, _LocationChoice.refine),
-            child: const Text('Refine on map'),
+            child: Text(tr('Refine on map', 'Rekebisha kwenye ramani')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, _LocationChoice.useAnyway),
-            child: const Text('Use anyway'),
+            child: Text(tr('Use anyway', 'Tumia hivyo hivyo')),
           ),
         ],
       ),
@@ -267,19 +300,29 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          isService ? 'Location is off' : 'Location permission is off',
+          isService
+              ? tr('Location is off', 'Mahali pamezimwa')
+              : tr('Location permission is off', 'Ruhusa ya mahali imezimwa'),
         ),
         content: Text(
-          state.message ?? 'Open settings to enable location services.',
+          state.message ??
+              tr(
+                'Open settings to enable location services.',
+                'Fungua mipangilio kuwasha huduma za mahali.',
+              ),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Not now'),
+            child: Text(tr('Not now', 'Si sasa')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(isService ? 'Open settings' : 'Open app settings'),
+            child: Text(
+              isService
+                  ? tr('Open settings', 'Fungua mipangilio')
+                  : tr('Open app settings', 'Fungua mipangilio ya programu'),
+            ),
           ),
         ],
       ),
@@ -301,7 +344,7 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
     final place = await showLocationPicker(
       context: context,
       initial: initial,
-      title: 'Refine location',
+      title: tr('Refine location', 'Rekebisha mahali'),
     );
     if (!mounted || place == null) return;
     _selectPlace(place);
@@ -383,19 +426,20 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
                     children: <Widget>[
                       Expanded(
                         child: Text(
-                          widget.title,
+                          widget.title ??
+                              tr('Choose a location', 'Chagua mahali'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyles.title.copyWith(fontSize: 18),
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Pick on map',
+                        tooltip: tr('Pick on map', 'Chagua kwenye ramani'),
                         onPressed: () => _openMapPicker(_mapInitialPoint),
                         icon: const Icon(Icons.map_outlined),
                       ),
                       IconButton(
-                        tooltip: 'Close',
+                        tooltip: tr('Close', 'Funga'),
                         onPressed: () => Navigator.of(context).pop(),
                         icon: const Icon(Icons.close_rounded),
                       ),
@@ -411,12 +455,17 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
                     textInputAction: TextInputAction.search,
                     onChanged: _search.updateQuery,
                     decoration: InputDecoration(
-                      hintText: widget.hintText,
+                      hintText:
+                          widget.hintText ??
+                          tr(
+                            'Search for a place, street, or landmark',
+                            'Tafuta mahali, mtaa, au alama maarufu',
+                          ),
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: _search.query.isEmpty
                           ? null
                           : IconButton(
-                              tooltip: 'Clear search',
+                              tooltip: tr('Clear search', 'Futa utafutaji'),
                               onPressed: () {
                                 _textController.clear();
                                 _search.updateQuery('');
@@ -443,16 +492,17 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
                       ),
                       const SizedBox(width: AppSizes.sm),
                       ChoiceChip(
-                        label: const Text('Worldwide'),
+                        label: Text(tr('Worldwide', 'Duniani kote')),
                         selected: _search.worldwide,
                         onSelected: (_) => _search.setWorldwide(true),
                       ),
                       const Spacer(),
                       if (!_search.isProviderConfigured)
                         Tooltip(
-                          message:
-                              'Live place search is unavailable. Saved places '
-                              'and SafeShift areas still work.',
+                          message: tr(
+                            'Live place search is unavailable. Saved places and SafeShift areas still work.',
+                            'Utafutaji wa mahali haupatikani. Maeneo yaliyohifadhiwa na maeneo ya SafeShift bado yanafanya kazi.',
+                          ),
                           child: Icon(
                             Icons.info_outline_rounded,
                             size: 18,
@@ -480,9 +530,10 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
                 if (_search.usingFallback)
                   _InfoBanner(
                     icon: Icons.info_outline_rounded,
-                    message:
-                        'Showing saved places and SafeShift areas. Live place '
-                        'search is unavailable right now.',
+                    message: tr(
+                      'Showing saved places and SafeShift areas. Live place search is unavailable right now.',
+                      'Tunaonyesha maeneo yaliyohifadhiwa na maeneo ya SafeShift. Utafutaji wa mahali haupatikani kwa sasa.',
+                    ),
                     onRetry: _search.retry,
                   ),
                 if (_search.errorMessage != null &&
@@ -507,8 +558,11 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
                       const SizedBox(width: 4),
                       Text(
                         _search.usingFallback
-                            ? 'Saved SafeShift places'
-                            : 'Powered by Google',
+                            ? tr(
+                                'Saved SafeShift places',
+                                'Maeneo ya SafeShift yaliyohifadhiwa',
+                              )
+                            : tr('Powered by Google', 'Inaendeshwa na Google'),
                         style: TextStyles.caption.copyWith(
                           color: context.colors.onSurfaceVariant,
                           fontSize: 10,
@@ -537,12 +591,13 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
       if (saved.isEmpty) {
         return _EmptyState(
           icon: Icons.travel_explore_rounded,
-          title: 'Search for a place',
+          title: tr('Search for a place', 'Tafuta mahali'),
           message:
               _search.savedErrorMessage ??
-              'Type a landmark, street, business, or neighbourhood. Results '
-                  'are ranked near your current location when location access '
-                  'is available.',
+              tr(
+                'Type a landmark, street, business, or neighbourhood. Results are ranked near your current location when location access is available.',
+                'Andika alama maarufu, mtaa, biashara, au mtaa wa makazi. Matokeo hupangwa kulingana na ukaribu na mahali ulipo ruhusa ikiwepo.',
+              ),
         );
       }
 
@@ -555,7 +610,7 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
         ),
         children: <Widget>[
           Text(
-            'Saved places',
+            tr('Saved places', 'Maeneo yaliyohifadhiwa'),
             style: TextStyles.caption.copyWith(
               color: context.colors.onSurfaceVariant,
               fontWeight: FontWeight.w700,
@@ -578,23 +633,26 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
     }
 
     if (!_search.hasQuery) {
-      return const _EmptyState(
+      return _EmptyState(
         icon: Icons.search_rounded,
-        title: 'Keep typing',
-        message: 'Type at least two characters to search for a place.',
+        title: tr('Keep typing', 'Endelea kuandika'),
+        message: tr(
+          'Type at least two characters to search for a place.',
+          'Andika angalau herufi mbili kutafuta mahali.',
+        ),
       );
     }
 
     if (_search.isSearching) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(AppSizes.lg),
+          padding: const EdgeInsets.all(AppSizes.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              CircularProgressIndicator(),
-              SizedBox(height: AppSizes.sm),
-              Text('Searching near you…'),
+              const CircularProgressIndicator(),
+              const SizedBox(height: AppSizes.sm),
+              Text(tr('Searching near you…', 'Inatafuta karibu nawe…')),
             ],
           ),
         ),
@@ -606,20 +664,27 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
       if (_search.errorMessage != null) {
         return _EmptyState(
           icon: Icons.cloud_off_rounded,
-          title: 'Search is unavailable',
+          title: tr('Search is unavailable', 'Utafutaji haupatikani'),
           message: _search.errorMessage!,
-          actionLabel: 'Try again',
+          actionLabel: tr('Try again', 'Jaribu tena'),
           onAction: _search.retry,
         );
       }
       return _EmptyState(
         icon: Icons.search_off_rounded,
-        title: 'No places found',
+        title: tr('No places found', 'Hakuna maeneo yaliyopatikana'),
         message: _search.worldwide
-            ? 'Try a different name or spelling.'
-            : 'Try a different name, or search worldwide for places outside '
-                  'Tanzania.',
-        actionLabel: _search.worldwide ? null : 'Search worldwide',
+            ? tr(
+                'Try a different name or spelling.',
+                'Jaribu jina au tahajia tofauti.',
+              )
+            : tr(
+                'Try a different name, or search worldwide for places outside Tanzania.',
+                'Jaribu jina tofauti, au tafuta duniani kote kwa maeneo nje ya Tanzania.',
+              ),
+        actionLabel: _search.worldwide
+            ? null
+            : tr('Search worldwide', 'Tafuta duniani kote'),
         onAction: _search.worldwide ? null : () => _search.setWorldwide(true),
       );
     }
@@ -687,21 +752,25 @@ class _CurrentLocationTile extends StatelessWidget {
     final needsSettings = state.needsSettings;
 
     final title = isLoading
-        ? 'Getting your location…'
+        ? tr('Getting your location…', 'Inapata mahali ulipo…')
         : isReady
-        ? 'Use my current location'
+        ? tr('Use my current location', 'Tumia mahali nilipo sasa')
         : needsSettings
         ? state.status == LocationStatus.serviceDisabled
-              ? 'Turn on location'
-              : 'Enable location permission'
-        : 'Use my current location';
+              ? tr('Turn on location', 'Washa mahali')
+              : tr('Enable location permission', 'Ruhusu mahali')
+        : tr('Use my current location', 'Tumia mahali nilipo sasa');
 
     final subtitle = isLoading
-        ? 'Checking GPS and permission…'
+        ? tr('Checking GPS and permission…', 'Inaangalia GPS na ruhusa…')
         : isReady
         ? '${location.accuracyLabel} · ${location.ageLabel}'
               '${location.isPoorAccuracy ? ' · Low accuracy' : ''}'
-        : state.message ?? 'Search results will not be ranked near you.';
+        : state.message ??
+              tr(
+                'Search results will not be ranked near you.',
+                'Matokeo ya utafutaji hayatapangwa kwa ukaribu nawe.',
+              );
 
     return Material(
       color: Theme.of(context).scaffoldBackgroundColor,
@@ -763,7 +832,7 @@ class _CurrentLocationTile extends StatelessWidget {
                 )
               else if (isReady)
                 IconButton(
-                  tooltip: 'Refresh location',
+                  tooltip: tr('Refresh location', 'Onyesha upya mahali'),
                   onPressed: onRefresh,
                   icon: const Icon(Icons.refresh_rounded, size: 20),
                 )
@@ -931,7 +1000,7 @@ class _InfoBanner extends StatelessWidget {
                 minimumSize: const Size(0, 32),
                 padding: const EdgeInsets.symmetric(horizontal: AppSizes.sm),
               ),
-              child: const Text('Retry'),
+              child: Text(tr('Retry', 'Jaribu tena')),
             ),
         ],
       ),

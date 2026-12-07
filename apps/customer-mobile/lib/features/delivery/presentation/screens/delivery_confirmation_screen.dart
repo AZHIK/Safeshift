@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -40,7 +41,10 @@ class _DeliveryConfirmationScreenState
         driverName: driverName,
         onRatingSubmitted: (rating) => AppSnackbar.showSuccess(
           context,
-          'Thanks for rating $driverName $rating stars.',
+          tr(
+            'Thanks for rating $driverName $rating stars.',
+            'Asante kwa kumpa $driverName nyota $rating.',
+          ),
         ),
       ),
     );
@@ -51,14 +55,18 @@ class _DeliveryConfirmationScreenState
     final delivery = ref.watch(deliveryProvider);
     final ride = ref.watch(rideProvider);
     final isReceipt = delivery.phase == DeliveryPhase.receipt;
-    final driverName = ride.driver?.name ?? 'SafeShift driver';
-    final pickup = ride.pickupAddress ?? ride.pickup?.name ?? 'Pickup';
+    final driverName =
+        ride.driver?.name ?? tr('SafeShift driver', 'Dereva wa SafeShift');
+    final pickup =
+        ride.pickupAddress ?? ride.pickup?.name ?? tr('Pickup', 'Kuchukua');
     final destination =
-        ride.destinationAddress ?? ride.destination?.name ?? 'Destination';
+        ride.destinationAddress ??
+        ride.destination?.name ??
+        tr('Destination', 'Unakoenda');
     final total = (ride.quoteTotal ?? 0).toDouble();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Confirm Delivery'),
+        title: Text(tr('Confirm Delivery', 'Thibitisha Kufikishwa')),
         automaticallyImplyLeading: false,
       ),
       body: SafeArea(
@@ -95,7 +103,7 @@ class _DeliveryConfirmationScreenState
                   ),
                   const SizedBox(height: AppSizes.md),
                   Text(
-                    'Delivery Confirmed',
+                    tr('Delivery Confirmed', 'Kufikishwa Kumethibitishwa'),
                     textAlign: TextAlign.center,
                     style: TextStyles.headline.copyWith(fontSize: 21),
                   ),
@@ -129,13 +137,16 @@ class _DeliveryConfirmationScreenState
                   ),
                   const SizedBox(height: AppSizes.lg),
                   Text(
-                    'Your delivery has arrived',
+                    tr('Your delivery has arrived', 'Mzigo wako umefika'),
                     textAlign: TextAlign.center,
                     style: TextStyles.headline.copyWith(fontSize: 21),
                   ),
                   const SizedBox(height: AppSizes.xs),
                   Text(
-                    'Please confirm to complete the job',
+                    tr(
+                      'Please confirm to complete the job',
+                      'Tafadhali thibitisha ili kukamilisha kazi',
+                    ),
                     textAlign: TextAlign.center,
                     style: TextStyles.body.copyWith(
                       color: context.colors.onSurfaceVariant,
@@ -146,10 +157,16 @@ class _DeliveryConfirmationScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        const Text('Delivery code', style: TextStyles.title),
+                        Text(
+                          tr('Delivery code', 'Msimbo wa kufikisha'),
+                          style: TextStyles.title,
+                        ),
                         const SizedBox(height: AppSizes.xs),
                         Text(
-                          'Enter the 6-digit code shown by the driver',
+                          tr(
+                            'Enter the 6-digit code shown by the driver',
+                            'Weka msimbo wa tarakimu 6 alioonyesha dereva',
+                          ),
                           style: TextStyles.body.copyWith(
                             color: context.colors.onSurfaceVariant,
                           ),
@@ -180,19 +197,19 @@ class _DeliveryConfirmationScreenState
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     PrimaryButton(
-                      label: 'Rate Driver',
+                      label: tr('Rate Driver', 'Mpe Dereva Tathmini'),
                       onPressed: () => _rateDriver(driverName),
                     ),
                     TextButton(
                       onPressed: () => context.go('/home'),
-                      child: const Text('Back to Home'),
+                      child: Text(tr('Back to Home', 'Rudi Mwanzo')),
                     ),
                   ],
                 )
               : PrimaryButton(
                   label: delivery.isLoading
-                      ? 'Confirming…'
-                      : 'Confirm Delivery',
+                      ? tr('Confirming…', 'Inathibitisha…')
+                      : tr('Confirm Delivery', 'Thibitisha Kufikishwa'),
                   isLoading: delivery.isLoading,
                   onPressed: _code.length == 6 && !delivery.isLoading
                       ? () => ref

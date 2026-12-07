@@ -17,6 +17,7 @@ export type Tool = {
   href: string;
   label: string;
   group: Exclude<ToolGroupId, 'work'>;
+  subgroup?: string;
   /** Extra words people may search for. */
   keywords?: string;
 };
@@ -139,17 +140,10 @@ const AREA_TOOLS: AreaTool[] = [
 
   {
     href: '/catalog',
-    label: 'Vehicle types',
+    label: 'Catalog overview',
     group: 'settings',
     area: 'catalog',
-    keywords: 'vehicle categories catalogue',
-  },
-  {
-    href: '/catalog#cargo-types',
-    label: 'Cargo types',
-    group: 'settings',
-    area: 'catalog',
-    keywords: 'cargo catalogue',
+    keywords: 'vehicle types cargo types catalogue',
   },
   {
     href: '/data',
@@ -167,15 +161,6 @@ const AREA_TOOLS: AreaTool[] = [
   },
 ];
 
-/**
- * Setup pages already reachable through another tool. They keep working at
- * their address but are not listed twice, so a search leads to one editor.
- */
-const COVERED_CONFIGURATION = new Set([
-  '/settings/configuration/vehicle-types',
-  '/settings/configuration/cargo-types',
-]);
-
 /** The setup pages this person may open, flattened into the Settings group. */
 function configurationTools(permissions: ReadonlySet<string>): Tool[] {
   const tools: Tool[] = [];
@@ -183,11 +168,12 @@ function configurationTools(permissions: ReadonlySet<string>): Tool[] {
     for (const item of group.items) {
       const entries = item.children?.length ? item.children : [item];
       for (const entry of entries) {
-        if (!permissions.has(entry.permission) || COVERED_CONFIGURATION.has(entry.href)) continue;
+        if (!permissions.has(entry.permission)) continue;
         tools.push({
           href: entry.href,
           label: entry.label,
           group: 'settings',
+          subgroup: group.label,
           keywords: group.label,
         });
       }
@@ -205,12 +191,19 @@ export function toolsFor(permissions: ReadonlySet<string>, role: string): Tool[]
       { href: '/fleet/vehicles', label: 'Vehicles', group: 'jobs', keywords: 'add vehicle truck assign documents' },
       { href: '/fleet/jobs', label: 'Jobs', group: 'jobs', keywords: 'trips live location' },
       { href: '/fleet/earnings', label: 'Earnings', group: 'jobs', keywords: 'payouts statement money' },
+      { href: '/fleet/wallet', label: 'Wallet', group: 'jobs', keywords: 'top up commission cash balance mobile money' },
       { href: '/fleet/settings', label: 'Fleet details', group: 'settings', keywords: 'payout account contacts tin' },
       { href: '/settings', label: 'Your access', group: 'settings', keywords: 'account role' },
     ];
   }
   const fromAreas: Tool[] = AREA_TOOLS.filter((tool) => canSee(permissions, tool.area, role)).map(
-    (tool) => ({ href: tool.href, label: tool.label, group: tool.group, keywords: tool.keywords }),
+    (tool) => ({
+      href: tool.href,
+      label: tool.label,
+      group: tool.group,
+      subgroup: tool.group === 'settings' ? 'General settings' : undefined,
+      keywords: tool.keywords,
+    }),
   );
   const all = [...fromAreas, ...configurationTools(permissions)];
   const order = TOOL_GROUPS.map((group) => group.id);
@@ -261,7 +254,7 @@ const TEAMS: { id: string; areas: [string, string]; links: [NavLink, NavLink] }[
     id: 'catalog',
     areas: ['catalog', 'settings'],
     links: [
-      { href: '/catalog', label: 'Vehicle types' },
+      { href: '/catalog', label: 'Catalog overview' },
       { href: '/tools?group=settings', label: 'Settings' },
     ],
   },

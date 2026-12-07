@@ -51,7 +51,7 @@ export type ProfileHit = {
 function emptyLabel(field: ConfigField): string {
   if (field.optionsKey === 'countries') return 'All countries';
   if (field.optionsKey === 'cities') return 'All cities';
-  if (field.optionsKey === 'vehicle_types') return 'All vehicle types';
+  if (field.optionsKey === 'vehicle_types') return 'No vehicle type linked';
   return '—';
 }
 

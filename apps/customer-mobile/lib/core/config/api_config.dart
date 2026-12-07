@@ -11,7 +11,9 @@ abstract final class ApiConfig {
   static const String mapsGeocode = 'maps-geocode';
   static const String mapsDistance = 'maps-distance';
   static const String mapsRoute = 'maps-route';
-  static const String paymentSelcomInitiate = 'payment-selcom-initiate';
+  static const String paymentInitiate = 'payment-initiate';
+  static const String walletTopupInitiate = 'wallet-topup-initiate';
+  static const String walletTopupStatus = 'wallet-topup-status';
   static const String dataExport = 'data-export';
   static const String authValidate = 'auth-validate';
 

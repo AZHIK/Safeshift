@@ -22,9 +22,12 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims refreshes an expired session and verifies the access token
+  // locally against the project's signing keys, so a page load does not wait
+  // on the Auth server. Sign-out and data access are still enforced by Auth
+  // and by RLS.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims ?? null;
 
   const path = request.nextUrl.pathname;
   const isPublic = path === '/login' || path.startsWith('/trip/');
@@ -36,7 +39,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (user && !isPublic && path !== '/mfa') {
-    if (!(await secondFactorVerified(supabase))) {
+    if (!(await secondFactorVerified(supabase, user.aal ?? null))) {
       const target = NextResponse.redirect(new URL('/mfa', request.url));
       for (const cookie of response.cookies.getAll()) target.cookies.set(cookie);
       return target;

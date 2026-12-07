@@ -91,10 +91,40 @@ class RideState {
     this.driverHeading,
     this.liveEtaMin,
     this.liveRemainingKm,
+    this.stops = const <RidePlace>[],
+    this.parcelVolumeM3,
+    this.equipmentIds = const <String>[],
+    this.loadingHelp = false,
+    this.unloadingHelp = false,
+    this.promoCode,
+    this.promoError,
+    this.quote,
   }) : paymentMethod = paymentMethod ?? mockPaymentMethods.first;
 
   final RideStage stage;
   final RidePlace? pickup;
+
+  /// Extra stops between pickup and destination, in visiting order.
+  final List<RidePlace> stops;
+
+  /// Optional load volume, used for volume pricing and the capacity check.
+  final double? parcelVolumeM3;
+
+  /// Catalogue equipment the vehicle must carry.
+  final List<String> equipmentIds;
+
+  /// Whether the driver should help load at pickup / unload at dropoff.
+  final bool loadingHelp;
+  final bool unloadingHelp;
+
+  /// Promo code the customer entered; validated by the quote.
+  final String? promoCode;
+
+  /// Why the last promo code was not applied.
+  final String? promoError;
+
+  /// Latest priced quote, with its extras and discount.
+  final QuoteSnapshot? quote;
   final RidePlace? destination;
   final VehicleTypeOption? vehicleClass;
   final CargoTypeOption? cargo;
@@ -214,9 +244,17 @@ class RideState {
 
   bool get hasRoute => pickup != null && destination != null;
   bool get isScheduled => scheduledAt != null;
+
+  /// Route points in visiting order: pickup, extra stops, destination.
+  List<({double lat, double lng})> get stopPoints =>
+      <({double lat, double lng})>[
+        for (final stop in stops) (lat: stop.latitude, lng: stop.longitude),
+      ];
+
   bool get hasParcelDetails =>
       (parcelDescription?.trim().isNotEmpty ?? false) ||
       parcelWeightKg != null ||
+      parcelVolumeM3 != null ||
       parcelValueTzs != null ||
       parcelPhotoPaths.isNotEmpty;
 
@@ -230,15 +268,15 @@ class RideState {
   /// Human label for the schedule pill. "Now" until a time is chosen.
   String get scheduledLabel {
     final at = scheduledAt;
-    if (at == null) return 'Now';
+    if (at == null) return tr('Now', 'Sasa');
     final local = at.toLocal();
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(local.year, local.month, local.day);
     final days = day.difference(today).inDays;
     final time = DateFormat('h:mm a').format(local);
-    if (days == 0) return 'Today $time';
-    if (days == 1) return 'Tomorrow $time';
+    if (days == 0) return tr('Today $time', 'Leo $time');
+    if (days == 1) return tr('Tomorrow $time', 'Kesho $time');
     return DateFormat('EEE d MMM, h:mm a').format(local);
   }
 
@@ -305,8 +343,29 @@ class RideState {
     bool clearCargo = false,
     bool clearSchedule = false,
     bool clearVehicle = false,
+    List<RidePlace>? stops,
+    double? parcelVolumeM3,
+    List<String>? equipmentIds,
+    bool? loadingHelp,
+    bool? unloadingHelp,
+    String? promoCode,
+    bool clearPromo = false,
+    String? promoError,
+    bool clearPromoError = false,
+    bool clearVolume = false,
+    QuoteSnapshot? quote,
   }) {
     return RideState(
+      stops: stops ?? this.stops,
+      parcelVolumeM3: clearParcel || clearVolume
+          ? null
+          : (parcelVolumeM3 ?? this.parcelVolumeM3),
+      equipmentIds: equipmentIds ?? this.equipmentIds,
+      loadingHelp: loadingHelp ?? this.loadingHelp,
+      unloadingHelp: unloadingHelp ?? this.unloadingHelp,
+      promoCode: clearPromo ? null : (promoCode ?? this.promoCode),
+      promoError: clearPromoError ? null : (promoError ?? this.promoError),
+      quote: clearQuote ? null : (quote ?? this.quote),
       stage: stage ?? this.stage,
       pickup: pickup ?? this.pickup,
       destination: destination ?? this.destination,
@@ -602,6 +661,7 @@ class RideNotifier extends Notifier<RideState> {
         originLng: pickup.longitude,
         destinationLat: destination.latitude,
         destinationLng: destination.longitude,
+        waypoints: state.stopPoints,
       );
       // Ignore results from superseded requests.
       if (generation != _routeGen || !ref.mounted) return;
@@ -818,6 +878,8 @@ class RideNotifier extends Notifier<RideState> {
   void setParcelDetails({
     String? description,
     double? weightKg,
+    double? volumeM3,
+    bool clearVolume = false,
     int? valueTzs,
     List<String>? photoPaths,
   }) {
@@ -831,11 +893,68 @@ class RideNotifier extends Notifier<RideState> {
     state = state.copyWith(
       parcelDescription: description ?? state.parcelDescription,
       parcelWeightKg: weightKg ?? state.parcelWeightKg,
+      parcelVolumeM3: volumeM3,
+      clearVolume: clearVolume,
       parcelValueTzs: valueTzs ?? state.parcelValueTzs,
       parcelPhotoPaths: photoPaths ?? state.parcelPhotoPaths,
       clearVehicle: clearVehicle,
       clearQuote: true,
     );
+    if (state.hasRoute) unawaited(refreshQuote());
+  }
+
+  /// Most extra stops one move can have, matching the server limit.
+  static const int maxStops = 8;
+
+  /// Adds an extra stop before the destination.
+  void addStop(RidePlace place) {
+    if (state.stops.length >= maxStops) return;
+    _changeStops([...state.stops, place]);
+  }
+
+  void removeStop(int index) {
+    if (index < 0 || index >= state.stops.length) return;
+    _changeStops([...state.stops]..removeAt(index));
+  }
+
+  void _changeStops(List<RidePlace> stops) {
+    state = state.copyWith(
+      stops: stops,
+      clearQuote: true,
+      clearError: true,
+      clearRouteError: true,
+      routePoints: const <LatLng>[],
+    );
+    if (state.hasRoute) {
+      unawaited(refreshQuote());
+      _scheduleRouteCalculation();
+    }
+  }
+
+  void toggleEquipment(String equipmentId) {
+    final selected = [...state.equipmentIds];
+    if (!selected.remove(equipmentId)) selected.add(equipmentId);
+    _changeExtras(state.copyWith(equipmentIds: selected));
+  }
+
+  void setLoadingHelp(bool value) =>
+      _changeExtras(state.copyWith(loadingHelp: value));
+
+  void setUnloadingHelp(bool value) =>
+      _changeExtras(state.copyWith(unloadingHelp: value));
+
+  /// Applies a promo code; the next quote validates it.
+  void applyPromoCode(String code) {
+    final trimmed = code.trim().toUpperCase();
+    if (trimmed.isEmpty) return removePromoCode();
+    _changeExtras(state.copyWith(promoCode: trimmed, clearPromoError: true));
+  }
+
+  void removePromoCode() =>
+      _changeExtras(state.copyWith(clearPromo: true, clearPromoError: true));
+
+  void _changeExtras(RideState next) {
+    state = next.copyWith(clearQuote: true, clearError: true);
     if (state.hasRoute) unawaited(refreshQuote());
   }
 
@@ -865,9 +984,10 @@ class RideNotifier extends Notifier<RideState> {
     } catch (error, stack) {
       if (!ref.mounted || state.jobId != jobId) return;
       state = state.copyWith(
-        errorMessage:
-            'Your move is booked, but the recipient could not be saved. '
-            '${ErrorHandler.map(error, stackTrace: stack).message}',
+        errorMessage: tr(
+          'Your move is booked, but the recipient could not be saved. ${ErrorHandler.map(error, stackTrace: stack).message}',
+          'Safari yako imeagizwa, lakini mpokeaji hakuweza kuhifadhiwa. ${ErrorHandler.map(error, stackTrace: stack).message}',
+        ),
       );
     }
   }
@@ -884,16 +1004,25 @@ class RideNotifier extends Notifier<RideState> {
   String? _validateLoad(VehicleTypeOption vehicle) {
     final description = state.parcelDescription?.trim();
     if (description != null && description.length > 1000) {
-      return 'Keep the parcel description under 1000 characters.';
+      return tr(
+        'Keep the parcel description under 1000 characters.',
+        'Maelezo ya mzigo yasizidi herufi 1000.',
+      );
     }
 
     final weight = state.parcelWeightKg;
     if (weight != null) {
-      if (weight <= 0) return 'Enter a parcel weight greater than zero.';
+      if (weight <= 0) {
+        return tr(
+          'Enter a parcel weight greater than zero.',
+          'Weka uzito wa mzigo zaidi ya sifuri.',
+        );
+      }
       if (vehicle.capacityKgMax > 0 && weight > vehicle.capacityKgMax) {
-        return 'This load weighs ${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} kg '
-            'but a ${vehicle.name} carries at most '
-            '${vehicle.capacityKgMax.round()} kg. Choose a larger vehicle.';
+        return tr(
+          'This load weighs ${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} kg but a ${vehicle.name} carries at most ${vehicle.capacityKgMax.round()} kg. Choose a larger vehicle.',
+          'Mzigo huu una uzito wa kg ${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} lakini ${vehicle.name} hubeba hadi kg ${vehicle.capacityKgMax.round()}. Chagua gari kubwa zaidi.',
+        );
       }
     }
 
@@ -901,44 +1030,63 @@ class RideNotifier extends Notifier<RideState> {
     if (cargo != null) {
       if (cargo.allowedVehicleTypeCodes.isNotEmpty &&
           !cargo.allowedVehicleTypeCodes.contains(vehicle.code)) {
-        return '${cargo.name} cannot travel in a ${vehicle.name}. '
-            'Choose an allowed vehicle.';
+        return tr(
+          '${cargo.name} cannot travel in a ${vehicle.name}. Choose an allowed vehicle.',
+          '${cargo.name} haiwezi kusafirishwa kwa ${vehicle.name}. Chagua gari linaloruhusiwa.',
+        );
       }
       if (cargo.prohibitedVehicleTypeCodes.contains(vehicle.code)) {
-        return '${cargo.name} cannot travel in a ${vehicle.name}. '
-            'Choose another vehicle.';
+        return tr(
+          '${cargo.name} cannot travel in a ${vehicle.name}. Choose another vehicle.',
+          '${cargo.name} haiwezi kusafirishwa kwa ${vehicle.name}. Chagua gari lingine.',
+        );
       }
       final maxValue = cargo.maxValueTzs;
       if (maxValue != null &&
           state.parcelValueTzs != null &&
           state.parcelValueTzs! > maxValue) {
-        return 'The declared value is above the TZS '
-            '${_tzs.format(maxValue)} limit for ${cargo.name}. '
-            'Split the load or contact support.';
+        return tr(
+          'The declared value is above the TZS ${_tzs.format(maxValue)} limit for ${cargo.name}. Split the load or contact support.',
+          'Thamani iliyotajwa imezidi kikomo cha TZS ${_tzs.format(maxValue)} kwa ${cargo.name}. Gawanya mzigo au wasiliana na msaada.',
+        );
       }
     }
 
     if (state.parcelValueTzs == null || state.parcelValueTzs! <= 0) {
-      return 'Add an approximate value for your parcel so the driver can '
-          'handle it correctly.';
+      return tr(
+        'Add an approximate value for your parcel so the driver can handle it correctly.',
+        'Ongeza thamani ya takriban ya mzigo wako ili dereva aushughulikie ipasavyo.',
+      );
     }
     if (state.parcelPhotoPaths.isEmpty) {
-      return 'Add at least one photo of the parcel.';
+      return tr(
+        'Add at least one photo of the parcel.',
+        'Ongeza angalau picha moja ya mzigo.',
+      );
     }
 
     final scheduled = state.scheduledAt;
     if (scheduled != null) {
       final now = DateTime.now();
       if (scheduled.isBefore(now.subtract(const Duration(minutes: 1)))) {
-        return 'Choose a pickup time in the future.';
+        return tr(
+          'Choose a pickup time in the future.',
+          'Chagua muda wa kuchukua ulio mbele.',
+        );
       }
       if (scheduled.isAfter(now.add(const Duration(days: 60)))) {
-        return 'Moves can be scheduled at most 60 days ahead.';
+        return tr(
+          'Moves can be scheduled at most 60 days ahead.',
+          'Safari zinaweza kupangwa hadi siku 60 mbele tu.',
+        );
       }
     }
 
     if (state.distanceKm > 1000) {
-      return 'This route is too long for a single move.';
+      return tr(
+        'This route is too long for a single move.',
+        'Njia hii ni ndefu mno kwa safari moja.',
+      );
     }
     return null;
   }
@@ -978,9 +1126,16 @@ class RideNotifier extends Notifier<RideState> {
         valueTzs: state.parcelValueTzs,
         scheduledAt: state.scheduledAt,
         cargoDescription: state.parcelDescription,
+        volumeM3: state.parcelVolumeM3,
+        stops: state.stops,
+        equipmentIds: state.equipmentIds,
+        loadingHelp: state.loadingHelp,
+        unloadingHelp: state.unloadingHelp,
+        promoCode: state.promoCode,
       );
       if (gen != _quoteGen) return;
       state = state.copyWith(
+        quote: quote,
         quoteId: quote.quoteId,
         quoteTotal: quote.total,
         quoteSubtotal: quote.subtotal,
@@ -991,10 +1146,20 @@ class RideNotifier extends Notifier<RideState> {
       );
     } catch (error, stack) {
       if (gen != _quoteGen) return;
-      state = state.copyWith(
-        isQuoting: false,
-        errorMessage: ErrorHandler.map(error, stackTrace: stack).message,
-      );
+      final message = ErrorHandler.map(error, stackTrace: stack).message;
+      // A rejected promo must not block the booking: drop it, explain why,
+      // and price the move without it.
+      if (state.promoCode != null &&
+          '$error $message'.toLowerCase().contains('promo')) {
+        state = state.copyWith(
+          isQuoting: false,
+          clearPromo: true,
+          promoError: message,
+        );
+        unawaited(refreshQuote());
+        return;
+      }
+      state = state.copyWith(isQuoting: false, errorMessage: message);
     }
   }
 
@@ -1028,14 +1193,19 @@ class RideNotifier extends Notifier<RideState> {
     final user = ref.read(authProvider).currentUser;
     if (user == null) {
       state = state.copyWith(
-        errorMessage: 'Your session expired. Please sign in again.',
+        errorMessage: tr(
+          'Your session expired. Please sign in again.',
+          'Muda wako wa kuingia umeisha. Tafadhali ingia tena.',
+        ),
       );
       return;
     }
 
     final vehicle = state.vehicleClass;
     if (vehicle == null) {
-      state = state.copyWith(errorMessage: 'Choose a vehicle first.');
+      state = state.copyWith(
+        errorMessage: tr('Choose a vehicle first.', 'Chagua gari kwanza.'),
+      );
       return;
     }
     final validationError = _validateLoad(vehicle);
@@ -1049,9 +1219,10 @@ class RideNotifier extends Notifier<RideState> {
     if (!await _vehicleCanBeBookedNow(vehicle)) {
       state = state.copyWith(
         stage: RideStage.confirm,
-        errorMessage:
-            'No ${vehicle.name} drivers are near your pickup right now. '
-            'Choose another vehicle or schedule the move for later.',
+        errorMessage: tr(
+          'No ${vehicle.name} drivers are near your pickup right now. Choose another vehicle or schedule the move for later.',
+          'Hakuna madereva wa ${vehicle.name} karibu na mahali pa kuchukua kwa sasa. Chagua gari lingine au panga safari baadaye.',
+        ),
       );
       return;
     }
@@ -1072,7 +1243,12 @@ class RideNotifier extends Notifier<RideState> {
           state = state.copyWith(
             stage: RideStage.confirm,
             isSubmitting: false,
-            errorMessage: state.errorMessage ?? 'Could not price this move.',
+            errorMessage:
+                state.errorMessage ??
+                tr(
+                  'Could not price this move.',
+                  'Imeshindikana kupata bei ya safari hii.',
+                ),
           );
           return;
         }
@@ -1137,9 +1313,10 @@ class RideNotifier extends Notifier<RideState> {
       if (!ref.mounted) return;
       state = state.copyWith(
         isUploadingPhotos: false,
-        errorMessage:
-            'Your move is still active, but the parcel photos could not be '
-            'uploaded. ${ErrorHandler.map(error, stackTrace: stack).message}',
+        errorMessage: tr(
+          'Your move is still active, but the parcel photos could not be uploaded. ${ErrorHandler.map(error, stackTrace: stack).message}',
+          'Safari yako bado inaendelea, lakini picha za mzigo hazikuweza kupakiwa. ${ErrorHandler.map(error, stackTrace: stack).message}',
+        ),
       );
     }
   }
@@ -1176,7 +1353,10 @@ class RideNotifier extends Notifier<RideState> {
   String? _noDriverMessage(DispatchResult dispatch) {
     final reason = dispatch.reason?.trim();
     if (reason == null || reason.isEmpty) {
-      return 'No verified drivers are nearby right now. We will keep looking.';
+      return tr(
+        'No verified drivers are nearby right now. We will keep looking.',
+        'Hakuna madereva waliothibitishwa karibu kwa sasa. Tutaendelea kutafuta.',
+      );
     }
     switch (reason) {
       case 'waiting for a driver to respond':
@@ -1187,37 +1367,61 @@ class RideNotifier extends Notifier<RideState> {
       case 'no driver was available for this move':
         return _noDriverFoundMessage;
       case 'job is scheduled for later':
-        return 'Your move is scheduled for ${state.scheduledLabel}. '
-            'We will start looking for a driver 45 minutes before pickup.';
+        return tr(
+          'Your move is scheduled for ${state.scheduledLabel}. We will start looking for a driver 45 minutes before pickup.',
+          'Safari yako imepangwa ${state.scheduledLabel}. Tutaanza kutafuta dereva dakika 45 kabla ya kuchukua.',
+        );
       case 'job is no longer dispatchable':
-        return 'This move can no longer be offered to new drivers.';
+        return tr(
+          'This move can no longer be offered to new drivers.',
+          'Safari hii haiwezi tena kupewa madereva wapya.',
+        );
       case 'no verified drivers are available right now':
-        return 'No verified drivers are online right now. We will keep looking.';
+        return tr(
+          'No verified drivers are online right now. We will keep looking.',
+          'Hakuna madereva waliothibitishwa walio mtandaoni kwa sasa. Tutaendelea kutafuta.',
+        );
       case 'drivers are online but have not shared a recent location':
-        return 'Drivers are online but have not shared a recent location yet. '
-            'We will keep looking.';
+        return tr(
+          'Drivers are online but have not shared a recent location yet. We will keep looking.',
+          'Madereva wako mtandaoni lakini bado hawajashiriki mahali walipo hivi karibuni. Tutaendelea kutafuta.',
+        );
       case 'drivers have no verified vehicle attached':
-        return 'The drivers online are still waiting for a vehicle to be '
-            'verified. We will keep looking.';
+        return tr(
+          'The drivers online are still waiting for a vehicle to be verified. We will keep looking.',
+          'Madereva walio mtandaoni bado wanasubiri gari kuthibitishwa. Tutaendelea kutafuta.',
+        );
       case _noDriverOfClassReason:
         if (state.alternativeVehicles.isNotEmpty) {
-          return 'No online driver has a '
-              '${state.vehicleClass?.name ?? 'vehicle of this class'} right '
-              'now. You can switch to another vehicle that can carry your '
-              'load, or wait for one to come online.';
+          return tr(
+            'No online driver has a ${state.vehicleClass?.name ?? 'vehicle of this class'} right now. You can switch to another vehicle that can carry your load, or wait for one to come online.',
+            'Hakuna dereva aliye mtandaoni mwenye ${state.vehicleClass?.name ?? 'gari la aina hii'} kwa sasa. Unaweza kubadili kwenda gari lingine linaloweza kubeba mzigo wako, au kusubiri mmoja aingie mtandaoni.',
+          );
         }
-        return 'No online driver has a vehicle of the class you selected. '
-            'Try a different vehicle, or wait for one to come online.';
+        return tr(
+          'No online driver has a vehicle of the class you selected. Try a different vehicle, or wait for one to come online.',
+          'Hakuna dereva aliye mtandaoni mwenye gari la aina uliyochagua. Jaribu gari lingine, au subiri mmoja aingie mtandaoni.',
+        );
       case 'every matching driver is already on a job':
-        return 'Every matching driver is already on a move. We will keep '
-            'looking for a free driver.';
+        return tr(
+          'Every matching driver is already on a move. We will keep looking for a free driver.',
+          'Kila dereva anayefaa yuko kwenye safari. Tutaendelea kutafuta dereva aliye huru.',
+        );
       case 'no matching driver is within the search radius':
-        return 'No matching driver is close enough yet. We are widening the '
-            'search.';
+        return tr(
+          'No matching driver is close enough yet. We are widening the search.',
+          'Bado hakuna dereva anayefaa aliye karibu vya kutosha. Tunapanua utafutaji.',
+        );
       case 'no matching driver is free right now':
-        return 'No matching driver is free right now. We will keep looking.';
+        return tr(
+          'No matching driver is free right now. We will keep looking.',
+          'Hakuna dereva anayefaa aliye huru kwa sasa. Tutaendelea kutafuta.',
+        );
       default:
-        return 'No verified drivers are nearby right now. We will keep looking.';
+        return tr(
+          'No verified drivers are nearby right now. We will keep looking.',
+          'Hakuna madereva waliothibitishwa karibu kwa sasa. Tutaendelea kutafuta.',
+        );
     }
   }
 
@@ -1372,7 +1576,12 @@ class RideNotifier extends Notifier<RideState> {
       final job = await _repo.getJob(jobId);
       if (!ref.mounted || state.jobId != jobId) return;
       if (job == null) {
-        state = state.copyWith(errorMessage: 'That move could not be found.');
+        state = state.copyWith(
+          errorMessage: tr(
+            'That move could not be found.',
+            'Safari hiyo haikupatikana.',
+          ),
+        );
         return;
       }
       _applyJob(job);
@@ -1413,7 +1622,10 @@ class RideNotifier extends Notifier<RideState> {
     final jobId = state.jobId;
     if (jobId == null) {
       state = state.copyWith(
-        errorMessage: 'No active move to attach proof to.',
+        errorMessage: tr(
+          'No active move to attach proof to.',
+          'Hakuna safari inayoendelea ya kuambatisha uthibitisho.',
+        ),
       );
       return false;
     }
@@ -1443,7 +1655,12 @@ class RideNotifier extends Notifier<RideState> {
   }) async {
     final jobId = state.jobId;
     if (jobId == null) {
-      state = state.copyWith(errorMessage: 'No active move to chat about.');
+      state = state.copyWith(
+        errorMessage: tr(
+          'No active move to chat about.',
+          'Hakuna safari inayoendelea ya kuzungumzia.',
+        ),
+      );
       return false;
     }
     try {
@@ -1771,8 +1988,11 @@ class RideNotifier extends Notifier<RideState> {
     if (job.driverId != null) {
       driver = Driver(
         id: job.driverId!,
-        name: job.driverName ?? 'SafeShift driver',
-        vehicleClass: job.vehicleType ?? state.vehicleClass?.name ?? 'Vehicle',
+        name: job.driverName ?? tr('SafeShift driver', 'Dereva wa SafeShift'),
+        vehicleClass:
+            job.vehicleType ??
+            state.vehicleClass?.name ??
+            tr('Vehicle', 'Gari'),
         rating: job.driverRating,
         phone: job.driverPhone ?? '',
         completedTrips: 0,
@@ -1810,13 +2030,15 @@ class RideNotifier extends Notifier<RideState> {
     if (driver != null || completed) {
       message = null;
     } else if (driverReleased) {
-      message =
-          'Your driver could not make it. We are finding you another driver '
-          'at the same price.';
+      message = tr(
+        'Your driver could not make it. We are finding you another driver at the same price.',
+        'Dereva wako hakuweza kufika. Tunakutafutia dereva mwingine kwa bei ile ile.',
+      );
     } else if (scheduledLater) {
-      message =
-          'Your move is scheduled for ${_formatSchedule(job.scheduledAt!)}. '
-          'We will start looking for a driver 45 minutes before pickup.';
+      message = tr(
+        'Your move is scheduled for ${_formatSchedule(job.scheduledAt!)}. We will start looking for a driver 45 minutes before pickup.',
+        'Safari yako imepangwa ${_formatSchedule(job.scheduledAt!)}. Tutaanza kutafuta dereva dakika 45 kabla ya kuchukua.',
+      );
     }
 
     // Restore the map endpoints when opening an existing job (cold start or a
@@ -1826,7 +2048,7 @@ class RideNotifier extends Notifier<RideState> {
       current: state.pickup,
       jobId: job.id,
       suffix: 'pickup',
-      fallbackName: 'Pickup',
+      fallbackName: tr('Pickup', 'Kuchukua'),
       address: job.pickupAddress,
       latitude: job.pickupLat,
       longitude: job.pickupLng,
@@ -1835,7 +2057,7 @@ class RideNotifier extends Notifier<RideState> {
       current: state.destination,
       jobId: job.id,
       suffix: 'dropoff',
-      fallbackName: 'Drop-off',
+      fallbackName: tr('Drop-off', 'Kufikisha'),
       address: job.destinationAddress,
       latitude: job.destinationLat,
       longitude: job.destinationLng,
@@ -1967,17 +2189,23 @@ class RideNotifier extends Notifier<RideState> {
     }
   }
 
-  static const _noDriverFoundMessage =
-      'We could not find a driver for this move. You were not charged. '
-      'Confirm again to search once more, or choose another vehicle.';
+  static String get _noDriverFoundMessage => tr(
+    'We could not find a driver for this move. You were not charged. Confirm again to search once more, or choose another vehicle.',
+    'Hatukuweza kupata dereva kwa safari hii. Hujatozwa. Thibitisha tena kutafuta upya, au chagua gari lingine.',
+  );
 
   static String _cancelledMessage(String? reason) {
     final trimmed = reason?.trim() ?? '';
-    if (trimmed.isEmpty) return 'This move was cancelled.';
+    if (trimmed.isEmpty) {
+      return tr('This move was cancelled.', 'Safari hii imeghairiwa.');
+    }
     if (trimmed.toLowerCase().startsWith('no driver was available')) {
       return _noDriverFoundMessage;
     }
-    return 'This move was cancelled: $trimmed';
+    return tr(
+      'This move was cancelled: $trimmed',
+      'Safari hii imeghairiwa: $trimmed',
+    );
   }
 
   static String _formatSchedule(DateTime at) {
@@ -1987,8 +2215,8 @@ class RideNotifier extends Notifier<RideState> {
     final day = DateTime(local.year, local.month, local.day);
     final days = day.difference(today).inDays;
     final time = DateFormat('h:mm a').format(local);
-    if (days == 0) return 'today at $time';
-    if (days == 1) return 'tomorrow at $time';
+    if (days == 0) return tr('today at $time', 'leo saa $time');
+    if (days == 1) return tr('tomorrow at $time', 'kesho saa $time');
     return '${DateFormat('EEE d MMM').format(local)} at $time';
   }
 
@@ -2124,6 +2352,10 @@ final jobRatingProvider = FutureProvider.autoDispose
         return null;
       }
     });
+
+final rideEquipmentProvider = FutureProvider<List<EquipmentOption>>((ref) {
+  return RideRepository(ref.watch(supabaseProvider)).equipmentCatalog();
+});
 
 final rideCargoTypesProvider = FutureProvider<List<CargoTypeOption>>((ref) {
   return CatalogRepository(ref.watch(supabaseProvider)).getCargoTypes();

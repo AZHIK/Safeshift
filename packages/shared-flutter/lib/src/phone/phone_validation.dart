@@ -1,5 +1,7 @@
 import 'package:phone_numbers_parser/phone_numbers_parser.dart';
 
+import '../l10n/shared_strings.dart';
+
 /// Which numbers a field accepts.
 enum PhoneKind {
   /// Must receive SMS: login, recipients, SOS contacts.
@@ -50,10 +52,10 @@ PhoneCheck checkPhone(
 }) {
   final cleaned = input.trim().replaceAll(RegExp(r'[\s().-]'), '');
   if (cleaned.isEmpty) {
-    return const PhoneCheck._(error: 'Enter a phone number');
+    return PhoneCheck._(error: SharedStrings.current.phoneEmpty);
   }
   if (!RegExp(r'^(\+|00)?[0-9]+$').hasMatch(cleaned)) {
-    return const PhoneCheck._(error: 'Use digits only, with an optional +');
+    return PhoneCheck._(error: SharedStrings.current.phoneDigitsOnly);
   }
   final normalised = cleaned.startsWith('00')
       ? '+${cleaned.substring(2)}'
@@ -63,11 +65,9 @@ PhoneCheck checkPhone(
   try {
     phone = PhoneNumber.parse(normalised, callerCountry: caller);
   } on PhoneNumberException {
-    return const PhoneCheck._(
-      error: 'Unknown country code. Start with + and the country code',
-    );
+    return PhoneCheck._(error: SharedStrings.current.phoneUnknownCountry);
   } catch (_) {
-    return const PhoneCheck._(error: 'Enter a valid phone number');
+    return PhoneCheck._(error: SharedStrings.current.phoneInvalid);
   }
 
   final iso = phone.isoCode.name;
@@ -77,16 +77,16 @@ PhoneCheck checkPhone(
   };
   if (!valid) {
     final country = iso == defaultCountry.toUpperCase()
-        ? 'Tanzanian'
+        ? SharedStrings.current.phoneHomeCountry
         : '+${phone.countryCode}';
     final lengthOk = kind == PhoneKind.mobile
         ? phone.isValidLength(type: PhoneNumberType.mobile) || phone.isValid()
         : phone.isValidLength();
     final error = !lengthOk
-        ? 'This $country number has the wrong number of digits'
+        ? SharedStrings.current.phoneWrongLength(country)
         : kind == PhoneKind.mobile && phone.isValid()
-        ? 'Enter a mobile number that can receive SMS'
-        : 'This is not a valid $country number';
+        ? SharedStrings.current.phoneNotMobile
+        : SharedStrings.current.phoneNotValidFor(country);
     return PhoneCheck._(isoCode: iso, error: error);
   }
   return PhoneCheck._(e164: phone.international, isoCode: iso);

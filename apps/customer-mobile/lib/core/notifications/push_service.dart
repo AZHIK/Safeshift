@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 /// Firebase Cloud Messaging + local foreground notifications.
 ///
@@ -128,15 +129,18 @@ class PushService {
         id: notification?.hashCode ?? message.messageId.hashCode,
         title: title,
         body: body,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'safeshift_jobs',
-            'SafeShift jobs',
-            channelDescription: 'Job and delivery updates',
+            tr('SafeShift jobs', 'Kazi za SafeShift'),
+            channelDescription: tr(
+              'Job and delivery updates',
+              'Taarifa za kazi na usafirishaji',
+            ),
             importance: Importance.high,
             priority: Priority.high,
           ),
-          iOS: DarwinNotificationDetails(),
+          iOS: const DarwinNotificationDetails(),
         ),
         payload: data['deep_link'] as String?,
       ),

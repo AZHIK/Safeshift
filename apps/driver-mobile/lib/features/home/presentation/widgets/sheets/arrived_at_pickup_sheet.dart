@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/constants/app_sizes.dart';
@@ -36,7 +37,7 @@ class ArrivedAtPickupSheet extends ConsumerWidget {
       children: [
         const SheetHandle(),
         Text(
-          'Arrived at pickup',
+          tr('Arrived at pickup', 'Umefika mahali pa kuchukua'),
           style: TextStyles.headline.copyWith(fontSize: 18),
         ),
         const SizedBox(height: AppSizes.sm),
@@ -47,8 +48,10 @@ class ArrivedAtPickupSheet extends ConsumerWidget {
               Text(job.pickup, style: TextStyles.title),
               const SizedBox(height: AppSizes.xs),
               Text(
-                'Confirm you have met ${job.customerName}, then check the '
-                'cargo against the booking.',
+                tr(
+                  'Confirm you have met ${job.customerName}, then check the cargo against the booking.',
+                  'Thibitisha umekutana na ${job.customerName}, kisha linganisha mzigo na agizo.',
+                ),
                 style: TextStyles.body,
               ),
               LoadDetails(job: job),
@@ -57,7 +60,9 @@ class ArrivedAtPickupSheet extends ConsumerWidget {
                 child: TextButton.icon(
                   onPressed: () => showCargoReviewSheet(context, job, ref: ref),
                   icon: const Icon(Icons.inventory_2_outlined, size: 16),
-                  label: const Text('Review cargo & photos'),
+                  label: Text(
+                    tr('Review cargo & photos', 'Hakiki mzigo na picha'),
+                  ),
                 ),
               ),
             ],
@@ -69,13 +74,13 @@ class ArrivedAtPickupSheet extends ConsumerWidget {
         ],
         const SizedBox(height: AppSizes.md),
         PrimaryButton(
-          label: 'Verify cargo',
+          label: tr('Verify cargo', 'Thibitisha mzigo'),
           icon: Icons.fact_check_rounded,
           onPressed: () => ref.read(homeProvider.notifier).advanceStage(),
         ),
         TextButton(
           onPressed: () => showTripProblemSheet(context),
-          child: const Text('Problem / Support'),
+          child: Text(tr('Problem / Support', 'Tatizo / Msaada')),
         ),
       ],
     );
@@ -127,9 +132,14 @@ class _WaitCountdownState extends State<_WaitCountdown> {
         Expanded(
           child: Text(
             over
-                ? 'Free waiting time is over. If the customer still has not '
-                      'come, you can report a no-show under Problem / Support.'
-                : 'Free waiting time left: $mm:$ss',
+                ? tr(
+                    'Free waiting time is over. If the customer still has not come, you can report a no-show under Problem / Support.',
+                    'Muda wa kusubiri bure umeisha. Kama mteja bado hajafika, unaweza kuripoti kutofika kwake kupitia Tatizo / Msaada.',
+                  )
+                : tr(
+                    'Free waiting time left: $mm:$ss',
+                    'Muda wa kusubiri bure uliobaki: $mm:$ss',
+                  ),
             style: TextStyles.body,
           ),
         ),

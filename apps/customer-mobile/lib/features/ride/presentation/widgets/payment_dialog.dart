@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
@@ -52,9 +53,15 @@ class _PaymentDialog extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Payment method', style: TextStyles.title),
                       Text(
-                        'Mock UI only — no charge made',
+                        tr('Payment method', 'Njia ya malipo'),
+                        style: TextStyles.title,
+                      ),
+                      Text(
+                        tr(
+                          'Mock UI only — no charge made',
+                          'Majaribio tu — hakuna malipo yaliyofanyika',
+                        ),
                         style: TextStyle(
                           fontSize: 11,
                           color: context.colors.onSurfaceVariant,
@@ -82,8 +89,13 @@ class _PaymentDialog extends ConsumerWidget {
             // Mock "add card" placeholder — does nothing real.
             InkWell(
               onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Add card is mocked — coming later'),
+                SnackBar(
+                  content: Text(
+                    tr(
+                      'Add card is mocked — coming later',
+                      'Kuongeza kadi ni majaribio — kunakuja baadaye',
+                    ),
+                  ),
                 ),
               ),
               borderRadius: BorderRadius.circular(16),
@@ -100,10 +112,10 @@ class _PaymentDialog extends ConsumerWidget {
                   children: [
                     Icon(Icons.add_card_rounded, color: context.colors.primary),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Add card (mock)',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                        tr('Add card (mock)', 'Ongeza kadi (majaribio)'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                     Icon(

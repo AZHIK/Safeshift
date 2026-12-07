@@ -9,7 +9,8 @@ import 'package:safeshift_shared/safeshift_shared.dart'
         VehicleMarkers,
         framingBounds,
         safeShiftDarkMapStyle,
-        vehicleMarkerKindFor;
+        vehicleMarkerKindFor,
+        tr;
 
 import '../../providers/ride_provider.dart';
 
@@ -333,7 +334,9 @@ class ShinyMapViewState extends State<ShinyMapView>
           flat: icon != null,
           anchor: icon == null ? const Offset(0.5, 1) : const Offset(0.5, 0.5),
           zIndexInt: 2,
-          infoWindow: InfoWindow(title: state.driver?.name ?? 'Driver'),
+          infoWindow: InfoWindow(
+            title: state.driver?.name ?? tr('Driver', 'Dereva'),
+          ),
         ),
       );
     }
@@ -419,7 +422,7 @@ class ShinyMapViewState extends State<ShinyMapView>
             top: MediaQuery.paddingOf(context).top + 120,
             child: FloatingActionButton.small(
               heroTag: 'customer-map-recentre',
-              tooltip: 'Re-centre',
+              tooltip: tr('Re-centre', 'Rudisha katikati'),
               onPressed: _recentre,
               child: const Icon(Icons.center_focus_strong_rounded),
             ),

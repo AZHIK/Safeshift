@@ -70,7 +70,6 @@ export default async function VehicleTypePage({
           <form
             action={updateVehicleTypeAction}
             className="form"
-            encType="multipart/form-data"
             style={{ marginTop: 14 }}
           >
             <VehicleTypeFields

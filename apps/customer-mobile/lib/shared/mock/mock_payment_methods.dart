@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 class MockPaymentMethod {
   const MockPaymentMethod({
@@ -18,20 +19,20 @@ class MockPaymentMethod {
       : color;
 }
 
-const List<MockPaymentMethod> mockPaymentMethods = <MockPaymentMethod>[
-  MockPaymentMethod(
+List<MockPaymentMethod> get mockPaymentMethods => <MockPaymentMethod>[
+  const MockPaymentMethod(
     id: 'mpesa',
     name: 'M-Pesa',
     icon: Icons.phone_android_rounded,
     color: Color(0xFFE53935),
   ),
-  MockPaymentMethod(
+  const MockPaymentMethod(
     id: 'tigopesa',
     name: 'Tigo Pesa',
     icon: Icons.phone_android_rounded,
     color: Color(0xFF1565C0),
   ),
-  MockPaymentMethod(
+  const MockPaymentMethod(
     id: 'airtelmoney',
     name: 'Airtel Money',
     icon: Icons.phone_android_rounded,
@@ -39,8 +40,8 @@ const List<MockPaymentMethod> mockPaymentMethods = <MockPaymentMethod>[
   ),
   MockPaymentMethod(
     id: 'cash',
-    name: 'Cash',
+    name: tr('Cash', 'Pesa taslimu'),
     icon: Icons.payments_outlined,
-    color: Color(0xFF2E7D32),
+    color: const Color(0xFF2E7D32),
   ),
 ];

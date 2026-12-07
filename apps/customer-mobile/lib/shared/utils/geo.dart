@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
+
 class GeoPoint {
   const GeoPoint(this.latitude, this.longitude);
   final double latitude;
@@ -47,7 +49,7 @@ String formatDistanceMeters(double? meters) {
 /// Formats a horizontal accuracy, e.g. "±35 m".
 String formatAccuracyMeters(double? meters) {
   if (meters == null || !meters.isFinite || meters <= 0) {
-    return 'Accuracy unavailable';
+    return tr('Accuracy unavailable', 'Usahihi haupatikani');
   }
   return '±${meters.round()} m';
 }

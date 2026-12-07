@@ -10,7 +10,7 @@ import {
   storeIdempotencyKey,
   SupabaseIdempotencyStore,
 } from '../_shared/idempotency.ts';
-import { flutterwaveClient, selcomClient } from '../_shared/provider_factory.ts';
+import { paymentGateway, requireRefunds } from '../_shared/payment_gateways.ts';
 import { success } from '../_shared/response.ts';
 import { parseJsonBody, refundSchema } from '../_shared/validation.ts';
 import type { RequestContext } from '../_shared/types/index.ts';
@@ -95,17 +95,11 @@ export async function handle(
         body.amount,
         body.reason,
       )
-      : provider.code === 'selcom'
-      ? await (
-        await selcomClient(ctx.requestId)
-      ).refundPayment(original.provider_reference, body.amount, body.reason)
-      : provider.code === 'flutterwave'
-      ? await (
-        await flutterwaveClient(ctx.requestId)
-      ).refundPayment(original.provider_reference, body.amount, body.reason)
-      : (() => {
-        throw new ValidationError(`Refunds are not implemented for ${provider.code}`);
-      })();
+      : await requireRefunds(await paymentGateway(provider.code, ctx.requestId))(
+        original.provider_reference,
+        body.amount,
+        body.reason,
+      );
 
     // The provider said no: the catch below marks the refund failed.
     if (result.status === 'failed') {

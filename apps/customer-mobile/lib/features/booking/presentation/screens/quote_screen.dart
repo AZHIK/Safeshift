@@ -24,9 +24,16 @@ class QuoteScreen extends ConsumerWidget {
     final quoteAsync = ref.watch(quoteProvider);
     final currency = NumberFormat('#,##0');
     return Scaffold(
-      appBar: AppBar(title: const Text('Your Quote')),
+      appBar: AppBar(title: Text(tr('Your Quote', 'Bei Yako'))),
       body: draft == null
-          ? const Center(child: Text('Start a booking to see your quote.'))
+          ? Center(
+              child: Text(
+                tr(
+                  'Start a booking to see your quote.',
+                  'Anza agizo kuona bei yako.',
+                ),
+              ),
+            )
           : quoteAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stack) {
@@ -40,7 +47,7 @@ class QuoteScreen extends ConsumerWidget {
                         Text(failure.message, textAlign: TextAlign.center),
                         const SizedBox(height: AppSizes.md),
                         PrimaryButton(
-                          label: 'Try again',
+                          label: tr('Try again', 'Jaribu tena'),
                           onPressed: () => ref.invalidate(quoteProvider),
                         ),
                       ],
@@ -49,7 +56,14 @@ class QuoteScreen extends ConsumerWidget {
                 );
               },
               data: (quote) => quote == null
-                  ? const Center(child: Text('Could not load quote.'))
+                  ? Center(
+                      child: Text(
+                        tr(
+                          'Could not load quote.',
+                          'Imeshindikana kupakia bei.',
+                        ),
+                      ),
+                    )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(
                         AppSizes.lg,
@@ -62,7 +76,10 @@ class QuoteScreen extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              const Text('Your route', style: TextStyles.title),
+                              Text(
+                                tr('Your route', 'Njia yako'),
+                                style: TextStyles.title,
+                              ),
                               const SizedBox(height: AppSizes.md),
                               _RouteLine(
                                 icon: Icons.trip_origin_rounded,
@@ -127,7 +144,7 @@ class QuoteScreen extends ConsumerWidget {
                                 ),
                               ),
                               Text(
-                                'Vehicle',
+                                tr('Vehicle', 'Gari'),
                                 style: TextStyles.caption.copyWith(
                                   color: context.colors.onSurfaceVariant,
                                 ),
@@ -140,35 +157,41 @@ class QuoteScreen extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              const Text(
-                                'Price breakdown',
+                              Text(
+                                tr('Price breakdown', 'Mchanganuo wa bei'),
                                 style: TextStyles.title,
                               ),
                               const SizedBox(height: AppSizes.md),
                               _PriceRow(
-                                label: 'Base fee',
+                                label: tr('Base fee', 'Ada ya msingi'),
                                 value: quote.baseFee,
                                 format: currency,
                               ),
                               _PriceRow(
-                                label: 'Distance',
+                                label: tr('Distance', 'Umbali'),
                                 value: quote.distanceFee,
                                 format: currency,
                               ),
                               _PriceRow(
-                                label: 'Estimated time',
+                                label: tr(
+                                  'Estimated time',
+                                  'Muda unaokadiriwa',
+                                ),
                                 value: quote.timeFee,
                                 format: currency,
                               ),
                               if (quote.cargoHandlingFee > 0)
                                 _PriceRow(
-                                  label: 'Cargo handling',
+                                  label: tr(
+                                    'Cargo handling',
+                                    'Ushughulikiaji wa mzigo',
+                                  ),
                                   value: quote.cargoHandlingFee,
                                   format: currency,
                                 ),
                               const Divider(height: AppSizes.lg),
                               _PriceRow(
-                                label: 'Subtotal',
+                                label: tr('Subtotal', 'Jumla ndogo'),
                                 value: quote.subtotal,
                                 format: currency,
                               ),
@@ -179,7 +202,10 @@ class QuoteScreen extends ConsumerWidget {
                               ),
                               const Divider(height: AppSizes.lg),
                               _PriceRow(
-                                label: 'Estimated total',
+                                label: tr(
+                                  'Estimated total',
+                                  'Jumla inayokadiriwa',
+                                ),
                                 value: quote.total,
                                 format: currency,
                                 isTotal: true,
@@ -189,7 +215,10 @@ class QuoteScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: AppSizes.md),
                         Text(
-                          'This is an estimate. Final price may adjust if cargo details change.',
+                          tr(
+                            'This is an estimate. Final price may adjust if cargo details change.',
+                            'Hii ni makadirio. Bei ya mwisho inaweza kubadilika maelezo ya mzigo yakibadilika.',
+                          ),
                           style: TextStyles.caption.copyWith(
                             color: context.colors.onSurfaceVariant,
                           ),
@@ -215,12 +244,12 @@ class QuoteScreen extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
                             PrimaryButton(
-                              label: 'Accept Quote',
+                              label: tr('Accept Quote', 'Kubali Bei'),
                               onPressed: () => context.push('/matching'),
                             ),
                             TextButton(
                               onPressed: () => context.pop(),
-                              child: const Text('Edit Booking'),
+                              child: Text(tr('Edit Booking', 'Hariri Agizo')),
                             ),
                           ],
                         ),

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../core/network/supabase_client.dart';
 
@@ -16,5 +17,8 @@ final jobRecipientProvider = FutureProvider.autoDispose
           );
       final phone = row['phone'] as String?;
       if (phone == null || phone.isEmpty) return null;
-      return (name: (row['name'] as String?) ?? 'Recipient', phone: phone);
+      return (
+        name: (row['name'] as String?) ?? tr('Recipient', 'Mpokeaji'),
+        phone: phone,
+      );
     });

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../models/user_location.dart';
 import '../services/location_service.dart';
@@ -64,11 +65,12 @@ class CurrentLocationNotifier extends Notifier<LocationState> {
     try {
       final enabled = await service.isServiceEnabled();
       if (!enabled) {
-        state = const LocationState(
+        state = LocationState(
           status: LocationStatus.serviceDisabled,
-          message:
-              'Location services are off. Turn them on in device settings, '
-              'or search for a place manually.',
+          message: tr(
+            'Location services are off. Turn them on in device settings, or search for a place manually.',
+            'Huduma za mahali zimezimwa. Ziwashe kwenye mipangilio ya simu, au tafuta mahali mwenyewe.',
+          ),
         );
         return null;
       }
@@ -83,27 +85,30 @@ class CurrentLocationNotifier extends Notifier<LocationState> {
 
       switch (permission) {
         case LocationPermission.denied:
-          state = const LocationState(
+          state = LocationState(
             status: LocationStatus.permissionDenied,
-            message:
-                'Location permission is needed to show nearby places. '
-                'You can still search manually.',
+            message: tr(
+              'Location permission is needed to show nearby places. You can still search manually.',
+              'Ruhusa ya mahali inahitajika kuonyesha maeneo ya karibu. Bado unaweza kutafuta mwenyewe.',
+            ),
           );
           return null;
         case LocationPermission.deniedForever:
-          state = const LocationState(
+          state = LocationState(
             status: LocationStatus.permissionDeniedForever,
-            message:
-                'Location permission is off. Open app settings to enable it, '
-                'or search for a place manually.',
+            message: tr(
+              'Location permission is off. Open app settings to enable it, or search for a place manually.',
+              'Ruhusa ya mahali imezimwa. Fungua mipangilio ya programu kuiwasha, au tafuta mahali mwenyewe.',
+            ),
           );
           return null;
         case LocationPermission.unableToDetermine:
-          state = const LocationState(
+          state = LocationState(
             status: LocationStatus.restricted,
-            message:
-                'Location access is restricted on this device. '
-                'You can still search manually.',
+            message: tr(
+              'Location access is restricted on this device. You can still search manually.',
+              'Ufikiaji wa mahali umezuiwa kwenye simu hii. Bado unaweza kutafuta mwenyewe.',
+            ),
           );
           return null;
         case LocationPermission.whileInUse:
@@ -140,11 +145,12 @@ class CurrentLocationNotifier extends Notifier<LocationState> {
       state = LocationState(status: LocationStatus.ready, location: location);
       return location;
     } catch (_) {
-      state = const LocationState(
+      state = LocationState(
         status: LocationStatus.unavailable,
-        message:
-            'Your location is unavailable right now. Try again or search '
-            'for a place manually.',
+        message: tr(
+          'Your location is unavailable right now. Try again or search for a place manually.',
+          'Mahali ulipo hapatikani kwa sasa. Jaribu tena au tafuta mahali mwenyewe.',
+        ),
       );
       return null;
     }

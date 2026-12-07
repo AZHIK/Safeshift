@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
@@ -12,6 +13,7 @@ import '../../features/delivery/presentation/screens/delivery_confirmation_scree
 import '../../features/history/presentation/screens/history_screen.dart';
 import '../../features/history/presentation/screens/history_detail_screen.dart';
 import '../../features/ride/presentation/screens/ride_screen.dart';
+import '../../features/onboarding/presentation/screens/language_screen.dart';
 import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
 import '../../features/phase9/presentation/phase9_screens.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
@@ -47,6 +49,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       );
     },
     routes: <RouteBase>[
+      GoRoute(
+        path: '/language',
+        builder: (context, state) => const LanguageScreen(),
+      ),
       GoRoute(
         path: '/onboarding',
         builder: (context, state) => const OnboardingScreen(),
@@ -214,20 +220,20 @@ class MainScaffold extends StatelessWidget {
             elevation: 0,
             height: 58,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            destinations: const <NavigationDestination>[
+            destinations: <NavigationDestination>[
               NavigationDestination(
-                icon: Icon(Icons.bolt_outlined, size: 20),
-                selectedIcon: Icon(Icons.bolt_rounded, size: 20),
-                label: 'Ride',
+                icon: const Icon(Icons.bolt_outlined, size: 20),
+                selectedIcon: const Icon(Icons.bolt_rounded, size: 20),
+                label: tr('Ride', 'Safari'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.history_rounded, size: 20),
-                label: 'History',
+                icon: const Icon(Icons.history_rounded, size: 20),
+                label: tr('History', 'Historia'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.person_outline_rounded, size: 20),
-                selectedIcon: Icon(Icons.person_rounded, size: 20),
-                label: 'Profile',
+                icon: const Icon(Icons.person_outline_rounded, size: 20),
+                selectedIcon: const Icon(Icons.person_rounded, size: 20),
+                label: tr('Profile', 'Wasifu'),
               ),
             ],
           ),

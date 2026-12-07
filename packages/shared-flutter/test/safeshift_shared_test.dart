@@ -14,7 +14,10 @@ void main() {
 
   group('job status', () {
     test('maps snake_case wire values', () {
-      expect(SafeShiftJobStatus.fromWire('heading_to_pickup'), SafeShiftJobStatus.headingToPickup);
+      expect(
+        SafeShiftJobStatus.fromWire('heading_to_pickup'),
+        SafeShiftJobStatus.headingToPickup,
+      );
       expect(SafeShiftJobStatus.inTransit.wireValue, 'in_transit');
     });
 

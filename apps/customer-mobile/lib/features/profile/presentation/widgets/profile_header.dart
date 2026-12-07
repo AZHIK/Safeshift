@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -65,7 +66,10 @@ class ProfileHeader extends StatelessWidget {
               ],
             ),
           ),
-          TextButton(onPressed: onEdit, child: const Text('Edit Profile')),
+          TextButton(
+            onPressed: onEdit,
+            child: Text(tr('Edit Profile', 'Hariri Wasifu')),
+          ),
         ],
       ),
     );

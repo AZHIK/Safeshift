@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/otp_screen.dart';
@@ -10,13 +11,16 @@ import '../../features/earnings/presentation/screens/earnings_screen.dart';
 import '../../features/home/domain/entities/driver_status.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/home/providers/home_provider.dart';
+import '../../features/onboarding/presentation/screens/language_screen.dart';
 import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
 import '../../features/phase9/presentation/phase9_screens.dart';
+import '../../features/phase9/presentation/driver_verification_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/ratings/presentation/screens/ratings_screen.dart';
 import '../../features/trips/presentation/screens/trip_detail_screen.dart';
 import '../../features/trips/presentation/screens/trips_screen.dart';
 import '../../features/vehicle/presentation/screens/vehicle_screen.dart';
+import '../../features/wallet/wallet_screen.dart';
 import '../constants/app_colors.dart';
 import 'route_guards.dart';
 
@@ -52,6 +56,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: <RouteBase>[
       GoRoute(
+        path: '/language',
+        builder: (context, state) => const LanguageScreen(),
+      ),
+      GoRoute(
         path: '/onboarding',
         builder: (context, state) => const OnboardingScreen(),
       ),
@@ -86,6 +94,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/trips/:id',
         builder: (context, state) =>
             TripDetailScreen(tripId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/wallet',
+        builder: (context, state) => const WalletScreen(),
       ),
       GoRoute(
         path: '/vehicle',
@@ -213,31 +225,31 @@ class MainScaffold extends ConsumerWidget {
                   elevation: 0,
                   height: 58,
                   labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                  destinations: const <NavigationDestination>[
+                  destinations: <NavigationDestination>[
                     NavigationDestination(
-                      icon: Icon(Icons.home_outlined, size: 20),
-                      selectedIcon: Icon(Icons.home_rounded, size: 20),
-                      label: 'Home',
+                      icon: const Icon(Icons.home_outlined, size: 20),
+                      selectedIcon: const Icon(Icons.home_rounded, size: 20),
+                      label: tr('Home', 'Mwanzo'),
                     ),
                     NavigationDestination(
-                      icon: Icon(Icons.history_rounded, size: 20),
-                      label: 'Trips',
+                      icon: const Icon(Icons.history_rounded, size: 20),
+                      label: tr('Trips', 'Safari'),
                     ),
                     NavigationDestination(
-                      icon: Icon(
+                      icon: const Icon(
                         Icons.account_balance_wallet_outlined,
                         size: 20,
                       ),
-                      selectedIcon: Icon(
+                      selectedIcon: const Icon(
                         Icons.account_balance_wallet_rounded,
                         size: 20,
                       ),
-                      label: 'Earnings',
+                      label: tr('Earnings', 'Mapato'),
                     ),
                     NavigationDestination(
-                      icon: Icon(Icons.person_outline_rounded, size: 20),
-                      selectedIcon: Icon(Icons.person_rounded, size: 20),
-                      label: 'Profile',
+                      icon: const Icon(Icons.person_outline_rounded, size: 20),
+                      selectedIcon: const Icon(Icons.person_rounded, size: 20),
+                      label: tr('Profile', 'Wasifu'),
                     ),
                   ],
                 ),

@@ -2,6 +2,7 @@
 // sprint.
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 extension BuildContextX on BuildContext {
   ThemeData get theme => Theme.of(this);
@@ -30,14 +31,17 @@ extension DateTimeX on DateTime {
   String formatRelative() {
     final diff = DateTime.now().difference(this);
     if (diff.inDays > 0) {
-      return '${diff.inDays}d ago';
+      return tr('${diff.inDays}d ago', 'siku ${diff.inDays} zilizopita');
     }
     if (diff.inHours > 0) {
-      return '${diff.inHours}h ago';
+      return tr('${diff.inHours}h ago', 'saa ${diff.inHours} zilizopita');
     }
     if (diff.inMinutes > 0) {
-      return '${diff.inMinutes}m ago';
+      return tr(
+        '${diff.inMinutes}m ago',
+        'dakika ${diff.inMinutes} zilizopita',
+      );
     }
-    return 'Just now';
+    return tr('Just now', 'Sasa hivi');
   }
 }

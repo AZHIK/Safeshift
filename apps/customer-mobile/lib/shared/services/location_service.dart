@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:geolocator/geolocator.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../models/user_location.dart';
 
@@ -63,24 +64,36 @@ class LocationService {
         ),
       );
     } on TimeoutException {
-      throw const LocationFailure(
+      throw LocationFailure(
         LocationFailureType.timeout,
-        'Getting your location timed out. You can try again or search manually.',
+        tr(
+          'Getting your location timed out. You can try again or search manually.',
+          'Kupata mahali ulipo kumechukua muda mrefu. Jaribu tena au tafuta mwenyewe.',
+        ),
       );
     } on LocationServiceDisabledException {
-      throw const LocationFailure(
+      throw LocationFailure(
         LocationFailureType.serviceDisabled,
-        'Location services are turned off. Turn them on to use your current location.',
+        tr(
+          'Location services are turned off. Turn them on to use your current location.',
+          'Huduma za mahali zimezimwa. Ziwashe ili kutumia mahali ulipo sasa.',
+        ),
       );
     } on PermissionDeniedException {
-      throw const LocationFailure(
+      throw LocationFailure(
         LocationFailureType.permissionDenied,
-        'Location permission was denied. You can still search for a place.',
+        tr(
+          'Location permission was denied. You can still search for a place.',
+          'Ruhusa ya mahali imekataliwa. Bado unaweza kutafuta mahali.',
+        ),
       );
     } catch (_) {
-      throw const LocationFailure(
+      throw LocationFailure(
         LocationFailureType.unavailable,
-        'Your location is unavailable right now. Try again or search manually.',
+        tr(
+          'Your location is unavailable right now. Try again or search manually.',
+          'Mahali ulipo hapatikani kwa sasa. Jaribu tena au tafuta mwenyewe.',
+        ),
       );
     }
   }

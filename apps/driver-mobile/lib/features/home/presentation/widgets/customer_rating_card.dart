@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:safeshift_shared/safeshift_shared.dart'
-    show JobRatingStatus, RatingPanel, RatingRepository;
+    show JobRatingStatus, RatingPanel, RatingRepository, tr;
 
 import '../../../../core/network/supabase_client.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
@@ -40,8 +40,13 @@ class CustomerRatingCard extends ConsumerWidget {
     final name = customerName.trim();
     return InfoCard(
       child: RatingPanel(
-        title: name.isEmpty ? 'Rate the customer' : 'How was $name?',
-        subtitle: 'Helps other drivers know what to expect.',
+        title: name.isEmpty
+            ? tr('Rate the customer', 'Mpe mteja tathmini')
+            : tr('How was $name?', '$name alikuwaje?'),
+        subtitle: tr(
+          'Helps other drivers know what to expect.',
+          'Huwasaidia madereva wengine kujua cha kutarajia.',
+        ),
         status: status,
         buttonBuilder: (label, onPressed, loading) => PrimaryButton(
           label: label,

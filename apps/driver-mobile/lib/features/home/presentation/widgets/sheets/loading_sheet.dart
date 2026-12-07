@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/constants/app_sizes.dart';
@@ -22,11 +23,11 @@ class _LoadingSheetState extends ConsumerState<LoadingSheet> {
   final List<bool> _checked = <bool>[false, false, false, false];
   bool _uploading = false;
 
-  static const List<String> _items = <String>[
-    'Cargo matches the booking',
-    'Fragile items secured',
-    'Cargo photos uploaded',
-    'Customer confirmed load',
+  static List<String> get _items => <String>[
+    tr('Cargo matches the booking', 'Mzigo unalingana na agizo'),
+    tr('Fragile items secured', 'Vitu dhaifu vimefungwa salama'),
+    tr('Cargo photos uploaded', 'Picha za mzigo zimepakiwa'),
+    tr('Customer confirmed load', 'Mteja amethibitisha mzigo'),
   ];
 
   Future<void> _uploadPhoto() async {
@@ -66,7 +67,10 @@ class _LoadingSheetState extends ConsumerState<LoadingSheet> {
       ),
       children: [
         const SheetHandle(),
-        Text('Loading', style: TextStyles.headline.copyWith(fontSize: 18)),
+        Text(
+          tr('Loading', 'Inapakia'),
+          style: TextStyles.headline.copyWith(fontSize: 18),
+        ),
         const SizedBox(height: AppSizes.sm),
         InfoCard(
           child: Column(
@@ -87,11 +91,15 @@ class _LoadingSheetState extends ConsumerState<LoadingSheet> {
         OutlinedButton.icon(
           onPressed: _uploading ? null : _uploadPhoto,
           icon: const Icon(Icons.photo_camera_outlined),
-          label: Text(_uploading ? 'Uploading…' : 'Take cargo photo'),
+          label: Text(
+            _uploading
+                ? tr('Uploading…', 'Inapakia…')
+                : tr('Take cargo photo', 'Piga picha ya mzigo'),
+          ),
         ),
         const SizedBox(height: AppSizes.md),
         PrimaryButton(
-          label: 'Confirm loaded',
+          label: tr('Confirm loaded', 'Thibitisha umepakia'),
           icon: Icons.inventory_rounded,
           onPressed: allChecked
               ? () => ref.read(homeProvider.notifier).advanceStage()

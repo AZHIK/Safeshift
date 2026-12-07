@@ -55,6 +55,7 @@ describe('main menu', () => {
       '/fleet/vehicles',
       '/fleet/jobs',
       '/fleet/earnings',
+      '/fleet/wallet',
       '/fleet/settings',
       '/settings',
     ]);
@@ -75,16 +76,16 @@ describe('main menu', () => {
 describe('All tools', () => {
   const tools = toolsFor(FULL, 'super_admin');
 
-  it('lists one editor for support categories and one for vehicle types', () => {
+  it('lists dedicated editors for support categories and vehicle types', () => {
     const find = (words: string) =>
       tools.filter((tool) => `${tool.label} ${tool.keywords ?? ''}`.toLowerCase().includes(words));
     expect(find('support categories').map((tool) => tool.href)).toEqual([
       '/settings/configuration/support-categories',
     ]);
-    expect(tools.filter((tool) => tool.label === 'Vehicle types').map((tool) => tool.href)).toEqual(
-      ['/catalog'],
+    expect(tools.filter((tool) => tool.label.toLowerCase() === 'vehicle types').map((tool) => tool.href)).toEqual(
+      ['/settings/configuration/vehicle-types'],
     );
-    expect(tools.map((tool) => tool.href)).not.toContain('/settings/configuration/vehicle-types');
+    expect(tools.map((tool) => tool.href)).toContain('/catalog');
   });
 
   it('keeps groups in order and puts general data edits under Settings', () => {

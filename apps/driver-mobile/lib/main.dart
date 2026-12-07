@@ -5,7 +5,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:safeshift_shared/safeshift_shared.dart'
+    show safeShiftDefaultLocale;
+
 import 'app.dart';
+import 'core/l10n/app_locale.dart';
 import 'core/cache/cache_service.dart';
 import 'core/network/supabase_init.dart';
 import 'core/notifications/push_service.dart';
@@ -20,11 +24,21 @@ Future<void> main() async {
   ]);
   final onboardingCompleted =
       await StorageService().readValue('onboarding_completed') == 'true';
+  // Swahili unless English was chosen; null until a language is chosen.
+  final language = await loadSavedLanguage();
   runApp(
     ProviderScope(
       overrides: [
+        initialLanguageProvider.overrideWithValue(
+          language ?? safeShiftDefaultLocale.languageCode,
+        ),
+        // The language is the first onboarding step.
         routerInitialLocationProvider.overrideWithValue(
-          onboardingCompleted ? '/login' : '/onboarding',
+          language == null
+              ? '/language'
+              : onboardingCompleted
+              ? '/login'
+              : '/onboarding',
         ),
       ],
       child: const SafeShiftDriverApp(),

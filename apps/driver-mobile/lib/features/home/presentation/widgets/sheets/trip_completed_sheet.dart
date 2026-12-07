@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/constants/app_sizes.dart';
@@ -47,16 +48,27 @@ class _TripCompletedSheetState extends ConsumerState<TripCompletedSheet> {
           ),
         ),
         const SizedBox(height: AppSizes.sm),
-        const Center(child: Text('Trip completed', style: TextStyles.headline)),
+        Center(
+          child: Text(
+            tr('Trip completed', 'Safari imekamilika'),
+            style: TextStyles.headline,
+          ),
+        ),
         const SizedBox(height: AppSizes.md),
         InfoCard(
           child: Column(
             children: [
-              _Row(label: 'Trip fare', value: _tzs(fare), isTotal: true),
+              _Row(
+                label: tr('Trip fare', 'Nauli ya safari'),
+                value: _tzs(fare),
+                isTotal: true,
+              ),
               const SizedBox(height: AppSizes.sm),
               Text(
-                'Your payout is recorded after the customer payment settles. '
-                'Check Earnings for confirmed amounts.',
+                tr(
+                  'Your payout is recorded after the customer payment settles. Check Earnings for confirmed amounts.',
+                  'Malipo yako hurekodiwa baada ya malipo ya mteja kukamilika. Angalia Mapato kwa kiasi kilichothibitishwa.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyles.caption.copyWith(
                   color: context.colors.onSurfaceVariant,
@@ -69,13 +81,13 @@ class _TripCompletedSheetState extends ConsumerState<TripCompletedSheet> {
         CustomerRatingCard(jobId: job.id, customerName: job.customerName),
         const SizedBox(height: AppSizes.sm),
         PrimaryButton(
-          label: 'Go back online',
+          label: tr('Go back online', 'Rudi mtandaoni'),
           icon: Icons.bolt_rounded,
           onPressed: () => ref.read(homeProvider.notifier).goBackOnline(),
         ),
         TextButton(
           onPressed: () => context.push('/trips'),
-          child: const Text('View trip details'),
+          child: Text(tr('View trip details', 'Tazama maelezo ya safari')),
         ),
       ],
     );

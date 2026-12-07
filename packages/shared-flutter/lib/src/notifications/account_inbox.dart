@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase/supabase.dart';
 
+import '../l10n/shared_strings.dart';
+
 /// Live account messages in the notifications screen of both mobile apps.
 class AccountInbox extends StatefulWidget {
   const AccountInbox({
@@ -36,7 +38,9 @@ class _AccountInboxState extends State<AccountInbox> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not mark this message as read.')),
+          SnackBar(
+            content: Text(SharedStrings.of(context).inboxMarkReadFailed),
+          ),
         );
       }
     }
@@ -52,13 +56,16 @@ class _AccountInboxState extends State<AccountInbox> {
         builder: (context, snapshot) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Inbox', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              SharedStrings.of(context).inbox,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             if (snapshot.hasError)
-              const Text('Could not load messages.')
+              Text(SharedStrings.of(context).inboxLoadFailed)
             else if (!snapshot.hasData)
               const LinearProgressIndicator()
             else if (snapshot.data!.isEmpty)
-              const Text('No messages yet.')
+              Text(SharedStrings.of(context).inboxEmpty)
             else
               for (final row in snapshot.data!)
                 ListTile(
@@ -121,7 +128,7 @@ class _InboxListenerState extends State<InboxListener> {
               SnackBar(
                 content: Text(event.newRecord['title'] as String),
                 action: SnackBarAction(
-                  label: 'Open inbox',
+                  label: SharedStrings.of(context).openInbox,
                   onPressed: widget.onOpen,
                 ),
               ),

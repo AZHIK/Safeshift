@@ -38,15 +38,11 @@ void main() {
     });
   }
 
-  testWidgets('renders are cached per kind, colour and density', (tester) async {
-    final a = VehicleMarkers.render(
-      color: Colors.black,
-      devicePixelRatio: 2,
-    );
-    final b = VehicleMarkers.render(
-      color: Colors.black,
-      devicePixelRatio: 2,
-    );
+  testWidgets('renders are cached per kind, colour and density', (
+    tester,
+  ) async {
+    final a = VehicleMarkers.render(color: Colors.black, devicePixelRatio: 2);
+    final b = VehicleMarkers.render(color: Colors.black, devicePixelRatio: 2);
     expect(identical(a, b), isTrue);
     await tester.runAsync(() => a);
   });
@@ -55,9 +51,11 @@ void main() {
     var frames = 0;
     late MarkerGlide glide;
     await tester.pumpWidget(
-      _GlideHost(onReady: (vsync) {
-        glide = MarkerGlide(vsync: vsync, onFrame: () => frames++);
-      }),
+      _GlideHost(
+        onReady: (vsync) {
+          glide = MarkerGlide(vsync: vsync, onFrame: () => frames++);
+        },
+      ),
     );
     glide.update((lat: -6.8, lng: 39.27), animate: false);
     expect(glide.position, (lat: -6.8, lng: 39.27));

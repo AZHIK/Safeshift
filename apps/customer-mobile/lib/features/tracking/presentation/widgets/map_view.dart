@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:safeshift_shared/safeshift_shared.dart'
-    show SafeShiftThemeContext, safeShiftDarkMapStyle;
+    show SafeShiftThemeContext, safeShiftDarkMapStyle, tr;
 
 import '../../../ride/providers/ride_provider.dart';
 
@@ -52,7 +52,9 @@ class _MapViewState extends ConsumerState<MapView> {
           icon: BitmapDescriptor.defaultMarkerWithHue(
             BitmapDescriptor.hueAzure,
           ),
-          infoWindow: InfoWindow(title: state.driver?.name ?? 'Driver'),
+          infoWindow: InfoWindow(
+            title: state.driver?.name ?? tr('Driver', 'Dereva'),
+          ),
         ),
       );
     }

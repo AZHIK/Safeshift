@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -25,7 +26,7 @@ class HistoryDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncJob = ref.watch(historyDetailProvider(jobId));
     return Scaffold(
-      appBar: AppBar(title: const Text('Trip Details')),
+      appBar: AppBar(title: Text(tr('Trip Details', 'Maelezo ya Safari'))),
       body: asyncJob.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) {
@@ -39,7 +40,7 @@ class HistoryDetailScreen extends ConsumerWidget {
                   Text(failure.message, textAlign: TextAlign.center),
                   const SizedBox(height: AppSizes.md),
                   PrimaryButton(
-                    label: 'Try again',
+                    label: tr('Try again', 'Jaribu tena'),
                     onPressed: () =>
                         ref.invalidate(historyDetailProvider(jobId)),
                   ),
@@ -50,7 +51,9 @@ class HistoryDetailScreen extends ConsumerWidget {
         },
         data: (snapshot) {
           if (snapshot == null) {
-            return const Center(child: Text('Trip not found.'));
+            return Center(
+              child: Text(tr('Trip not found.', 'Safari haikupatikana.')),
+            );
           }
           final job = _jobFrom(snapshot);
           final driver = _driverFrom(snapshot);
@@ -98,8 +101,8 @@ class HistoryDetailScreen extends ConsumerWidget {
                 ),
                 child: PrimaryButton(
                   label: snapshotIsActive(asyncJob.value!)
-                      ? 'View trip'
-                      : 'Start new move',
+                      ? tr('View trip', 'Tazama safari')
+                      : tr('Start new move', 'Anza safari mpya'),
                   onPressed: () {
                     final snapshot = asyncJob.value!;
                     if (snapshotIsActive(snapshot)) {
@@ -134,8 +137,8 @@ class HistoryDetailScreen extends ConsumerWidget {
 
   Driver _driverFrom(CustomerJobSnapshot snapshot) => Driver(
     id: snapshot.driverId ?? '',
-    name: snapshot.driverName ?? 'SafeShift driver',
-    vehicleClass: snapshot.vehicleType ?? 'Vehicle',
+    name: snapshot.driverName ?? tr('SafeShift driver', 'Dereva wa SafeShift'),
+    vehicleClass: snapshot.vehicleType ?? tr('Vehicle', 'Gari'),
     rating: snapshot.driverRating,
     phone: snapshot.driverPhone ?? '',
     completedTrips: 0,
@@ -153,7 +156,7 @@ class _RouteSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text('Route', style: TextStyles.title),
+          Text(tr('Route', 'Njia'), style: TextStyles.title),
           const SizedBox(height: AppSizes.md),
           _RouteRow(
             icon: Icons.trip_origin_rounded,
@@ -170,7 +173,7 @@ class _RouteSummary extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              const Text('Trip amount'),
+              Text(tr('Trip amount', 'Kiasi cha safari')),
               Text(
                 'TZS ${NumberFormat('#,##0').format(job.quoteAmount)}',
                 style: TextStyles.title,

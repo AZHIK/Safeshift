@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -12,6 +13,7 @@ import '../../../../core/widgets/cards/status_pill.dart';
 import '../../../../core/widgets/feedback/app_empty_state.dart';
 import '../../../home/domain/entities/driver_job.dart';
 import '../../../home/presentation/widgets/customer_rating_card.dart';
+import '../../../wallet/wallet_screen.dart';
 import '../../providers/trips_provider.dart';
 
 String _tzs(num amount) => 'TZS ${NumberFormat('#,##0').format(amount)}';
@@ -30,23 +32,29 @@ class TripDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final trip = ref.watch(driverTripDetailProvider(tripId));
     return Scaffold(
-      appBar: AppBar(title: const Text('Trip details')),
+      appBar: AppBar(title: Text(tr('Trip details', 'Maelezo ya safari'))),
       body: trip.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => AppEmptyState(
           icon: Icons.cloud_off_rounded,
-          title: 'Could not load this trip',
+          title: tr(
+            'Could not load this trip',
+            'Imeshindikana kupakia safari hii',
+          ),
           message: ErrorHandler.map(error, stackTrace: stack).message,
-          actionLabel: 'Try again',
+          actionLabel: tr('Try again', 'Jaribu tena'),
           onAction: () => ref.invalidate(driverTripDetailProvider(tripId)),
         ),
         data: (trip) {
           if (trip == null) {
             return AppEmptyState(
               icon: Icons.search_off_rounded,
-              title: 'Trip not found',
-              message: 'This trip does not exist or does not belong to your account.',
-              actionLabel: 'Back to trips',
+              title: tr('Trip not found', 'Safari haikupatikana'),
+              message: tr(
+                'This trip does not exist or does not belong to your account.',
+                'Safari hii haipo au si ya akaunti yako.',
+              ),
+              actionLabel: tr('Back to trips', 'Rudi kwenye safari'),
               onAction: () =>
                   context.canPop() ? context.pop() : context.go('/trips'),
             );
@@ -78,7 +86,10 @@ class _TripDetails extends StatelessWidget {
                   const Spacer(),
                   Text(
                     trip.completedAt == null
-                        ? 'Completion time unavailable'
+                        ? tr(
+                            'Completion time unavailable',
+                            'Muda wa kukamilika haupatikani',
+                          )
                         : DateFormat('d MMM yyyy, h:mm a')
                               .format(trip.completedAt!),
                     style: TextStyles.caption.copyWith(
@@ -91,30 +102,36 @@ class _TripDetails extends StatelessWidget {
               _Leg(
                 icon: Icons.location_on_rounded,
                 color: context.colors.secondary,
-                label: 'Pickup',
+                label: tr('Pickup', 'Kuchukua'),
                 value: trip.pickup,
               ),
               const SizedBox(height: AppSizes.sm),
               _Leg(
                 icon: Icons.flag_rounded,
                 color: context.colors.error,
-                label: 'Destination',
+                label: tr('Destination', 'Unakoenda'),
                 value: trip.destination,
               ),
               const Divider(height: AppSizes.lg),
               _Row(
-                label: 'Distance',
+                label: tr('Distance', 'Umbali'),
                 value: '${trip.distanceKm.toStringAsFixed(1)} km',
               ),
-              _Row(label: 'Customer', value: trip.customerName),
-              _Row(label: 'Cargo', value: trip.cargoClass),
+              _Row(label: tr('Customer', 'Mteja'), value: trip.customerName),
+              _Row(label: tr('Cargo', 'Mzigo'), value: trip.cargoClass),
               if (trip.cargoDescription != null &&
                   trip.cargoDescription!.isNotEmpty)
-                _Row(label: 'Description', value: trip.cargoDescription!),
+                _Row(
+                  label: tr('Description', 'Maelezo'),
+                  value: trip.cargoDescription!,
+                ),
               if (trip.cargoWeightKg != null)
-                _Row(label: 'Weight', value: '${trip.cargoWeightKg} kg'),
+                _Row(
+                  label: tr('Weight', 'Uzito'),
+                  value: '${trip.cargoWeightKg} kg',
+                ),
               _Row(
-                label: 'Fare',
+                label: tr('Fare', 'Nauli'),
                 value: _tzs(trip.estimatedFareTzs),
                 isTotal: true,
               ),
@@ -123,6 +140,7 @@ class _TripDetails extends StatelessWidget {
         ),
         // Rate the customer, or change the rating, for 7 days after delivery.
         if (trip.status == 'completed' || trip.status == 'delivered') ...[
+          CashPaymentCard(jobId: trip.id),
           const SizedBox(height: AppSizes.md),
           CustomerRatingCard(jobId: trip.id, customerName: trip.customerName),
         ],

@@ -35,8 +35,16 @@ function providerLog(
  */
 function extractProviderError(body: unknown): { status?: string; message?: string } {
   if (!body || typeof body !== 'object') return {};
-  const envelope = (body as { error?: unknown }).error;
-  if (!envelope || typeof envelope !== 'object') return {};
+  let envelope = (body as { error?: unknown }).error;
+  if (!envelope || typeof envelope !== 'object') {
+    // Flat envelopes (ClickPesa, Snippe): { message, error_code? }.
+    const flat = body as { message?: unknown; error_code?: unknown };
+    if (typeof flat.message !== 'string') return {};
+    envelope = {
+      status: typeof flat.error_code === 'string' ? flat.error_code : undefined,
+      message: flat.message,
+    };
+  }
 
   const rawStatus = (envelope as { status?: unknown }).status;
   const rawMessage = (envelope as { message?: unknown }).message;

@@ -6,7 +6,7 @@ import { Notice } from '@/components/notice';
 import { PageHeader } from '@/components/page-header';
 import { formatDate } from '@/lib/format';
 import { requireArea } from '@/lib/guard';
-import { VERSION_SELECT, VERSION_STATUS_LABEL, draftFromVersion, versionStatus } from '@/lib/pricing/draft';
+import { VERSION_STATUS_LABEL, draftFromVersion, versionStatus } from '@/lib/pricing/draft';
 import { createClient } from '@/lib/supabase/server';
 
 import { VersionWorkspace } from './version-workspace';
@@ -32,7 +32,12 @@ export default async function PricingVersionPage({
 
   const [{ data: planData }, { data: versionData, error }] = await Promise.all([
     supabase.from('pricing_plans').select('id, name, country_id, city_id').eq('id', planId).maybeSingle(),
-    supabase.from('pricing_plan_versions').select(VERSION_SELECT).eq('id', versionId).eq('pricing_plan_id', planId).maybeSingle(),
+    supabase
+      .from('pricing_plan_versions')
+      .select('id, pricing_plan_id, version_number, currency_code, effective_from, effective_to, published_at, published_by, superseded_by_version_id, regulated_tariff_id, notes, created_at')
+      .eq('id', versionId)
+      .eq('pricing_plan_id', planId)
+      .maybeSingle(),
   ]);
   if (error) {
     return (
@@ -44,6 +49,36 @@ export default async function PricingVersionPage({
   }
   if (!planData || !versionData) notFound();
 
+  // Fetch the rate-card rows directly. Nested PostgREST embeds can return
+  // empty child arrays even though their rows exist, which made saved values
+  // appear as dashes and zeroes in the editor.
+  const childTables = [
+    'pricing_plan_base_rates',
+    'pricing_distance_tiers',
+    'pricing_weight_tiers',
+    'pricing_volume_tiers',
+    'pricing_cargo_surcharges',
+    'pricing_equipment_surcharges',
+    'pricing_time_multipliers',
+    'pricing_zone_multipliers',
+    'pricing_plan_zones',
+    'pricing_plan_vehicle_types',
+  ] as const;
+  const childResults = await Promise.all(
+    childTables.map((table) =>
+      supabase.from(table).select('*').eq('pricing_plan_version_id', versionId),
+    ),
+  );
+  const childError = childResults.find((result) => result.error)?.error;
+  if (childError) {
+    return (
+      <>
+        <PageHeader title="Pricing version" />
+        <div className="notice notice-error">{friendlyError(childError.message)}</div>
+      </>
+    );
+  }
+
   const plan = planData as Plan;
   const version = versionData as unknown as Record<string, unknown> & {
     version_number: number;
@@ -52,6 +87,9 @@ export default async function PricingVersionPage({
     effective_to: string | null;
     published_at: string | null;
   };
+  childTables.forEach((table, index) => {
+    version[table] = childResults[index].data ?? [];
+  });
   const status = versionStatus(version);
   const isDraft = status === 'draft';
 

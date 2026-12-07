@@ -101,14 +101,19 @@ function flattenRelations(row: Record<string, unknown>): void {
   for (const [key, value] of Object.entries(row)) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
     const relation = value as unknown as Record<string, unknown>;
-    const aliases = key === 'regions' ? ['region'] : key === 'countries' ? ['country'] : [];
+    const aliases: Record<string, string[]> = {
+      countries: ['country'],
+      regions: ['region'],
+      vehicle_makes: ['make'],
+      vehicle_types: ['vehicle_type'],
+    };
     if (relation.id !== undefined) {
       row[`${key}_id`] = relation.id;
-      for (const alias of aliases) row[`${alias}_id`] = relation.id;
+      for (const alias of aliases[key] ?? []) row[`${alias}_id`] = relation.id;
     }
     if (relation.name !== undefined) {
       row[`${key}_name`] = relation.name;
-      for (const alias of aliases) row[`${alias}_name`] = relation.name;
+      for (const alias of aliases[key] ?? []) row[`${alias}_name`] = relation.name;
     }
     if (relation.code !== undefined) row[`${key}_code`] = relation.code;
     if (relation.iso_code !== undefined) row[`${key}_iso_code`] = relation.iso_code;

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../auth/providers/auth_provider.dart';
 import '../domain/entities/profile.dart';
@@ -12,7 +13,9 @@ final profileProvider = Provider<Profile>((ref) {
   }
   return Profile(
     id: user.id,
-    fullName: user.fullName.isEmpty ? 'SafeShift customer' : user.fullName,
+    fullName: user.fullName.isEmpty
+        ? tr('SafeShift customer', 'Mteja wa SafeShift')
+        : user.fullName,
     phone: user.phone,
     email: user.email,
   );

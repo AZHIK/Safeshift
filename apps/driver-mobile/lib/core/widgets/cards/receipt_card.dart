@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../constants/app_colors.dart';
 import '../../constants/app_sizes.dart';
@@ -42,23 +43,26 @@ class ReceiptCard extends StatelessWidget {
           children: <Widget>[
             Icon(Icons.receipt_long_rounded, color: context.colors.primary),
             const SizedBox(width: AppSizes.sm),
-            const Text('Trip receipt', style: TextStyles.title),
+            Text(
+              tr('Trip receipt', 'Risiti ya safari'),
+              style: TextStyles.title,
+            ),
           ],
         ),
         const SizedBox(height: AppSizes.md),
-        _ReceiptRow(label: 'Job ID', value: jobId),
+        _ReceiptRow(label: tr('Job ID', 'Namba ya kazi'), value: jobId),
         _ReceiptRow(
-          label: 'Date',
+          label: tr('Date', 'Tarehe'),
           value: DateFormat('d MMM yyyy, h:mm a').format(date),
         ),
-        _ReceiptRow(label: 'Driver', value: driverName),
+        _ReceiptRow(label: tr('Driver', 'Dereva'), value: driverName),
         const Divider(height: AppSizes.lg),
-        _ReceiptRow(label: 'Pickup', value: pickup),
-        _ReceiptRow(label: 'Destination', value: destination),
-        _ReceiptRow(label: 'Payment', value: paymentMethod),
+        _ReceiptRow(label: tr('Pickup', 'Kuchukua'), value: pickup),
+        _ReceiptRow(label: tr('Destination', 'Unakoenda'), value: destination),
+        _ReceiptRow(label: tr('Payment', 'Malipo'), value: paymentMethod),
         const Divider(height: AppSizes.lg),
         _ReceiptRow(
-          label: 'Total paid',
+          label: tr('Total paid', 'Jumla iliyolipwa'),
           value: formatTzs(total),
           isTotal: true,
         ),

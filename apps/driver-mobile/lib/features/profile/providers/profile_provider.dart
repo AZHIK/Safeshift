@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../core/network/supabase_client.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -35,16 +36,35 @@ class DriverProfileNotifier extends AsyncNotifier<DriverProfile?> {
 
     // The vehicle category is a catalogue row, not a fixed label: read the
     // name and the icon of the vehicle type the driver actually operates.
-    final vehicle = await _currentVehicleType(
-      client,
-      row['current_vehicle_id'] as String?,
-    );
+    final (vehicle, account) = await (
+      _currentVehicleType(client, row['current_vehicle_id'] as String?),
+      client
+          .from('profiles')
+          .select(
+            'phone, email, terms_accepted_at, privacy_accepted_at, '
+            'last_login_at',
+          )
+          .eq('id', user.id)
+          .maybeSingle(),
+    ).wait;
+    String? text(String key) {
+      final value = (account?[key] as String?)?.trim();
+      return value == null || value.isEmpty ? null : value;
+    }
+
+    DateTime? time(String key) =>
+        DateTime.tryParse(account?[key] as String? ?? '');
+    // Only the number on the profile: a confirmed sign-in number is copied
+    // there by the server (migration 0202), nothing is guessed here.
+    final phone = text('phone') ?? '';
 
     return DriverProfile(
       id: user.id,
-      fullName: user.fullName.isEmpty ? 'SafeShift driver' : user.fullName,
-      phone: user.phone,
-      email: user.email,
+      fullName: user.fullName.isEmpty
+          ? tr('SafeShift driver', 'Dereva wa SafeShift')
+          : user.fullName,
+      phone: phone,
+      email: text('email') ?? user.email,
       rating: (row['rating'] as num?)?.toDouble() ?? 0,
       completedTrips: (row['total_trips'] as num?)?.toInt() ?? 0,
       verified: row['verification_status'] == 'verified',
@@ -52,6 +72,9 @@ class DriverProfileNotifier extends AsyncNotifier<DriverProfile?> {
       vehicleClass: vehicle?.name ?? '',
       vehicleIconUrl: vehicle?.iconUrl,
       zone: 'Tanzania',
+      termsAcceptedAt: time('terms_accepted_at'),
+      privacyAcceptedAt: time('privacy_accepted_at'),
+      lastLoginAt: time('last_login_at'),
     );
   }
 

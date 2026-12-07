@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../core/cache/cache_service.dart';
 import '../../../core/network/supabase_client.dart';
@@ -62,7 +63,7 @@ class VehicleNotifier extends AsyncNotifier<DriverVehicleSnapshot?> {
     return DriverVehicleSnapshot(
       id: map['id'] as String? ?? '',
       registrationNumber: map['registration_number'] as String? ?? '',
-      vehicleType: map['vehicle_type'] as String? ?? 'Vehicle',
+      vehicleType: map['vehicle_type'] as String? ?? tr('Vehicle', 'Gari'),
       vehicleTypeId: map['vehicle_type_id'] as String?,
       vehicleTypeCode: map['vehicle_type_code'] as String?,
       vehicleTypeIconUrl: map['vehicle_type_icon_url'] as String?,

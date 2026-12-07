@@ -10,7 +10,7 @@ import {
   storeIdempotencyKey,
   SupabaseIdempotencyStore,
 } from '../_shared/idempotency.ts';
-import { flutterwaveClient, selcomClient } from '../_shared/provider_factory.ts';
+import { orderReference, paymentGateway, requirePayouts } from '../_shared/payment_gateways.ts';
 import { success } from '../_shared/response.ts';
 import { parseJsonBody, payoutSchema } from '../_shared/validation.ts';
 import type { RequestContext } from '../_shared/types/index.ts';
@@ -92,7 +92,12 @@ export async function handle(
   );
   if (destinationError) throw destinationError;
   if (!destination) throw new ValidationError('Payout has no payout phone number');
-  const profile = { phone: String(destination) };
+  const { data: recipient } = await service
+    .from('profiles')
+    .select('full_name')
+    .eq('id', payout.driver_id)
+    .maybeSingle();
+  const profile = { phone: String(destination), name: recipient?.full_name ?? 'SafeShift driver' };
 
   let providerAccepted = false;
   try {
@@ -104,29 +109,16 @@ export async function handle(
         profile.phone,
         `payout:${payout.id}`,
       )
-      : providerCode === 'selcom'
-      ? await (
-        await selcomClient(ctx.requestId)
-      ).initiatePayout(
-        Number(payout.net_amount),
-        payout.currency_code,
-        profile.phone,
-        `payout:${payout.id}`,
-        'SafeShift driver payout',
-      )
-      : providerCode === 'flutterwave'
-      ? await (
-        await flutterwaveClient(ctx.requestId)
-      ).initiateTransfer(
-        Number(payout.net_amount),
-        payout.currency_code,
-        profile.phone,
-        `payout:${payout.id}`,
-        'SafeShift driver payout',
-      )
-      : (() => {
-        throw new ValidationError(`Payouts are not implemented for ${providerCode}`);
-      })();
+      : await requirePayouts(await paymentGateway(providerCode, ctx.requestId))({
+        amount: Number(payout.net_amount),
+        currency: payout.currency_code,
+        phone: profile.phone,
+        // Alphanumeric, 20 characters, stable per payout so a retry is not
+        // a second transfer.
+        orderReference: orderReference('PO', payout.id),
+        recipientName: profile.name,
+        description: 'SafeShift driver payout',
+      });
 
     providerAccepted = result.status !== 'failed';
     const { error: processingError } = await service

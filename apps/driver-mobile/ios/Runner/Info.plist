@@ -6,6 +6,11 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>sw</string>
+		<string>en</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>safeshift driver</string>
 	<key>CFBundleExecutable</key>
@@ -104,5 +109,9 @@
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>SafeShift uses your location to match nearby jobs and share live trip progress.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>SafeShift uses the camera to take your profile photo and photos of your documents.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SafeShift lets you choose your profile photo and document photos from your library.</string>
 </dict>
 </plist>

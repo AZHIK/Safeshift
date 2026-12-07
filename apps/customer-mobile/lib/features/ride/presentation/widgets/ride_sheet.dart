@@ -34,7 +34,7 @@ int? _totalFor(RideState ride, String? vehicleId) {
 }
 
 String _formatTzs(int? amount) {
-  if (amount == null) return 'Get quote';
+  if (amount == null) return tr('Get quote', 'Pata bei');
   return 'TZS ${_tzs.format(amount)}';
 }
 
@@ -106,10 +106,10 @@ class _IdleSearch extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Karibu back', style: TextStyles.headline),
+        Text(tr('Karibu back', 'Karibu tena'), style: TextStyles.headline),
         const SizedBox(height: 4),
         Text(
-          'Your next move, made easy.',
+          tr('Your next move, made easy.', 'Safari yako ijayo, kwa urahisi.'),
           style: TextStyles.body.copyWith(
             color: context.colors.onSurfaceVariant,
           ),
@@ -118,20 +118,20 @@ class _IdleSearch extends ConsumerWidget {
         _RouteInputs(
           onPickup: () => showAddressSuggestionSheet(
             context: context,
-            title: 'Choose pickup',
-            hintText: 'Search pickup location',
+            title: tr('Choose pickup', 'Chagua mahali pa kuchukua'),
+            hintText: tr('Search pickup location', 'Tafuta mahali pa kuchukua'),
             onSelected: notifier.setPickup,
           ),
           onDestination: () => showAddressSuggestionSheet(
             context: context,
-            title: 'Where to?',
-            hintText: 'Search destination',
+            title: tr('Where to?', 'Unaenda wapi?'),
+            hintText: tr('Search destination', 'Tafuta unakoenda'),
             onSelected: notifier.setDestination,
           ),
         ),
         const SizedBox(height: 12),
         Text(
-          'Saved places',
+          tr('Saved places', 'Maeneo yaliyohifadhiwa'),
           style: TextStyles.caption.copyWith(
             color: context.colors.onSurfaceVariant,
             fontWeight: FontWeight.w700,
@@ -145,14 +145,20 @@ class _IdleSearch extends ConsumerWidget {
             child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
           ),
           error: (_, _) => Text(
-            'Could not load saved places.',
+            tr(
+              'Could not load saved places.',
+              'Imeshindikana kupakia maeneo yaliyohifadhiwa.',
+            ),
             style: TextStyles.caption.copyWith(
               color: context.colors.onSurfaceVariant,
             ),
           ),
           data: (places) => places.isEmpty
               ? Text(
-                  'Save addresses in your profile to use them here.',
+                  tr(
+                    'Save addresses in your profile to use them here.',
+                    'Hifadhi anwani kwenye wasifu wako ili uzitumie hapa.',
+                  ),
                   style: TextStyles.caption.copyWith(
                     color: context.colors.onSurfaceVariant,
                   ),
@@ -178,7 +184,7 @@ class _IdleSearch extends ConsumerWidget {
         if (ride.hasRoute) ...[
           const SizedBox(height: 14),
           PrimaryButton(
-            label: 'See vehicles',
+            label: tr('See vehicles', 'Tazama magari'),
             icon: Icons.arrow_forward_rounded,
             onPressed: () => notifier.backToRoute(),
           ),
@@ -232,26 +238,31 @@ class _RouteAndVehicles extends ConsumerWidget {
         _RouteInputs(
           onPickup: () => showAddressSuggestionSheet(
             context: context,
-            title: 'Choose pickup',
-            hintText: 'Search pickup location',
+            title: tr('Choose pickup', 'Chagua mahali pa kuchukua'),
+            hintText: tr('Search pickup location', 'Tafuta mahali pa kuchukua'),
             onSelected: notifier.setPickup,
           ),
           onDestination: () => showAddressSuggestionSheet(
             context: context,
-            title: 'Where to?',
-            hintText: 'Search destination',
+            title: tr('Where to?', 'Unaenda wapi?'),
+            hintText: tr('Search destination', 'Tafuta unakoenda'),
             onSelected: notifier.setDestination,
           ),
           showSwap: true,
         ),
+        const SizedBox(height: 8),
+        const _StopsEditor(),
         const SizedBox(height: 14),
         Text(
-          'What are you moving?',
+          tr('What are you moving?', 'Unahamisha nini?'),
           style: TextStyles.title.copyWith(fontSize: 15),
         ),
         const SizedBox(height: 2),
         Text(
-          'Cargo type + parcel details help us size the vehicle.',
+          tr(
+            'Cargo type + parcel details help us size the vehicle.',
+            'Aina ya mzigo + maelezo yake hutusaidia kuchagua ukubwa wa gari.',
+          ),
           style: TextStyles.caption.copyWith(
             color: context.colors.onSurfaceVariant,
           ),
@@ -263,7 +274,10 @@ class _RouteAndVehicles extends ConsumerWidget {
             child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
           ),
           error: (_, _) => Text(
-            'Could not load cargo types.',
+            tr(
+              'Could not load cargo types.',
+              'Imeshindikana kupakia aina za mizigo.',
+            ),
             style: TextStyles.caption.copyWith(
               color: context.colors.onSurfaceVariant,
             ),
@@ -322,8 +336,10 @@ class _RouteAndVehicles extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Describe your parcel (value + at least one photo) to see '
-                    'vehicles and a price.',
+                    tr(
+                      'Describe your parcel (value + at least one photo) to see vehicles and a price.',
+                      'Eleza mzigo wako (thamani + angalau picha moja) kuona magari na bei.',
+                    ),
                     style: TextStyles.caption.copyWith(
                       color: context.colors.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
@@ -337,7 +353,7 @@ class _RouteAndVehicles extends ConsumerWidget {
           Row(
             children: [
               Text(
-                'Choose a vehicle',
+                tr('Choose a vehicle', 'Chagua gari'),
                 style: TextStyles.title.copyWith(fontSize: 15),
               ),
               const Spacer(),
@@ -346,7 +362,10 @@ class _RouteAndVehicles extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Sized from your route + parcel above.',
+            tr(
+              'Sized from your route + parcel above.',
+              'Imekadiriwa kutokana na njia yako + mzigo hapo juu.',
+            ),
             style: TextStyles.caption.copyWith(
               color: context.colors.onSurfaceVariant,
             ),
@@ -358,7 +377,10 @@ class _RouteAndVehicles extends ConsumerWidget {
               child: Center(child: CircularProgressIndicator()),
             ),
             error: (e, _) => Text(
-              'Could not load vehicle types.',
+              tr(
+                'Could not load vehicle types.',
+                'Imeshindikana kupakia aina za magari.',
+              ),
               style: TextStyles.caption.copyWith(color: context.colors.error),
             ),
             data: (vehicles) {
@@ -410,6 +432,8 @@ class _RouteAndVehicles extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 12),
+          const _ExtrasCard(),
+          const SizedBox(height: 12),
           // Quote preview (shown once the parcel is described).
           InfoCard(
             selected: true,
@@ -427,7 +451,10 @@ class _RouteAndVehicles extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        '${ride.distanceKm.toStringAsFixed(1)} km · ${ride.durationMin} min',
+                        tr(
+                          '${ride.distanceKm.toStringAsFixed(1)} km · ${ride.durationMin} min',
+                          'km ${ride.distanceKm.toStringAsFixed(1)} · dakika ${ride.durationMin}',
+                        ),
                         style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -487,6 +514,8 @@ class _RouteAndVehicles extends ConsumerWidget {
                                   : ride.parcelDescription!.trim(),
                             if (ride.parcelWeightKg != null)
                               '${ride.parcelWeightKg!.toStringAsFixed(ride.parcelWeightKg! % 1 == 0 ? 0 : 1)} kg',
+                            if (ride.parcelVolumeM3 != null)
+                              '${ride.parcelVolumeM3!.toStringAsFixed(ride.parcelVolumeM3! % 1 == 0 ? 0 : 1)} m³',
                             if (ride.parcelValueTzs != null)
                               'TZS ${_tzs.format(ride.parcelValueTzs!)}',
                             if (ride.parcelPhotoPaths.isNotEmpty)
@@ -503,6 +532,7 @@ class _RouteAndVehicles extends ConsumerWidget {
                     ],
                   ),
                 ],
+                if (ride.quote != null) _QuoteExtras(quote: ride.quote!),
               ],
             ),
           ),
@@ -540,8 +570,10 @@ class _RouteAndVehicles extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              'No ${ride.vehicleClass!.name} drivers are near your pickup '
-              'right now. Schedule it for later or choose another vehicle.',
+              tr(
+                'No ${ride.vehicleClass!.name} drivers are near your pickup right now. Schedule it for later or choose another vehicle.',
+                'Hakuna madereva wa ${ride.vehicleClass!.name} karibu na mahali pa kuchukua kwa sasa. Panga baadaye au chagua gari lingine.',
+              ),
               style: TextStyles.caption.copyWith(
                 color: context.colors.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -550,10 +582,13 @@ class _RouteAndVehicles extends ConsumerWidget {
           ),
         PrimaryButton(
           label: mustSchedule
-              ? 'Schedule this move'
+              ? tr('Schedule this move', 'Panga safari hii')
               : total == null
-              ? 'Confirm Move'
-              : 'Confirm Move · TZS ${_tzs.format(total)}',
+              ? tr('Confirm Move', 'Thibitisha Safari')
+              : tr(
+                  'Confirm Move · TZS ${_tzs.format(total)}',
+                  'Thibitisha Safari · TZS ${_tzs.format(total)}',
+                ),
           icon: mustSchedule ? Icons.schedule_rounded : Icons.bolt_rounded,
           isLoading: ride.isSubmitting || ride.isQuoting,
           onPressed:
@@ -573,7 +608,10 @@ class _RouteAndVehicles extends ConsumerWidget {
         const SizedBox(height: 4),
         Center(
           child: Text(
-            'Final price may adjust if cargo changes',
+            tr(
+              'Final price may adjust if cargo changes',
+              'Bei ya mwisho inaweza kubadilika mzigo ukibadilika',
+            ),
             style: TextStyles.caption.copyWith(
               color: context.colors.onSurfaceVariant,
             ),
@@ -614,7 +652,10 @@ class _PaymentTile extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Payment · mock, no charge',
+                    tr(
+                      'Payment · mock, no charge',
+                      'Malipo · majaribio, hakuna malipo',
+                    ),
                     style: TextStyle(
                       fontSize: 10,
                       color: context.colors.onSurfaceVariant,
@@ -643,7 +684,7 @@ class _PaymentTile extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          'Change',
+                          tr('Change', 'Badilisha'),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -715,13 +756,13 @@ class _RouteInputs extends ConsumerWidget {
             child: Column(
               children: [
                 _InputRow(
-                  hint: 'Pickup location',
+                  hint: tr('Pickup location', 'Mahali pa kuchukua'),
                   value: ride.pickup?.name,
                   onTap: onPickup,
                 ),
                 const Divider(height: 12),
                 _InputRow(
-                  hint: 'Where to?',
+                  hint: tr('Where to?', 'Unaenda wapi?'),
                   value: ride.destination?.name,
                   onTap: onDestination,
                 ),
@@ -961,7 +1002,9 @@ class _VehicleTile extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    selected ? 'Selected' : vehicle.capacityLabel,
+                    selected
+                        ? tr('Selected', 'Imechaguliwa')
+                        : vehicle.capacityLabel,
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
@@ -992,18 +1035,21 @@ class _AvailabilityLine extends StatelessWidget {
     final (label, icon, tone) = switch (availability.status) {
       VehicleAvailabilityStatus.available => (
         availability.etaMin == null
-            ? 'Drivers nearby'
-            : '≈ ${availability.etaMin} min away',
+            ? tr('Drivers nearby', 'Madereva wako karibu')
+            : tr(
+                '≈ ${availability.etaMin} min away',
+                '≈ dakika ${availability.etaMin}',
+              ),
         Icons.bolt_rounded,
         context.colors.secondary,
       ),
       VehicleAvailabilityStatus.limited => (
-        'Busy · may take longer',
+        tr('Busy · may take longer', 'Shughuli nyingi · inaweza kuchukua muda'),
         Icons.hourglass_bottom_rounded,
         context.colors.tertiary,
       ),
       VehicleAvailabilityStatus.none => (
-        'None nearby now · schedule',
+        tr('None nearby now · schedule', 'Hakuna karibu sasa · panga'),
         Icons.schedule_rounded,
         context.colors.onSurfaceVariant,
       ),
@@ -1055,7 +1101,10 @@ class _ParcelCard extends ConsumerWidget {
             if (ride.parcelPhotoPaths.isNotEmpty)
               '${ride.parcelPhotoPaths.length} photo${ride.parcelPhotoPaths.length > 1 ? 's' : ''}',
           ].join(' · ')
-        : 'Photos, weight & approx. value — helps driver prepare';
+        : tr(
+            'Photos, weight & approx. value — helps driver prepare',
+            'Picha, uzito na thamani ya takriban — humsaidia dereva kujiandaa',
+          );
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
@@ -1083,10 +1132,10 @@ class _ParcelCard extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Describe your parcel',
-                          style: TextStyle(
+                          tr('Describe your parcel', 'Eleza mzigo wako'),
+                          style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 12,
                           ),
@@ -1190,7 +1239,7 @@ class _SchedulePill extends ConsumerWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.bolt_rounded),
-              title: const Text('Now'),
+              title: Text(tr('Now', 'Sasa')),
               trailing: current == null
                   ? Icon(Icons.check_rounded, color: context.colors.primary)
                   : null,
@@ -1198,20 +1247,22 @@ class _SchedulePill extends ConsumerWidget {
             ),
             ListTile(
               leading: const Icon(Icons.schedule_rounded),
-              title: const Text('In 1 hour'),
+              title: Text(tr('In 1 hour', 'Baada ya saa 1')),
               onTap: () => Navigator.pop(context, 'hour'),
             ),
             ListTile(
               leading: const Icon(Icons.calendar_month_rounded),
               title: Text(
-                current == null ? 'Choose date & time' : 'Change date & time',
+                current == null
+                    ? tr('Choose date & time', 'Chagua tarehe na muda')
+                    : tr('Change date & time', 'Badilisha tarehe na muda'),
               ),
               onTap: () => Navigator.pop(context, 'pick'),
             ),
             if (current != null)
               ListTile(
                 leading: const Icon(Icons.close_rounded),
-                title: const Text('Clear schedule'),
+                title: Text(tr('Clear schedule', 'Futa ratiba')),
                 onTap: () => Navigator.pop(context, 'clear'),
               ),
           ],
@@ -1236,13 +1287,13 @@ class _SchedulePill extends ConsumerWidget {
           initialDate: initial,
           firstDate: DateUtils.dateOnly(now),
           lastDate: DateUtils.dateOnly(now.add(const Duration(days: 60))),
-          helpText: 'Pickup date',
+          helpText: tr('Pickup date', 'Tarehe ya kuchukua'),
         );
         if (date == null || !context.mounted) return;
         final time = await showTimePicker(
           context: context,
           initialTime: TimeOfDay.fromDateTime(initial),
-          helpText: 'Pickup time',
+          helpText: tr('Pickup time', 'Muda wa kuchukua'),
         );
         if (time == null || !context.mounted) return;
         final at = DateTime(
@@ -1254,8 +1305,13 @@ class _SchedulePill extends ConsumerWidget {
         );
         if (at.isBefore(DateTime.now())) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Choose a pickup time in the future.'),
+            SnackBar(
+              content: Text(
+                tr(
+                  'Choose a pickup time in the future.',
+                  'Chagua muda wa kuchukua ulio mbele.',
+                ),
+              ),
             ),
           );
           return;
@@ -1343,14 +1399,22 @@ class _SearchingViewState extends ConsumerState<_SearchingView>
         ),
         const SizedBox(height: 8),
         Text(
-          scheduledLater ? 'Move scheduled' : 'Finding nearby drivers…',
+          scheduledLater
+              ? tr('Move scheduled', 'Safari imepangwa')
+              : tr('Finding nearby drivers…', 'Inatafuta madereva wa karibu…'),
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 4),
         Text(
           scheduledLater
-              ? 'We will start searching 45 minutes before pickup'
-              : 'Looking for verified vehicles near your pickup',
+              ? tr(
+                  'We will start searching 45 minutes before pickup',
+                  'Tutaanza kutafuta dakika 45 kabla ya kuchukua',
+                )
+              : tr(
+                  'Looking for verified vehicles near your pickup',
+                  'Inatafuta magari yaliyothibitishwa karibu na mahali pa kuchukua',
+                ),
           textAlign: TextAlign.center,
           style: TextStyles.body.copyWith(
             color: context.colors.onSurfaceVariant,
@@ -1361,7 +1425,7 @@ class _SearchingViewState extends ConsumerState<_SearchingView>
           const LinearProgressIndicator(minHeight: 3),
           const SizedBox(height: 4),
           Text(
-            'Uploading parcel photos…',
+            tr('Uploading parcel photos…', 'Inapakia picha za mzigo…'),
             style: TextStyles.caption.copyWith(
               color: context.colors.onSurfaceVariant,
             ),
@@ -1383,7 +1447,7 @@ class _SearchingViewState extends ConsumerState<_SearchingView>
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Available now',
+                tr('Available now', 'Inapatikana sasa'),
                 style: TextStyles.caption.copyWith(
                   fontWeight: FontWeight.w800,
                   color: context.colors.onSurface,
@@ -1401,7 +1465,7 @@ class _SearchingViewState extends ConsumerState<_SearchingView>
           if (!scheduledLater) ...[
             const SizedBox(height: 8),
             PrimaryButton(
-              label: 'Try again',
+              label: tr('Try again', 'Jaribu tena'),
               icon: Icons.refresh_rounded,
               isLoading: ride.isSubmitting,
               onPressed: () => ref.read(rideProvider.notifier).retryDispatch(),
@@ -1417,7 +1481,7 @@ class _SearchingViewState extends ConsumerState<_SearchingView>
               borderRadius: BorderRadius.circular(16),
             ),
           ),
-          child: const Text('Cancel request'),
+          child: Text(tr('Cancel request', 'Ghairi ombi')),
         ),
       ],
     );
@@ -1433,20 +1497,23 @@ extension on _SearchingViewState {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Switch to ${vehicle.name}?'),
+        title: Text(
+          tr('Switch to ${vehicle.name}?', 'Badili kwenda ${vehicle.name}?'),
+        ),
         content: Text(
-          'We will cancel the ${current?.name ?? 'current'} request at no '
-          'charge and look for a ${vehicle.name} instead. The price will be '
-          'recalculated for the new vehicle.',
+          tr(
+            'We will cancel the ${current?.name ?? 'current'} request at no charge and look for a ${vehicle.name} instead. The price will be recalculated for the new vehicle.',
+            'Tutaghairi ombi la ${current?.name ?? 'sasa'} bila malipo na kutafuta ${vehicle.name} badala yake. Bei itakokotolewa upya kwa gari jipya.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep waiting'),
+            child: Text(tr('Keep waiting', 'Endelea kusubiri')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Switch'),
+            child: Text(tr('Switch', 'Badili')),
           ),
         ],
       ),
@@ -1473,7 +1540,10 @@ class _AlternativeVehicleTile extends StatelessWidget {
     final drivers = option.driverCount;
     final subtitle = [
       if (vehicle.capacityLabel.isNotEmpty) vehicle.capacityLabel,
-      '$drivers driver${drivers == 1 ? '' : 's'} nearby',
+      tr(
+        '$drivers driver${drivers == 1 ? '' : 's'} nearby',
+        'Madereva $drivers wako karibu',
+      ),
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -1521,7 +1591,7 @@ class _AlternativeVehicleTile extends StatelessWidget {
                 ),
               ),
               Text(
-                'Switch',
+                tr('Switch', 'Badili'),
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 12,
@@ -1542,17 +1612,30 @@ class _TrackingView extends ConsumerWidget {
   const _TrackingView({super.key});
 
   static String _statusLabel(String? status) => switch (status) {
-    'accepted' || 'heading_to_pickup' => 'Driver on the way',
-    'arrived' => 'Driver has arrived at pickup',
-    'cargo_verified' => 'Driver verified the cargo',
-    'loading' => 'Loading your goods',
-    'in_transit' => 'On the way to the destination',
-    'arrived_destination' => 'Driver has arrived at the destination',
-    'delivered' => 'Delivery confirmed',
-    'completed' => 'Move completed',
-    'cancelled' => 'Move cancelled',
-    'disputed' => 'Move under review',
-    _ => 'Driver assigned',
+    'accepted' ||
+    'heading_to_pickup' => tr('Driver on the way', 'Dereva yuko njiani'),
+    'arrived' => tr(
+      'Driver has arrived at pickup',
+      'Dereva amefika mahali pa kuchukua',
+    ),
+    'cargo_verified' => tr(
+      'Driver verified the cargo',
+      'Dereva amethibitisha mzigo',
+    ),
+    'loading' => tr('Loading your goods', 'Inapakia mizigo yako'),
+    'in_transit' => tr(
+      'On the way to the destination',
+      'Njiani kuelekea unakoenda',
+    ),
+    'arrived_destination' => tr(
+      'Driver has arrived at the destination',
+      'Dereva amefika unakoenda',
+    ),
+    'delivered' => tr('Delivery confirmed', 'Kufikishwa kumethibitishwa'),
+    'completed' => tr('Move completed', 'Safari imekamilika'),
+    'cancelled' => tr('Move cancelled', 'Safari imeghairiwa'),
+    'disputed' => tr('Move under review', 'Safari inakaguliwa'),
+    _ => tr('Driver assigned', 'Dereva amepangiwa'),
   };
 
   /// Live ETA for the leg in progress, or the booked trip figures.
@@ -1560,23 +1643,39 @@ class _TrackingView extends ConsumerWidget {
     final eta = ride.liveEtaMin;
     final km = ride.liveRemainingKm;
     if (eta != null && km != null) {
-      final minutes = eta <= 1 ? 'under a minute' : '$eta min';
+      final minutes = eta <= 1
+          ? tr('under a minute', 'chini ya dakika moja')
+          : '$eta min';
       return switch (ride.jobStatus) {
-        'in_transit' => '$minutes to drop-off · ${km.toStringAsFixed(1)} km',
-        _ => 'Arrives in $minutes · ${km.toStringAsFixed(1)} km',
+        'in_transit' => tr(
+          '$minutes to drop-off · ${km.toStringAsFixed(1)} km',
+          '$minutes hadi kufikisha · km ${km.toStringAsFixed(1)}',
+        ),
+        _ => tr(
+          'Arrives in $minutes · ${km.toStringAsFixed(1)} km',
+          'Anafika baada ya $minutes · km ${km.toStringAsFixed(1)}',
+        ),
       };
     }
-    return '${ride.distanceKm.toStringAsFixed(1)} km · ${ride.durationMin} min';
+    return tr(
+      '${ride.distanceKm.toStringAsFixed(1)} km · ${ride.durationMin} min',
+      'km ${ride.distanceKm.toStringAsFixed(1)} · dakika ${ride.durationMin}',
+    );
   }
 
   /// Shown under the driver when their position has gone quiet.
   static String? _locationNote(RideState ride) {
-    if (!ride.driverLocationFresh) return 'Location updating…';
+    if (!ride.driverLocationFresh) {
+      return tr('Location updating…', 'Mahali panasasishwa…');
+    }
     final at = ride.driverLocationUpdatedAt;
     if (at == null) return null;
     final age = DateTime.now().difference(at.toLocal());
     if (age < const Duration(seconds: 90)) return null;
-    return 'Location last updated ${age.inMinutes} min ago';
+    return tr(
+      'Location last updated ${age.inMinutes} min ago',
+      'Mahali palisasishwa dakika ${age.inMinutes} zilizopita',
+    );
   }
 
   static double _statusProgress(String? status) => switch (status) {
@@ -1673,7 +1772,10 @@ class _TrackingView extends ConsumerWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Scheduled for ${ride.scheduledLabel}',
+                  tr(
+                    'Scheduled for ${ride.scheduledLabel}',
+                    'Imepangwa ${ride.scheduledLabel}',
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyles.caption.copyWith(
@@ -1727,7 +1829,8 @@ class _TrackingView extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            driver?.name ?? 'SafeShift driver',
+                            driver?.name ??
+                                tr('SafeShift driver', 'Dereva wa SafeShift'),
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 13,
@@ -1769,7 +1872,10 @@ class _TrackingView extends ConsumerWidget {
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            'Paying with ${ride.paymentMethod.name}',
+                            tr(
+                              'Paying with ${ride.paymentMethod.name}',
+                              'Unalipa kwa ${ride.paymentMethod.name}',
+                            ),
                             style: TextStyles.caption.copyWith(
                               color: context.colors.onSurfaceVariant,
                               fontWeight: FontWeight.w600,
@@ -1783,7 +1889,14 @@ class _TrackingView extends ConsumerWidget {
               ),
               IconButton.filled(
                 onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Calling is not available yet')),
+                  SnackBar(
+                    content: Text(
+                      tr(
+                        'Calling is not available yet',
+                        'Kupiga simu bado hakupatikani',
+                      ),
+                    ),
+                  ),
                 ),
                 icon: const Icon(Icons.call_rounded, size: 20),
                 style: IconButton.styleFrom(
@@ -1802,7 +1915,7 @@ class _TrackingView extends ConsumerWidget {
                     ? null
                     : () => shareTrip(context, ref, ride.jobId!),
                 icon: const Icon(Icons.share_outlined, size: 18),
-                label: const Text('Share'),
+                label: Text(tr('Share', 'Shiriki')),
               ),
             ),
             const SizedBox(width: 8),
@@ -1832,7 +1945,7 @@ class _TrackingView extends ConsumerWidget {
                   ? null
                   : () => _confirmCancelMove(context, ref),
               child: Text(
-                'Cancel move',
+                tr('Cancel move', 'Ghairi safari'),
                 style: TextStyle(color: context.colors.error),
               ),
             ),
@@ -1848,9 +1961,10 @@ class _TrackingView extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'We texted the delivery code and tracking link to '
-                    '${ride.recipientName ?? 'the recipient'} '
-                    '(${ride.recipientPhone}).',
+                    tr(
+                      'We texted the delivery code and tracking link to ${ride.recipientName ?? 'the recipient'} (${ride.recipientPhone}).',
+                      'Tumemtumia ${ride.recipientName ?? 'mpokeaji'} (${ride.recipientPhone}) SMS yenye msimbo wa kufikisha na kiungo cha kufuatilia.',
+                    ),
                     style: TextStyles.caption.copyWith(
                       color: context.colors.onSurfaceVariant,
                     ),
@@ -1862,7 +1976,7 @@ class _TrackingView extends ConsumerWidget {
                       : () => ref
                             .read(rideProvider.notifier)
                             .resendDeliveryCode(),
-                  child: const Text('Resend'),
+                  child: Text(tr('Resend', 'Tuma tena')),
                 ),
               ],
             ),
@@ -1877,7 +1991,10 @@ class _TrackingView extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Give this delivery code to your driver',
+                    tr(
+                      'Give this delivery code to your driver',
+                      'Mpe dereva wako msimbo huu wa kufikisha',
+                    ),
                     style: TextStyles.caption.copyWith(
                       color: context.colors.onSurfaceVariant,
                     ),
@@ -1898,10 +2015,10 @@ class _TrackingView extends ConsumerWidget {
         const SizedBox(height: 10),
         PrimaryButton(
           label: ride.jobStatus == 'completed'
-              ? 'Finish'
+              ? tr('Finish', 'Maliza')
               : ride.jobStatus == 'delivered'
-              ? 'Delivery confirmed'
-              : 'Confirm delivery',
+              ? tr('Delivery confirmed', 'Kufikishwa kumethibitishwa')
+              : tr('Confirm delivery', 'Thibitisha kufikishwa'),
           icon: Icons.check_rounded,
           isLoading: ride.isSubmitting,
           onPressed: switch (ride.jobStatus) {
@@ -1934,8 +2051,13 @@ Future<void> _confirmCancelMove(BuildContext context, WidgetRef ref) async {
     preview = await notifier.cancellationPreview();
   } catch (_) {
     messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Could not check the cancellation fee. Try again.'),
+      SnackBar(
+        content: Text(
+          tr(
+            'Could not check the cancellation fee. Try again.',
+            'Imeshindikana kuangalia ada ya kughairi. Jaribu tena.',
+          ),
+        ),
       ),
     );
     return;
@@ -1945,7 +2067,11 @@ Future<void> _confirmCancelMove(BuildContext context, WidgetRef ref) async {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          preview.message ?? 'This move can no longer be cancelled in the app.',
+          preview.message ??
+              tr(
+                'This move can no longer be cancelled in the app.',
+                'Safari hii haiwezi tena kughairiwa kwenye programu.',
+              ),
         ),
       ),
     );
@@ -1954,28 +2080,39 @@ Future<void> _confirmCancelMove(BuildContext context, WidgetRef ref) async {
   final fee = preview.fee.round();
   final freeUntil = preview.freeUntil?.toLocal();
   final body = fee > 0
-      ? 'Your driver is already assigned, so a cancellation fee of '
-            '${preview.currencyCode} ${_tzs.format(fee)} applies.'
+      ? tr(
+          'Your driver is already assigned, so a cancellation fee of ${preview.currencyCode} ${_tzs.format(fee)} applies.',
+          'Dereva wako ameshapangiwa, kwa hiyo ada ya kughairi ya ${preview.currencyCode} ${_tzs.format(fee)} itatozwa.',
+        )
       : freeUntil != null
-      ? 'You can cancel for free until '
-            '${DateFormat('h:mm a').format(freeUntil)}.'
-      : 'You can cancel this move for free.';
+      ? tr(
+          'You can cancel for free until ${DateFormat('h:mm a').format(freeUntil)}.',
+          'Unaweza kughairi bure hadi ${DateFormat('h:mm a').format(freeUntil)}.',
+        )
+      : tr(
+          'You can cancel this move for free.',
+          'Unaweza kughairi safari hii bure.',
+        );
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Cancel this move?'),
+      title: Text(tr('Cancel this move?', 'Ghairi safari hii?')),
       content: Text(body),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: const Text('Keep move'),
+          child: Text(tr('Keep move', 'Endelea na safari')),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(dialogContext).colorScheme.error,
           ),
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text(fee > 0 ? 'Cancel and pay fee' : 'Cancel move'),
+          child: Text(
+            fee > 0
+                ? tr('Cancel and pay fee', 'Ghairi na ulipe ada')
+                : tr('Cancel move', 'Ghairi safari'),
+          ),
         ),
       ],
     ),
@@ -2032,10 +2169,14 @@ class _PickupWaitBannerState extends State<_PickupWaitBanner> {
           Expanded(
             child: Text(
               over
-                  ? 'Your driver has waited the full free time. Please meet '
-                        'them now, or they may cancel the move.'
-                  : 'Your driver is waiting at the pickup. Free waiting '
-                        'ends in $mm:$ss.',
+                  ? tr(
+                      'Free waiting is over. Each extra minute is now added to your fare, and the driver may cancel the move. Please meet them now.',
+                      'Muda wa kusubiri bure umeisha. Kila dakika ya ziada sasa inaongezwa kwenye nauli yako, na dereva anaweza kughairi safari. Tafadhali mfikie sasa.',
+                    )
+                  : tr(
+                      'Your driver is waiting at the pickup. Free waiting ends in $mm:$ss, then waiting is charged per minute.',
+                      'Dereva wako anasubiri mahali pa kuchukua. Kusubiri bure kunaisha baada ya $mm:$ss, kisha kusubiri kunatozwa kwa kila dakika.',
+                    ),
               style: TextStyles.caption.copyWith(
                 color: context.colors.onSurface,
                 fontWeight: FontWeight.w600,
@@ -2072,15 +2213,21 @@ class _RecipientCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Who receives it?',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                  Text(
+                    tr('Who receives it?', 'Nani atapokea?'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     has
                         ? '${ride.recipientName} · ${ride.recipientPhone}'
-                        : "You. Tap if someone else will receive it.",
+                        : tr(
+                            'You. Tap if someone else will receive it.',
+                            'Wewe. Gusa kama mtu mwingine atapokea.',
+                          ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyles.caption.copyWith(
@@ -2190,9 +2337,15 @@ class _RecipientDialogState extends State<_RecipientDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Who receives it?', style: TextStyles.title),
                         Text(
-                          'Gets a tracking link and the delivery code by SMS',
+                          tr('Who receives it?', 'Nani atapokea?'),
+                          style: TextStyles.title,
+                        ),
+                        Text(
+                          tr(
+                            'Gets a tracking link and the delivery code by SMS',
+                            'Atapata kiungo cha kufuatilia na msimbo wa kufikisha kwa SMS',
+                          ),
                           style: TextStyle(
                             fontSize: 11,
                             color: context.colors.onSurfaceVariant,
@@ -2217,21 +2370,21 @@ class _RecipientDialogState extends State<_RecipientDialog> {
                       controller: _name,
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Recipient name',
-                        prefixIcon: Icon(Icons.person_outline_rounded),
+                      decoration: InputDecoration(
+                        labelText: tr('Recipient name', 'Jina la mpokeaji'),
+                        prefixIcon: const Icon(Icons.person_outline_rounded),
                       ),
                       onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: 12),
                     PhoneNumberField(
                       controller: _phone,
-                      label: 'Recipient mobile',
+                      label: tr('Recipient mobile', 'Simu ya mpokeaji'),
                       onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: 20),
                     PrimaryButton(
-                      label: 'Save recipient',
+                      label: tr('Save recipient', 'Hifadhi mpokeaji'),
                       icon: Icons.check_rounded,
                       onPressed: valid
                           ? () => Navigator.of(context).pop((
@@ -2244,7 +2397,9 @@ class _RecipientDialogState extends State<_RecipientDialog> {
                     TextButton(
                       onPressed: () =>
                           Navigator.of(context).pop((name: '', phone: '')),
-                      child: const Text("I'm receiving it myself"),
+                      child: Text(
+                        tr('I\'m receiving it myself', 'Nitapokea mwenyewe'),
+                      ),
                     ),
                   ],
                 ),
@@ -2278,9 +2433,9 @@ class _DoneView extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 10),
-        const Text(
-          'Delivered',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+        Text(
+          tr('Delivered', 'Imefikishwa'),
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
         ),
         Text(
           '${ride.pickup?.name ?? ride.pickupAddress ?? ''} to ${ride.destination?.name ?? ride.destinationAddress ?? ''}',
@@ -2295,10 +2450,334 @@ class _DoneView extends ConsumerWidget {
         ],
         const SizedBox(height: 12),
         PrimaryButton(
-          label: 'Book another move',
+          label: tr('Book another move', 'Agiza safari nyingine'),
           onPressed: () => ref.read(rideProvider.notifier).reset(),
         ),
       ],
+    );
+  }
+}
+
+/// Extra stops between pickup and destination. Each one adds the plan's
+/// extra-stop fee and its route distance to the price.
+class _StopsEditor extends ConsumerWidget {
+  const _StopsEditor();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ride = ref.watch(rideProvider);
+    final notifier = ref.read(rideProvider.notifier);
+    final canAdd = ride.stops.length < RideNotifier.maxStops;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (index, stop) in ride.stops.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: InfoCard(
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 11,
+                    backgroundColor: context.colors.secondaryContainer,
+                    child: Text(
+                      '${index + 1}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      stop.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: tr('Remove stop', 'Ondoa kituo'),
+                    onPressed: () => notifier.removeStop(index),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (canAdd)
+          TextButton.icon(
+            onPressed: () => showAddressSuggestionSheet(
+              context: context,
+              title: tr('Add a stop', 'Ongeza kituo'),
+              hintText: tr('Search stop location', 'Tafuta mahali pa kituo'),
+              onSelected: notifier.addStop,
+            ),
+            icon: const Icon(Icons.add_location_alt_rounded, size: 20),
+            label: Text(
+              ride.stops.isEmpty
+                  ? tr('Add a stop on the way', 'Ongeza kituo njiani')
+                  : tr('Add another stop', 'Ongeza kituo kingine'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Optional services that change the price: loading help, equipment and a
+/// promo code.
+class _ExtrasCard extends ConsumerWidget {
+  const _ExtrasCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ride = ref.watch(rideProvider);
+    final notifier = ref.read(rideProvider.notifier);
+    final equipmentAsync = ref.watch(rideEquipmentProvider);
+    final captionStyle = TextStyles.caption.copyWith(
+      color: context.colors.onSurfaceVariant,
+    );
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Extras', 'Huduma za ziada'),
+            style: TextStyles.title.copyWith(fontSize: 15),
+          ),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: ride.loadingHelp,
+            onChanged: notifier.setLoadingHelp,
+            title: Text(tr('Driver helps load', 'Dereva asaidie kupakia')),
+            subtitle: Text(
+              tr('At the pickup', 'Mahali pa kuchukua'),
+              style: captionStyle,
+            ),
+          ),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: ride.unloadingHelp,
+            onChanged: notifier.setUnloadingHelp,
+            title: Text(tr('Driver helps unload', 'Dereva asaidie kushusha')),
+            subtitle: Text(
+              tr('At the destination', 'Unakoenda'),
+              style: captionStyle,
+            ),
+          ),
+          equipmentAsync.maybeWhen(
+            data: (equipment) => equipment.isEmpty
+                ? const SizedBox.shrink()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 6),
+                      Text(
+                        tr('Equipment needed', 'Vifaa vinavyohitajika'),
+                        style: TextStyles.caption.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          for (final item in equipment)
+                            FilterChip(
+                              label: Text(item.name),
+                              tooltip: item.description,
+                              selected: ride.equipmentIds.contains(item.id),
+                              onSelected: (_) =>
+                                  notifier.toggleEquipment(item.id),
+                            ),
+                        ],
+                      ),
+                      if (ride.equipmentIds.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            tr(
+                              'Only drivers whose vehicle carries this will be offered your move.',
+                              'Ni madereva tu ambao magari yao yana vifaa hivi watakaopewa safari yako.',
+                            ),
+                            style: captionStyle,
+                          ),
+                        ),
+                    ],
+                  ),
+            orElse: () => const SizedBox.shrink(),
+          ),
+          const SizedBox(height: 10),
+          const _PromoField(),
+        ],
+      ),
+    );
+  }
+}
+
+class _PromoField extends ConsumerStatefulWidget {
+  const _PromoField();
+
+  @override
+  ConsumerState<_PromoField> createState() => _PromoFieldState();
+}
+
+class _PromoFieldState extends ConsumerState<_PromoField> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ride = ref.watch(rideProvider);
+    final notifier = ref.read(rideProvider.notifier);
+    final applied = ride.promoCode;
+    final captionStyle = TextStyles.caption.copyWith(
+      color: context.colors.onSurfaceVariant,
+    );
+    if (applied != null) {
+      final discount = ride.quote?.promoDiscount ?? 0;
+      return Row(
+        children: [
+          Icon(
+            Icons.local_offer_rounded,
+            size: 18,
+            color: context.colors.primary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              discount > 0
+                  ? tr(
+                      '$applied · −TZS ${_tzs.format(discount.round())}',
+                      '$applied · −TZS ${_tzs.format(discount.round())}',
+                    )
+                  : applied,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              _controller.clear();
+              notifier.removePromoCode();
+            },
+            child: Text(tr('Remove', 'Ondoa')),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _controller,
+                textCapitalization: TextCapitalization.characters,
+                textInputAction: TextInputAction.done,
+                onSubmitted: notifier.applyPromoCode,
+                decoration: InputDecoration(
+                  hintText: tr('Promo code', 'Msimbo wa punguzo'),
+                  prefixIcon: const Icon(Icons.local_offer_outlined, size: 18),
+                  isDense: true,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: () => notifier.applyPromoCode(_controller.text),
+              child: Text(tr('Apply', 'Tumia')),
+            ),
+          ],
+        ),
+        if (ride.promoError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              ride.promoError!,
+              style: captionStyle.copyWith(color: context.colors.error),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The parts of the quote the customer chose: stops, help, equipment, promo.
+class _QuoteExtras extends StatelessWidget {
+  const _QuoteExtras({required this.quote});
+
+  final QuoteSnapshot quote;
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = <(String, double)>[
+      if (quote.multiStopCharge > 0)
+        (tr('Extra stops', 'Vituo vya ziada'), quote.multiStopCharge),
+      if (quote.loadingCharge > 0)
+        (tr('Loading help', 'Msaada wa kupakia'), quote.loadingCharge),
+      if (quote.unloadingCharge > 0)
+        (tr('Unloading help', 'Msaada wa kushusha'), quote.unloadingCharge),
+      if (quote.equipmentCharge > 0)
+        (tr('Equipment', 'Vifaa'), quote.equipmentCharge),
+      if (quote.promoDiscount > 0)
+        (
+          tr(
+            'Promo ${quote.promoCode ?? ''}',
+            'Punguzo ${quote.promoCode ?? ''}',
+          ).trim(),
+          -quote.promoDiscount,
+        ),
+    ];
+    if (lines.isEmpty) return const SizedBox.shrink();
+    final style = TextStyles.caption.copyWith(
+      color: context.colors.onSurfaceVariant,
+      fontWeight: FontWeight.w600,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        children: [
+          for (final (label, amount) in lines)
+            Row(
+              children: [
+                Expanded(child: Text(label, style: style)),
+                Text(
+                  '${amount < 0 ? '−' : '+'}TZS ${_tzs.format(amount.abs().round())}',
+                  style: style.copyWith(
+                    color: amount < 0 ? context.colors.primary : null,
+                  ),
+                ),
+              ],
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              tr(
+                'Extras are before VAT and time or area pricing.',
+                'Huduma za ziada ni kabla ya VAT na bei za muda au eneo.',
+              ),
+              style: TextStyles.caption.copyWith(
+                fontSize: 10,
+                color: context.colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

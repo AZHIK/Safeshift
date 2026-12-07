@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
@@ -88,7 +89,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: [0.0, 0.45],
+                  stops: const [0.0, 0.45],
                 ),
               ),
             ),
@@ -165,7 +166,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               ),
                             ),
                             child: Text(
-                              'Skip',
+                              tr('Skip', 'Ruka'),
                               style: TextStyle(
                                 color: context.colors.onSurface,
                                 fontWeight: FontWeight.w700,
@@ -218,7 +219,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   const SizedBox(height: 14),
                   Center(
                     child: PrimaryButton(
-                      label: last ? 'Get Started' : 'Next',
+                      label: last
+                          ? tr('Get Started', 'Anza')
+                          : tr('Next', 'Endelea'),
                       icon: last
                           ? Icons.bolt_rounded
                           : Icons.arrow_forward_rounded,
@@ -231,8 +234,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   const SizedBox(height: 10),
                   Text(
                     last
-                        ? 'Join verified drivers across Dar es Salaam'
-                        : 'Swipe to explore',
+                        ? tr(
+                            'Join verified drivers across Dar es Salaam',
+                            'Jiunge na madereva waliothibitishwa kote Dar es Salaam',
+                          )
+                        : tr('Swipe to explore', 'Telezesha kuona zaidi'),
                     style: TextStyles.caption.copyWith(
                       color: context.colors.onSurfaceVariant,
                       fontWeight: FontWeight.w600,

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -25,21 +26,33 @@ class LocationIssueBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final (title, body, action) = switch (issue) {
       LocationIssue.serviceOff => (
-        'Location is off',
+        tr('Location is off', 'Mahali pamezimwa'),
         offline
-            ? 'Turn on location to go online. Jobs are matched to nearby drivers.'
-            : 'Customers can’t see where you are. Turn location back on.',
-        'Turn on',
+            ? tr(
+                'Turn on location to go online. Jobs are matched to nearby drivers.',
+                'Washa mahali ili uingie mtandaoni. Kazi hupewa madereva walio karibu.',
+              )
+            : tr(
+                'Customers can’t see where you are. Turn location back on.',
+                'Wateja hawawezi kuona ulipo. Washa mahali tena.',
+              ),
+        tr('Turn on', 'Washa'),
       ),
       LocationIssue.permissionDenied => (
-        'Location access needed',
-        'Allow location so SafeShift can match you with nearby jobs.',
-        'Allow',
+        tr('Location access needed', 'Ufikiaji wa mahali unahitajika'),
+        tr(
+          'Allow location so SafeShift can match you with nearby jobs.',
+          'Ruhusu mahali ili SafeShift ikupe kazi zilizo karibu.',
+        ),
+        tr('Allow', 'Ruhusu'),
       ),
       LocationIssue.permissionBlocked => (
-        'Location access is blocked',
-        'Enable location for SafeShift Driver in Settings.',
-        'Settings',
+        tr('Location access is blocked', 'Ufikiaji wa mahali umezuiwa'),
+        tr(
+          'Enable location for SafeShift Driver in Settings.',
+          'Washa mahali kwa SafeShift Driver kwenye Mipangilio.',
+        ),
+        tr('Settings', 'Mipangilio'),
       ),
     };
     final notifier = ref.read(homeProvider.notifier);
@@ -95,7 +108,7 @@ class LocationIssueBanner extends ConsumerWidget {
               ),
               if (offline)
                 IconButton(
-                  tooltip: 'Dismiss',
+                  tooltip: tr('Dismiss', 'Funga'),
                   visualDensity: VisualDensity.compact,
                   onPressed: notifier.dismissLocationIssue,
                   icon: Icon(

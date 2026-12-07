@@ -79,8 +79,21 @@ export async function createPricingPlanAction(formData: FormData) {
     p_vat_rate: rates.vat_rate,
   });
   if (error) go(back, 'error', error.message);
+  const planId = String(data);
+  // Take the operator straight to the version that holds the prices they
+  // entered, rather than the plan overview, which is mostly metadata.
+  const { data: firstVersion } = await supabase
+    .from('pricing_plan_versions')
+    .select('id')
+    .eq('pricing_plan_id', planId)
+    .eq('version_number', 1)
+    .maybeSingle();
   revalidatePath('/pricing');
-  go(planPath(String(data)), 'ok', 'Plan created and version 1 published.');
+  revalidatePath(planPath(planId));
+  if (firstVersion?.id) {
+    go(versionPath(planId, String(firstVersion.id)), 'ok', 'Plan created and version 1 published.');
+  }
+  go(planPath(planId), 'ok', 'Plan created and version 1 published.');
 }
 
 /** Name, description and active flag only; rates change through drafts. */

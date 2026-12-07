@@ -23,8 +23,13 @@ class MoveRatingCard extends ConsumerWidget {
     final name = (driverName ?? '').trim();
     return InfoCard(
       child: RatingPanel(
-        title: name.isEmpty ? 'How was your driver?' : 'How was $name?',
-        subtitle: 'Your rating helps keep moves safe and on time.',
+        title: name.isEmpty
+            ? tr('How was your driver?', 'Dereva wako alikuwaje?')
+            : tr('How was $name?', '$name alikuwaje?'),
+        subtitle: tr(
+          'Your rating helps keep moves safe and on time.',
+          'Tathmini yako husaidia safari kuwa salama na kwa wakati.',
+        ),
         status: status,
         buttonBuilder: (label, onPressed, loading) => PrimaryButton(
           label: label,

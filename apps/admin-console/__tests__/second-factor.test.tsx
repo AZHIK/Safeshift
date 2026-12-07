@@ -22,7 +22,7 @@ const ALL = ['authenticator', 'sms', 'email'] as const;
 describe('secondFactorVerified', () => {
   it('trusts an aal2 session without asking the database', async () => {
     const client = {
-      auth: { mfa: { getAuthenticatorAssuranceLevel: vi.fn(async () => ({ data: { currentLevel: 'aal2' } })) } },
+      auth: { getClaims: vi.fn(async () => ({ data: { claims: { aal: 'aal2' } } })) },
       rpc: vi.fn(),
     };
     expect(await secondFactorVerified(client as never)).toBe(true);
@@ -31,16 +31,23 @@ describe('secondFactorVerified', () => {
 
   it('accepts an email- or SMS-verified session reported by the database', async () => {
     const client = {
-      auth: { mfa: { getAuthenticatorAssuranceLevel: vi.fn(async () => ({ data: { currentLevel: 'aal1' } })) } },
+      auth: { getClaims: vi.fn(async () => ({ data: { claims: { aal: 'aal1' } } })) },
       rpc: vi.fn(async () => ({ data: { verified: true, method: 'sms' }, error: null })),
     };
     expect(await secondFactorVerified(client as never)).toBe(true);
     expect(client.rpc).toHaveBeenCalledWith('admin_second_factor_status');
   });
 
+  it('uses a known aal claim without reading the token again', async () => {
+    const client = { auth: { getClaims: vi.fn() }, rpc: vi.fn() };
+    expect(await secondFactorVerified(client as never, 'aal2')).toBe(true);
+    expect(client.auth.getClaims).not.toHaveBeenCalled();
+    expect(client.rpc).not.toHaveBeenCalled();
+  });
+
   it('fails closed when the database cannot answer', async () => {
     const client = {
-      auth: { mfa: { getAuthenticatorAssuranceLevel: vi.fn(async () => ({ data: { currentLevel: 'aal1' } })) } },
+      auth: { getClaims: vi.fn(async () => ({ data: { claims: { aal: 'aal1' } } })) },
       rpc: vi.fn(async () => ({ data: null, error: { message: 'down' } })),
     };
     expect(await secondFactorVerified(client as never)).toBe(false);

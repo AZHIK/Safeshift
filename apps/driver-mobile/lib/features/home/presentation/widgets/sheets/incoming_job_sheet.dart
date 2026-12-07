@@ -71,7 +71,10 @@ class IncomingJobSheet extends ConsumerWidget {
               const SizedBox(height: AppSizes.sm),
               Center(
                 child: Text(
-                  'New job request · ${job.pickupDistanceKm.toStringAsFixed(1)} km away',
+                  tr(
+                    'New job request · ${job.pickupDistanceKm.toStringAsFixed(1)} km away',
+                    'Ombi jipya la kazi · km ${job.pickupDistanceKm.toStringAsFixed(1)}',
+                  ),
                   style: TextStyles.body.copyWith(
                     color: context.colors.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
@@ -119,7 +122,7 @@ class IncomingJobSheet extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: _Meta(
-                            label: 'Cargo',
+                            label: tr('Cargo', 'Mzigo'),
                             value: job.cargoClass,
                             leading: CatalogIcon(
                               iconUrl: job.cargoIconUrl,
@@ -132,7 +135,7 @@ class IncomingJobSheet extends ConsumerWidget {
                         ),
                         Expanded(
                           child: _Meta(
-                            label: 'Trip',
+                            label: tr('Trip', 'Safari'),
                             value: '${job.distanceKm.toStringAsFixed(1)} km',
                           ),
                         ),
@@ -143,7 +146,7 @@ class IncomingJobSheet extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: _Meta(
-                            label: 'Customer',
+                            label: tr('Customer', 'Mteja'),
                             value: job.customerName,
                           ),
                         ),
@@ -152,7 +155,7 @@ class IncomingJobSheet extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Estimated fare',
+                                tr('Estimated fare', 'Nauli inayokadiriwa'),
                                 style: TextStyles.caption.copyWith(
                                   color: context.colors.onSurfaceVariant,
                                 ),
@@ -194,14 +197,14 @@ class IncomingJobSheet extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(18),
                     ),
                   ),
-                  child: const Text('Decline'),
+                  child: Text(tr('Decline', 'Kataa')),
                 ),
               ),
               const SizedBox(width: AppSizes.md),
               Expanded(
                 flex: 2,
                 child: PrimaryButton(
-                  label: 'Accept',
+                  label: tr('Accept', 'Kubali'),
                   icon: Icons.check_rounded,
                   onPressed: () => ref.read(homeProvider.notifier).acceptJob(),
                 ),

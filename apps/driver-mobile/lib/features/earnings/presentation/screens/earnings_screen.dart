@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -28,7 +30,7 @@ class EarningsScreen extends ConsumerWidget {
     final segment = ref.watch(earningsSegmentProvider);
     final earningsAsync = ref.watch(earningsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Earnings')),
+      appBar: AppBar(title: Text(tr('Earnings', 'Mapato'))),
       body: earningsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) {
@@ -42,7 +44,7 @@ class EarningsScreen extends ConsumerWidget {
                   Text(failure.message, textAlign: TextAlign.center),
                   const SizedBox(height: AppSizes.md),
                   PrimaryButton(
-                    label: 'Try again',
+                    label: tr('Try again', 'Jaribu tena'),
                     onPressed: () =>
                         ref.read(earningsProvider.notifier).refresh(),
                   ),
@@ -65,10 +67,13 @@ class EarningsScreen extends ConsumerWidget {
                     children: [
                       Text(
                         segment == 'Today'
-                            ? "Today's earnings"
+                            ? tr('Today\'s earnings', 'Mapato ya leo')
                             : segment == 'Week'
-                            ? "This week's earnings"
-                            : "This month's earnings",
+                            ? tr('This week\'s earnings', 'Mapato ya wiki hii')
+                            : tr(
+                                'This month\'s earnings',
+                                'Mapato ya mwezi huu',
+                              ),
                         style: TextStyles.caption.copyWith(
                           color: context.colors.onSurfaceVariant,
                         ),
@@ -90,10 +95,19 @@ class EarningsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSizes.md),
                 SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'Today', label: Text('Today')),
-                    ButtonSegment(value: 'Week', label: Text('Week')),
-                    ButtonSegment(value: 'Month', label: Text('Month')),
+                  segments: [
+                    ButtonSegment(
+                      value: 'Today',
+                      label: Text(tr('Today', 'Leo')),
+                    ),
+                    ButtonSegment(
+                      value: 'Week',
+                      label: Text(tr('Week', 'Wiki')),
+                    ),
+                    ButtonSegment(
+                      value: 'Month',
+                      label: Text(tr('Month', 'Mwezi')),
+                    ),
                   ],
                   selected: {segment},
                   onSelectionChanged: (s) => ref
@@ -105,7 +119,10 @@ class EarningsScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Last 7 days', style: TextStyles.title),
+                      Text(
+                        tr('Last 7 days', 'Siku 7 zilizopita'),
+                        style: TextStyles.title,
+                      ),
                       const SizedBox(height: AppSizes.md),
                       SizedBox(
                         height: 150,
@@ -118,13 +135,13 @@ class EarningsScreen extends ConsumerWidget {
                 Row(
                   children: [
                     EarningsStatCard(
-                      label: 'Net earnings',
+                      label: tr('Net earnings', 'Mapato halisi'),
                       value: _tzs((total * (1 - _commissionRate)).round()),
                       icon: Icons.account_balance_wallet_rounded,
                     ),
                     const SizedBox(width: AppSizes.sm),
                     EarningsStatCard(
-                      label: 'Commission',
+                      label: tr('Commission', 'Kamisheni'),
                       value: '${(_commissionRate * 100).round()}%',
                       icon: Icons.percent_rounded,
                     ),
@@ -132,11 +149,20 @@ class EarningsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSizes.md),
                 PrimaryButton(
-                  label: 'Cash out',
+                  label: tr('Wallet & top-up', 'Pochi na kuongeza salio'),
+                  icon: Icons.account_balance_wallet_rounded,
+                  onPressed: () => context.push('/wallet'),
+                ),
+                const SizedBox(height: AppSizes.sm),
+                PrimaryButton(
+                  label: tr('Cash out', 'Toa pesa'),
                   icon: Icons.payments_rounded,
                   onPressed: () => AppSnackbar.showInfo(
                     context,
-                    'Payouts are processed in Phase 5 settlement.',
+                    tr(
+                      'Payouts are processed in Phase 5 settlement.',
+                      'Malipo hushughulikiwa katika hatua ya malipo.',
+                    ),
                   ),
                 ),
               ],

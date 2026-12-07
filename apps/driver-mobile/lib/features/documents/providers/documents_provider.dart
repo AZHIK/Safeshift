@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../core/cache/cache_service.dart';
 import '../../../core/network/supabase_client.dart';
@@ -87,7 +88,7 @@ class DocumentsNotifier extends AsyncNotifier<List<DriverDocumentSnapshot>> {
         DriverDocumentSnapshot(
           id: map['id'] as String? ?? '',
           documentTypeId: map['document_type_id'] as String? ?? '',
-          title: map['title'] as String? ?? 'Document',
+          title: map['title'] as String? ?? tr('Document', 'Hati'),
           status: map['status'] as String? ?? 'pending',
           expiresAt: DateTime.tryParse('${map['expires_at'] ?? ''}'),
           filePath: map['file_path'] as String?,

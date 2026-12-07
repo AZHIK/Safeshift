@@ -12,6 +12,8 @@ String? authRedirect({
   required String location,
 }) {
   if (!isInitialized) return null;
+  // Choosing the language comes first, signed in or not.
+  if (location == '/language') return null;
 
   const publicPaths = <String>['/login', '/otp', '/onboarding'];
   final isPublic = publicPaths.contains(location);

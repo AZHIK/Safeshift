@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +47,10 @@ SupabaseClient _client({
 }
 
 void main() {
+  // These tests check the English wording; Swahili is the app default.
+  setUpAll(() => Intl.defaultLocale = 'en');
+  tearDownAll(() => Intl.defaultLocale = null);
+
   group('CatalogIcons', () {
     const base = 'https://project.supabase.co';
 
@@ -122,9 +128,8 @@ void main() {
         requests: requests,
       );
 
-      final types = await CatalogRepository(client).getVehicleTypes(
-        countryId: 'tz',
-      );
+      final types = await CatalogRepository(client)
+          .getVehicleTypes(countryId: 'tz');
 
       expect(types, hasLength(1));
       expect(types.single.code, 'pickup');
@@ -135,7 +140,10 @@ void main() {
 
       final url = requests.single;
       expect(url.path, endsWith('/vehicle_types'));
-      expect(url.queryParameters['or'], '(country_id.is.null,country_id.eq.tz)');
+      expect(
+        url.queryParameters['or'],
+        '(country_id.is.null,country_id.eq.tz)',
+      );
     });
 
     test('returns every active row when no country scope is given', () async {
@@ -179,9 +187,8 @@ void main() {
         requests: requests,
       );
 
-      final types = await CatalogRepository(client).getCargoTypes(
-        countryId: 'tz',
-      );
+      final types = await CatalogRepository(client)
+          .getCargoTypes(countryId: 'tz');
 
       expect(types, hasLength(1));
       expect(types.single.name, 'Furniture');

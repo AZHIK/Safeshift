@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -22,7 +23,13 @@ class DocumentsScreen extends ConsumerWidget {
     DriverDocumentSnapshot doc,
   ) async {
     if (doc.documentTypeId.isEmpty) {
-      AppSnackbar.showError(context, 'This document type is unavailable.');
+      AppSnackbar.showError(
+        context,
+        tr(
+          'This document type is unavailable.',
+          'Aina hii ya hati haipatikani.',
+        ),
+      );
       return;
     }
     final picked = await ImagePicker().pickImage(
@@ -42,7 +49,10 @@ class DocumentsScreen extends ConsumerWidget {
             mimeType: picked.mimeType ?? 'image/jpeg',
           );
       if (context.mounted) {
-        AppSnackbar.showSuccess(context, 'Document uploaded for review.');
+        AppSnackbar.showSuccess(
+          context,
+          tr('Document uploaded for review.', 'Hati imepakiwa kwa ukaguzi.'),
+        );
       }
     } catch (error, stack) {
       if (context.mounted) {
@@ -58,7 +68,7 @@ class DocumentsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final docsAsync = ref.watch(documentsStateProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Documents')),
+      appBar: AppBar(title: Text(tr('Documents', 'Nyaraka'))),
       body: docsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) {
@@ -72,7 +82,7 @@ class DocumentsScreen extends ConsumerWidget {
                   Text(failure.message, textAlign: TextAlign.center),
                   const SizedBox(height: AppSizes.md),
                   PrimaryButton(
-                    label: 'Try again',
+                    label: tr('Try again', 'Jaribu tena'),
                     onPressed: () =>
                         ref.read(documentsStateProvider.notifier).refresh(),
                   ),
@@ -82,7 +92,14 @@ class DocumentsScreen extends ConsumerWidget {
           );
         },
         data: (docs) => docs.isEmpty
-            ? const Center(child: Text('No documents uploaded yet.'))
+            ? Center(
+                child: Text(
+                  tr(
+                    'No documents uploaded yet.',
+                    'Bado hakuna nyaraka zilizopakiwa.',
+                  ),
+                ),
+              )
             : RefreshIndicator(
                 onRefresh: () =>
                     ref.read(documentsStateProvider.notifier).refresh(),
@@ -99,8 +116,11 @@ class DocumentsScreen extends ConsumerWidget {
                       _ => context.colors.error,
                     };
                     final expiry = doc.expiresAt == null
-                        ? 'No expiry'
-                        : 'Expires ${doc.expiresAt!.toIso8601String().split('T').first}';
+                        ? tr('No expiry', 'Haiishi muda')
+                        : tr(
+                            'Expires ${doc.expiresAt!.toIso8601String().split('T').first}',
+                            'Inaisha ${doc.expiresAt!.toIso8601String().split('T').first}',
+                          );
                     return InfoCard(
                       padding: 14,
                       child: Row(
@@ -130,7 +150,7 @@ class DocumentsScreen extends ConsumerWidget {
                           ),
                           TextButton(
                             onPressed: () => _reupload(context, ref, doc),
-                            child: const Text('Re-upload'),
+                            child: Text(tr('Re-upload', 'Pakia upya')),
                           ),
                         ],
                       ),

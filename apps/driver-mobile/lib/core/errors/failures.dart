@@ -1,3 +1,5 @@
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
+
 // Planned: extend with field-level details and error codes when the API
 // contract
 // is finalized in a later sprint.
@@ -10,21 +12,40 @@ abstract class Failure {
 }
 
 class ServerFailure extends Failure {
-  const ServerFailure([super.message = 'Server error. Please try again.']);
+  ServerFailure([String? message])
+    : super(
+        message ??
+            tr(
+              'Server error. Please try again.',
+              'Hitilafu ya seva. Tafadhali jaribu tena.',
+            ),
+      );
 }
 
 class CacheFailure extends Failure {
-  const CacheFailure([super.message = 'Cache error. Please try again.']);
+  CacheFailure([String? message])
+    : super(
+        message ??
+            tr(
+              'Cache error. Please try again.',
+              'Hitilafu ya hifadhi. Tafadhali jaribu tena.',
+            ),
+      );
 }
 
 class NetworkFailure extends Failure {
-  const NetworkFailure([super.message = 'No internet connection.']);
+  NetworkFailure([String? message])
+    : super(message ?? tr('No internet connection.', 'Hakuna mtandao.'));
 }
 
 class AuthFailure extends Failure {
-  const AuthFailure([super.message = 'Authentication failed.']);
+  AuthFailure([String? message])
+    : super(
+        message ?? tr('Authentication failed.', 'Uthibitishaji umeshindikana.'),
+      );
 }
 
 class ValidationFailure extends Failure {
-  const ValidationFailure([super.message = 'Invalid input.']);
+  ValidationFailure([String? message])
+    : super(message ?? tr('Invalid input.', 'Taarifa si sahihi.'));
 }

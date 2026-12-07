@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -30,16 +31,21 @@ class _MatchingScreenState extends ConsumerState<MatchingScreen> {
     final shouldCancel = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Cancel this request?'),
-        content: const Text('Your driver search will be stopped.'),
+        title: Text(tr('Cancel this request?', 'Ghairi ombi hili?')),
+        content: Text(
+          tr(
+            'Your driver search will be stopped.',
+            'Utafutaji wa dereva utasimamishwa.',
+          ),
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep searching'),
+            child: Text(tr('Keep searching', 'Endelea kutafuta')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Cancel request'),
+            child: Text(tr('Cancel request', 'Ghairi ombi')),
           ),
         ],
       ),
@@ -74,13 +80,19 @@ class _MatchingScreenState extends ConsumerState<MatchingScreen> {
                             const LoadingRadar(),
                             const SizedBox(height: AppSizes.lg),
                             Text(
-                              'Finding nearby drivers…',
+                              tr(
+                                'Finding nearby drivers…',
+                                'Inatafuta madereva wa karibu…',
+                              ),
                               textAlign: TextAlign.center,
                               style: TextStyles.title.copyWith(fontSize: 18),
                             ),
                             const SizedBox(height: AppSizes.sm),
                             Text(
-                              'Looking for verified vehicles within 5 km',
+                              tr(
+                                'Looking for verified vehicles within 5 km',
+                                'Inatafuta magari yaliyothibitishwa ndani ya km 5',
+                              ),
                               textAlign: TextAlign.center,
                               style: TextStyles.body.copyWith(
                                 color: context.colors.onSurfaceVariant,
@@ -108,20 +120,26 @@ class _MatchingScreenState extends ConsumerState<MatchingScreen> {
                             ),
                             const SizedBox(height: AppSizes.md),
                             Text(
-                              'Driver found',
+                              tr('Driver found', 'Dereva amepatikana'),
                               style: TextStyles.headline.copyWith(fontSize: 21),
                             ),
                             const SizedBox(height: AppSizes.md),
                             DriverAvatarCard(driver: driver),
                             Text(
-                              'Arriving in 7 min',
+                              tr(
+                                'Arriving in 7 min',
+                                'Anafika baada ya dakika 7',
+                              ),
                               style: TextStyles.title.copyWith(
                                 color: context.colors.primary,
                               ),
                             ),
                             const SizedBox(height: AppSizes.xs),
                             Text(
-                              'Your driver is on the way to your pickup location.',
+                              tr(
+                                'Your driver is on the way to your pickup location.',
+                                'Dereva wako yuko njiani kuja mahali pa kuchukua.',
+                              ),
                               textAlign: TextAlign.center,
                               style: TextStyles.body.copyWith(
                                 color: context.colors.onSurfaceVariant,
@@ -143,14 +161,14 @@ class _MatchingScreenState extends ConsumerState<MatchingScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   PrimaryButton(
-                    label: 'Track Driver',
+                    label: tr('Track Driver', 'Fuatilia Dereva'),
                     onPressed: driver == null
                         ? null
                         : () => context.push('/tracking'),
                   ),
                   TextButton(
                     onPressed: _cancel,
-                    child: const Text('Cancel Request'),
+                    child: Text(tr('Cancel Request', 'Ghairi Ombi')),
                   ),
                 ],
               ),

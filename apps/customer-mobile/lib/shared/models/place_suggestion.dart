@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import 'ride_place.dart';
 
@@ -35,10 +36,10 @@ class PlaceSuggestion {
               place.district.toLowerCase() != title.toLowerCase()
         ? place.district
         : place.isSaved
-        ? 'Saved place'
+        ? tr('Saved place', 'Mahali palipohifadhiwa')
         : place.isCatalog
-        ? 'SafeShift area'
-        : 'Selected location';
+        ? tr('SafeShift area', 'Eneo la SafeShift')
+        : tr('Selected location', 'Mahali palipochaguliwa');
     final subtitle = (secondaryText ?? fallbackSubtitle).trim();
     return PlaceSuggestion(
       placeId: place.placeId ?? '',
@@ -82,7 +83,7 @@ class PlaceSuggestion {
     if (primary.isNotEmpty) return primary;
     final full = description.trim();
     if (full.isNotEmpty) return full.split(',').first.trim();
-    return 'Selected location';
+    return tr('Selected location', 'Mahali palipochaguliwa');
   }
 
   String get subtitle {
@@ -92,7 +93,7 @@ class PlaceSuggestion {
     if (full.isNotEmpty && full.toLowerCase() != title.toLowerCase()) {
       return full;
     }
-    return 'Tap to see details';
+    return tr('Tap to see details', 'Gusa kuona maelezo');
   }
 
   /// True when the suggestion has enough context to avoid an ambiguous

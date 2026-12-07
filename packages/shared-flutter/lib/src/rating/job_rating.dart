@@ -1,5 +1,7 @@
 import 'package:supabase/supabase.dart';
 
+import '../l10n/shared_strings.dart';
+
 /// Quick-tag codes the server accepts, with the wording shown to people.
 const Map<String, String> ratingTagLabels = {
   // Customer rating the driver.
@@ -27,21 +29,17 @@ const Map<String, String> ratingTagLabels = {
   'rude': 'Rude',
 };
 
+/// Wording for a quick-tag code, in the active language.
 String ratingTagLabel(String code) =>
+    SharedStrings.current.ratingTag(code) ??
     ratingTagLabels[code] ??
     code
         .replaceAll('_', ' ')
         .replaceFirstMapped(RegExp('^.'), (m) => m[0]!.toUpperCase());
 
 /// Short word for a star count, shown under the stars.
-String ratingScoreWord(int score) => switch (score) {
-  1 => 'Terrible',
-  2 => 'Bad',
-  3 => 'Okay',
-  4 => 'Good',
-  5 => 'Excellent',
-  _ => '',
-};
+String ratingScoreWord(int score) =>
+    SharedStrings.current.ratingScoreWord(score);
 
 /// The caller's rating state for one job, from `job_rating_status`.
 class JobRatingStatus {

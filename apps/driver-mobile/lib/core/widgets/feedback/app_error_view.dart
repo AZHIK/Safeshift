@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../constants/app_colors.dart';
 import '../../constants/app_sizes.dart';
@@ -30,7 +31,10 @@ class AppErrorView extends StatelessWidget {
             Text(message, textAlign: TextAlign.center, style: TextStyles.body),
             if (onRetry != null) ...<Widget>[
               const SizedBox(height: AppSizes.md),
-              FilledButton(onPressed: onRetry, child: const Text('Try again')),
+              FilledButton(
+                onPressed: onRetry,
+                child: Text(tr('Try again', 'Jaribu tena')),
+              ),
             ],
           ],
         ),

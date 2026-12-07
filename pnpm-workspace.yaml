@@ -6,3 +6,6 @@ packages:
 allowBuilds:
   unrs-resolver: true
   esbuild: true
+
+patchedDependencies:
+  next@16.4.6: patches/next@16.4.6.patch

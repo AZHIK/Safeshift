@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide User;
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../core/config/env_config.dart';
 import '../../../core/errors/failures.dart';
@@ -64,7 +65,12 @@ class AuthService {
   Future<void> sendOtp(String phone) async {
     final normalized = normalizePhone(phone);
     if (normalized.length != 13) {
-      throw const ValidationFailure('Enter a valid 9-digit phone number');
+      throw ValidationFailure(
+        tr(
+          'Enter a valid 9-digit phone number',
+          'Weka namba sahihi ya simu ya tarakimu 9',
+        ),
+      );
     }
     await _client.auth.signInWithOtp(phone: normalized, shouldCreateUser: true);
   }
@@ -72,7 +78,9 @@ class AuthService {
   Future<User> verifyOtp(String phone, String otp) async {
     final code = otp.replaceAll(RegExp(r'\D'), '');
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      throw const ValidationFailure('Enter the 6-digit code');
+      throw ValidationFailure(
+        tr('Enter the 6-digit code', 'Weka msimbo wa tarakimu 6'),
+      );
     }
 
     final response = await _client.auth.verifyOTP(
@@ -83,14 +91,22 @@ class AuthService {
 
     final authUser = response.user;
     if (authUser == null) {
-      throw const AuthFailure('Sign-in failed. Please request a new code.');
+      throw AuthFailure(
+        tr(
+          'Sign-in failed. Please request a new code.',
+          'Kuingia kumeshindikana. Tafadhali omba msimbo mpya.',
+        ),
+      );
     }
 
     await ensureProfile(authUser.userMetadata?['full_name'] as String?);
     final profile = await fetchUserProfile(userId: authUser.id);
     if (profile == null) {
-      throw const AuthFailure(
-        'Your account was created but the profile is still syncing. Try again.',
+      throw AuthFailure(
+        tr(
+          'Your account was created but the profile is still syncing. Try again.',
+          'Akaunti yako imeundwa lakini wasifu bado unasawazishwa. Jaribu tena.',
+        ),
       );
     }
     return profile;
@@ -138,12 +154,18 @@ class AuthService {
           }
           return GoogleSignInOutcome.canceled;
         case GoogleSignInExceptionCode.uiUnavailable:
-          throw const AuthFailure(
-            'Google sign-in is not available right now. Use your phone number.',
+          throw AuthFailure(
+            tr(
+              'Google sign-in is not available right now. Use your phone number.',
+              'Kuingia kwa Google hakupatikani kwa sasa. Tumia namba yako ya simu.',
+            ),
           );
         default:
-          throw const AuthFailure(
-            'Google sign-in failed. Please try again or use your phone number.',
+          throw AuthFailure(
+            tr(
+              'Google sign-in failed. Please try again or use your phone number.',
+              'Kuingia kwa Google kumeshindikana. Tafadhali jaribu tena au tumia namba yako ya simu.',
+            ),
           );
       }
     }
@@ -151,7 +173,12 @@ class AuthService {
     onAccountSelected?.call();
     final idToken = account.authentication.idToken;
     if (idToken == null) {
-      throw const AuthFailure('Google did not return a sign-in token.');
+      throw AuthFailure(
+        tr(
+          'Google did not return a sign-in token.',
+          'Google haikurudisha tokeni ya kuingia.',
+        ),
+      );
     }
     await _client.auth.signInWithIdToken(
       provider: OAuthProvider.google,
@@ -243,7 +270,9 @@ class AuthService {
 
     if (row == null) return null;
     if (row['is_active'] == false) {
-      throw const AuthFailure('This account has been deactivated.');
+      throw AuthFailure(
+        tr('This account has been deactivated.', 'Akaunti hii imezimwa.'),
+      );
     }
 
     final role = (row['primary_role'] as String?) ?? appRole;

@@ -22,7 +22,13 @@ type VersionRow = VersionTiming & {
   id: string;
   version_number: number;
   currency_code: string;
-  pricing_plan_base_rates: { base_fare: number; per_km_rate: number; per_min_rate: number }[] | null;
+  pricing_plan_base_rates: {
+    base_fare: number;
+    per_km_rate: number;
+    per_min_rate: number;
+    minimum_charge: number;
+    vat_rate: number;
+  }[] | null;
 };
 type PlanRow = {
   id: string;
@@ -63,7 +69,7 @@ export default async function PricingPage({
   let planQuery = supabase
     .from('pricing_plans')
     .select(
-      'id, code, name, description, is_active, countries(name), cities(name), vehicle_types(name), pricing_plan_versions(id, version_number, currency_code, effective_from, effective_to, published_at, pricing_plan_base_rates(base_fare, per_km_rate, per_min_rate))',
+      'id, code, name, description, is_active, countries(name), cities(name), vehicle_types(name), pricing_plan_versions(id, version_number, currency_code, effective_from, effective_to, published_at)',
     )
     .order('name');
   if (query) planQuery = planQuery.or(`name.ilike.%${query}%,code.ilike.%${query}%`);
@@ -88,8 +94,28 @@ export default async function PricingPage({
     supabase.from('vehicle_types').select('id, name').eq('is_active', true).order('display_order'),
   ]);
 
+  const planRows = (plans ?? []) as unknown as PlanRow[];
+  const versionIds = planRows.flatMap((plan) => (plan.pricing_plan_versions ?? []).map((version) => version.id));
+  const { data: baseRateData, error: baseRateError } = versionIds.length
+    ? await supabase
+        .from('pricing_plan_base_rates')
+        .select('pricing_plan_version_id, base_fare, per_km_rate, per_min_rate, minimum_charge, vat_rate')
+        .in('pricing_plan_version_id', versionIds)
+    : { data: [], error: null };
+  const baseRatesByVersion = new Map(
+    ((baseRateData ?? []) as unknown as ({ pricing_plan_version_id: string } & NonNullable<VersionRow['pricing_plan_base_rates']>[number])[]).map(
+      (rate) => [rate.pricing_plan_version_id, rate],
+    ),
+  );
+  for (const plan of planRows) {
+    for (const version of plan.pricing_plan_versions ?? []) {
+      const rate = baseRatesByVersion.get(version.id);
+      version.pricing_plan_base_rates = rate ? [rate] : [];
+    }
+  }
+
   const now = new Date();
-  const rows = ((plans ?? []) as unknown as PlanRow[]).map((plan) => {
+  const rows = planRows.map((plan) => {
     const versions = plan.pricing_plan_versions ?? [];
     const withStatus = versions.map((v) => ({ ...v, status: versionStatus(v, now) }));
     const active = withStatus.find((v) => v.status === 'active');
@@ -118,6 +144,7 @@ export default async function PricingPage({
       />
       <Notice searchParams={params} />
       {planError ? <div className="notice notice-error">{friendlyError(planError.message)}</div> : null}
+      {baseRateError ? <div className="notice notice-error">{friendlyError(baseRateError.message)}</div> : null}
       {tariffError ? <div className="notice notice-error">{friendlyError(tariffError.message)}</div> : null}
 
       <div className="card">
@@ -137,7 +164,7 @@ export default async function PricingPage({
           </form>
         </div>
         <DataTable
-          columns={['Plan', 'Scope', 'Active version', 'Base · per km · per min', 'Pending', 'Status']}
+          columns={['Plan', 'Scope', 'Active version', 'Rates', 'Pending', 'Status']}
           empty={query ? 'No plans match your search.' : 'No pricing plans yet. Bookings cannot be priced.'}
           actions={rows.map(({ plan, draft }) => (
             <RecordActions
@@ -190,10 +217,15 @@ export default async function PricingPage({
               </span>
             ),
             rates && active ? (
-              <span key="rates" className="nowrap">
-                {formatMoney(rates.base_fare, active.currency_code)} · {formatMoney(rates.per_km_rate, active.currency_code)}{' '}
-                · {formatMoney(rates.per_min_rate, active.currency_code)}
-              </span>
+              <div key="rates">
+                <div className="nowrap">
+                  {formatMoney(rates.base_fare, active.currency_code)} base · {formatMoney(rates.per_km_rate, active.currency_code)}/km ·{' '}
+                  {formatMoney(rates.per_min_rate, active.currency_code)}/min
+                </div>
+                <div className="small muted">
+                  Minimum {formatMoney(rates.minimum_charge, active.currency_code)} · VAT {Number(rates.vat_rate ?? 0) * 100}%
+                </div>
+              </div>
             ) : (
               '—'
             ),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../constants/app_colors.dart';
 import '../../constants/app_sizes.dart';
@@ -17,12 +18,15 @@ class RatingDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     var rating = 5;
     return AlertDialog(
-      title: const Text('Rate your driver'),
+      title: Text(tr('Rate your driver', 'Mpe dereva tathmini')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
-            'How was your experience with $driverName?',
+            tr(
+              'How was your experience with $driverName?',
+              'Ulionaje huduma ya $driverName?',
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppSizes.md),
@@ -50,14 +54,14 @@ class RatingDialog extends StatelessWidget {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Skip'),
+          child: Text(tr('Skip', 'Ruka')),
         ),
         FilledButton(
           onPressed: () {
             Navigator.pop(context);
             onRatingSubmitted(rating);
           },
-          child: const Text('Submit', style: TextStyles.button),
+          child: Text(tr('Submit', 'Tuma'), style: TextStyles.button),
         ),
       ],
     );

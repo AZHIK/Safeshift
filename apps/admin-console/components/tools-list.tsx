@@ -7,6 +7,7 @@ import { useId, useMemo, useState } from 'react';
 import type { NavLink, Tool, ToolGroupId } from '@/lib/navigation';
 
 type Group = { id: ToolGroupId; label: string };
+type ToolItem = Tool & { subgroup?: string };
 
 function matches(tool: { label: string; keywords?: string }, words: string[]): boolean {
   const text = `${tool.label} ${tool.keywords ?? ''}`.toLowerCase();
@@ -24,7 +25,7 @@ export function ToolsList({
   initialGroup,
 }: {
   work: NavLink[];
-  tools: Tool[];
+  tools: ToolItem[];
   groups: Group[];
   initialGroup: ToolGroupId | null;
 }) {
@@ -125,15 +126,40 @@ export function ToolsList({
             <h2 className="card-title" id={`${searchId}-${section.id}`}>
               {section.label}
             </h2>
-            <ul className="tools-links">
-              {section.items.map((item) => (
-                <li key={item.href}>
-                  <Link className="tools-link" href={item.href}>
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {section.id === 'settings' ? (
+              <div className="tools-subgroups">
+                {[...new Set(section.items.map((item) =>
+                  tools.find((tool) => tool.href === item.href)?.subgroup ?? 'General settings',
+                ))].map((subgroup) => (
+                  <div className="tools-subgroup" key={subgroup}>
+                    <h3 className="tools-subgroup-title">{subgroup}</h3>
+                    <ul className="tools-links">
+                      {section.items
+                        .filter((item) =>
+                          (tools.find((tool) => tool.href === item.href)?.subgroup ?? 'General settings') === subgroup,
+                        )
+                        .map((item) => (
+                          <li key={item.href}>
+                            <Link className="tools-link" href={item.href}>
+                              {item.label}
+                            </Link>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <ul className="tools-links">
+                {section.items.map((item) => (
+                  <li key={item.href}>
+                    <Link className="tools-link" href={item.href}>
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         ))}
       </div>

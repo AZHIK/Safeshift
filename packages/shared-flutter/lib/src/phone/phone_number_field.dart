@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import 'phone_validation.dart';
 
+import '../l10n/shared_strings.dart';
+
 /// Phone input that validates against the country's numbering plan.
 ///
 /// Accepts local numbers (read as Tanzanian) or any country with a `+`
@@ -13,7 +15,7 @@ class PhoneNumberField extends StatefulWidget {
   const PhoneNumberField({
     super.key,
     required this.controller,
-    this.label = 'Phone number',
+    this.label,
     this.hint = '0712 345 678 or +254…',
     this.kind = PhoneKind.mobile,
     this.required = true,
@@ -23,7 +25,9 @@ class PhoneNumberField extends StatefulWidget {
   });
 
   final TextEditingController controller;
-  final String label;
+
+  /// Field label; defaults to "Phone number" in the active language.
+  final String? label;
   final String hint;
   final PhoneKind kind;
 
@@ -71,7 +75,7 @@ class _PhoneNumberFieldState extends State<PhoneNumberField> {
         LengthLimitingTextInputFormatter(20),
       ],
       decoration: InputDecoration(
-        labelText: widget.label,
+        labelText: widget.label ?? SharedStrings.of(context).phoneNumber,
         hintText: widget.hint,
         prefixIcon: flag == null
             ? const Icon(Icons.phone_outlined)

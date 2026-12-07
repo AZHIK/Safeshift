@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../domain/entities/driver_job.dart';
 
@@ -429,7 +430,7 @@ class DriverRepository {
           return DriverDocumentSnapshot(
             id: map['document_id'] as String,
             documentTypeId: map['document_type_id'] as String,
-            title: map['title'] as String? ?? 'Document',
+            title: map['title'] as String? ?? tr('Document', 'Hati'),
             status: map['status'] as String? ?? 'pending',
             expiresAt: DateTime.tryParse('${map['expires_at'] ?? ''}'),
             filePath: map['file_path'] as String?,
@@ -561,7 +562,7 @@ class DriverRepository {
     return DriverVehicleSnapshot(
       id: raw['id'] as String,
       registrationNumber: raw['registration_number'] as String? ?? '',
-      vehicleType: raw['vehicle_type'] as String? ?? 'Vehicle',
+      vehicleType: raw['vehicle_type'] as String? ?? tr('Vehicle', 'Gari'),
       vehicleTypeId: raw['vehicle_type_id'] as String?,
       vehicleTypeCode: raw['vehicle_type_code'] as String?,
       vehicleTypeIconUrl: raw['vehicle_type_icon_url'] as String?,
@@ -588,7 +589,7 @@ class DriverRepository {
           return DriverRatingSnapshot(
             id: map['rating_id'] as String,
             score: (map['score'] as num?)?.toInt() ?? 0,
-            raterName: map['rater_name'] as String? ?? 'Customer',
+            raterName: map['rater_name'] as String? ?? tr('Customer', 'Mteja'),
             comment: map['comment'] as String?,
             createdAt: DateTime.tryParse('${map['created_at'] ?? ''}'),
             jobId: map['job_id'] as String?,
@@ -608,12 +609,14 @@ class DriverRepository {
       destination: row['destination_address'] as String? ?? '',
       distanceKm: numOf(row['distance_km']),
       estimatedFareTzs: numOf(row['estimated_fare']).round(),
-      cargoClass: row['cargo_type'] as String? ?? 'Cargo',
+      cargoClass: row['cargo_type'] as String? ?? tr('Cargo', 'Mzigo'),
       cargoTypeId: row['cargo_type_id'] as String?,
       cargoIconUrl: row['cargo_type_icon_url'] as String?,
       vehicleTypeId: row['vehicle_type_id'] as String?,
       vehicleIconUrl: row['vehicle_type_icon_url'] as String?,
-      customerName: row['customer_name'] as String? ?? 'SafeShift customer',
+      customerName:
+          row['customer_name'] as String? ??
+          tr('SafeShift customer', 'Mteja wa SafeShift'),
       pickupDistanceKm: numOf(row['distance_to_pickup_km']),
       offerId: row['offer_id'] as String?,
       status: row['status'] as String?,
@@ -644,12 +647,14 @@ class DriverRepository {
       destination: row['destination_address'] as String? ?? '',
       distanceKm: numOf(row['distance_km']),
       estimatedFareTzs: numOf(row['final_amount']).round(),
-      cargoClass: row['cargo_type'] as String? ?? 'Cargo',
+      cargoClass: row['cargo_type'] as String? ?? tr('Cargo', 'Mzigo'),
       cargoTypeId: row['cargo_type_id'] as String?,
       cargoIconUrl: row['cargo_type_icon_url'] as String?,
       vehicleTypeId: row['vehicle_type_id'] as String?,
       vehicleIconUrl: row['vehicle_type_icon_url'] as String?,
-      customerName: row['customer_name'] as String? ?? 'SafeShift customer',
+      customerName:
+          row['customer_name'] as String? ??
+          tr('SafeShift customer', 'Mteja wa SafeShift'),
       pickupDistanceKm: 0,
       status: row['status'] as String?,
       completedAt: DateTime.tryParse('${row['completed_at'] ?? ''}'),

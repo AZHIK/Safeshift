@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../../core/config/mock_mode.dart';
 import '../../../../../core/constants/app_colors.dart';
@@ -58,8 +59,8 @@ class _ArrivedAtDestinationSheetState
         const SheetHandle(),
         Text(
           home.driverStatus == DriverStatus.delivered
-              ? 'Delivery confirmed'
-              : 'Arrived at destination',
+              ? tr('Delivery confirmed', 'Kufikishwa kumethibitishwa')
+              : tr('Arrived at destination', 'Umefika unakoenda'),
           style: TextStyles.headline.copyWith(fontSize: 18),
         ),
         const SizedBox(height: AppSizes.sm),
@@ -71,15 +72,24 @@ class _ArrivedAtDestinationSheetState
               const SizedBox(height: AppSizes.xs),
               Text(
                 home.driverStatus == DriverStatus.delivered
-                    ? 'The customer has confirmed delivery. Complete the trip '
-                          'to finish the job.'
+                    ? tr(
+                        'The customer has confirmed delivery. Complete the trip to finish the job.',
+                        'Mteja amethibitisha kupokea. Kamilisha safari kumaliza kazi.',
+                      )
                     : mock
-                    ? 'Confirm handover with the customer, then complete the trip.'
+                    ? tr(
+                        'Confirm handover with the customer, then complete the trip.',
+                        'Thibitisha makabidhiano na mteja, kisha kamilisha safari.',
+                      )
                     : recipient != null
-                    ? 'Hand the goods to ${recipient.name} '
-                          '(${recipient.phone}) and ask them for the 6-digit '
-                          'delivery code we sent them by SMS.'
-                    : 'Ask the customer for the 6-digit delivery code shown in their app.',
+                    ? tr(
+                        'Hand the goods to ${recipient.name} (${recipient.phone}) and ask them for the 6-digit delivery code we sent them by SMS.',
+                        'Mkabidhi ${recipient.name} (${recipient.phone}) mizigo na umuombe msimbo wa tarakimu 6 tuliomtumia kwa SMS.',
+                      )
+                    : tr(
+                        'Ask the customer for the 6-digit delivery code shown in their app.',
+                        'Muombe mteja msimbo wa tarakimu 6 unaoonekana kwenye programu yake.',
+                      ),
                 style: TextStyles.body,
               ),
             ],
@@ -113,14 +123,16 @@ class _ArrivedAtDestinationSheetState
         ],
         if (home.driverStatus == DriverStatus.delivered)
           PrimaryButton(
-            label: 'Complete trip',
+            label: tr('Complete trip', 'Kamilisha safari'),
             icon: Icons.check_circle_rounded,
             isLoading: home.isSubmitting,
             onPressed: () => ref.read(homeProvider.notifier).completeTrip(),
           )
         else
           PrimaryButton(
-            label: mock ? 'Confirm delivery' : 'Verify code',
+            label: mock
+                ? tr('Confirm delivery', 'Thibitisha kufikishwa')
+                : tr('Verify code', 'Thibitisha msimbo'),
             icon: Icons.check_circle_rounded,
             isLoading: home.isSubmitting,
             onPressed: () {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../core/cache/cache_service.dart';
 import '../../../core/network/supabase_client.dart';
@@ -66,7 +67,7 @@ class RatingsNotifier extends AsyncNotifier<List<DriverRatingSnapshot>> {
         DriverRatingSnapshot(
           id: map['id'] as String? ?? '',
           score: (map['score'] as num?)?.toInt() ?? 0,
-          raterName: map['rater_name'] as String? ?? 'Customer',
+          raterName: map['rater_name'] as String? ?? tr('Customer', 'Mteja'),
           comment: map['comment'] as String?,
           createdAt: DateTime.tryParse('${map['created_at'] ?? ''}'),
           jobId: map['job_id'] as String?,

@@ -107,3 +107,35 @@ export async function failRefundAction(formData: FormData) {
   revalidatePath('/dashboard');
   go(back, 'ok', 'Refund cancelled. The driver and platform clawbacks were returned.');
 }
+
+/**
+ * Switches payment gateways: turn a provider on or off, or make it the
+ * country's default. Apps and the payment functions read the default, so the
+ * switch takes effect on the next payment without an app release.
+ */
+export async function setPaymentProviderAction(formData: FormData) {
+  await requireArea('payments');
+  const back = '/payments/providers';
+  const providerId = field(formData, 'provider_id');
+  const change = field(formData, 'change');
+  if (!UUID_RE.test(providerId)) go(back, 'error', 'Missing or invalid provider.');
+  if (!['activate', 'deactivate', 'default'].includes(change)) go(back, 'error', 'Unknown change.');
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('admin_set_payment_provider', {
+    p_provider_id: providerId,
+    p_is_active: change === 'activate' ? true : change === 'deactivate' ? false : null,
+    p_make_default: change === 'default',
+  });
+  if (error) go(back, 'error', error.message);
+  revalidatePath('/payments/providers');
+  go(
+    back,
+    'ok',
+    change === 'default'
+      ? 'Default provider changed. New payments and top-ups use it now.'
+      : change === 'activate'
+        ? 'Provider turned on.'
+        : 'Provider turned off.',
+  );
+}

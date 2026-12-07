@@ -1,7 +1,12 @@
+import 'package:intl/intl.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safeshift_shared/safeshift_shared.dart';
 
 void main() {
+  // These tests check the English wording; Swahili is the app default.
+  setUpAll(() => Intl.defaultLocale = 'en');
+  tearDownAll(() => Intl.defaultLocale = null);
+
   group('Tanzanian numbers', () {
     test('local, national and international forms normalise to E.164', () {
       for (final input in [

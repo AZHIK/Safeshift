@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/constants/app_sizes.dart';
@@ -31,15 +32,19 @@ Future<void> _sendChatPhoto(
         bytes: await picked.readAsBytes(),
         fileName: picked.name,
         mimeType: picked.mimeType ?? 'image/jpeg',
-        caption: 'Photo from driver',
+        caption: tr('Photo from driver', 'Picha kutoka kwa dereva'),
       );
   if (!context.mounted) return;
   if (ok) {
-    AppSnackbar.showSuccess(context, 'Photo sent to $customerName.');
+    AppSnackbar.showSuccess(
+      context,
+      tr('Photo sent to $customerName.', 'Picha imetumwa kwa $customerName.'),
+    );
   } else {
     AppSnackbar.showError(
       context,
-      ref.read(homeProvider).errorMessage ?? 'Could not send the photo.',
+      ref.read(homeProvider).errorMessage ??
+          tr('Could not send the photo.', 'Imeshindikana kutuma picha.'),
     );
   }
 }
@@ -55,11 +60,19 @@ class HeadingToPickupSheet extends ConsumerWidget {
     if (job == null) return const SizedBox.shrink();
     final route = ref.watch(liveRouteProvider);
     final routeLabel = switch (route) {
-      null => 'Waiting for GPS…',
-      LiveRouteView(hasError: true) => 'Route to pickup unavailable',
-      LiveRouteView(isLoading: true) => 'Calculating route to pickup…',
-      _ =>
+      null => tr('Waiting for GPS…', 'Inasubiri GPS…'),
+      LiveRouteView(hasError: true) => tr(
+        'Route to pickup unavailable',
+        'Njia ya kwenda kuchukua haipatikani',
+      ),
+      LiveRouteView(isLoading: true) => tr(
+        'Calculating route to pickup…',
+        'Inakokotoa njia ya kwenda kuchukua…',
+      ),
+      _ => tr(
         'ETA ${route.durationMin} min · ${route.distanceKm.toStringAsFixed(1)} km',
+        'Unafika baada ya dakika ${route.durationMin} · km ${route.distanceKm.toStringAsFixed(1)}',
+      ),
     };
     return ListView(
       shrinkWrap: true,
@@ -73,7 +86,7 @@ class HeadingToPickupSheet extends ConsumerWidget {
       children: [
         const SheetHandle(),
         Text(
-          'Heading to pickup',
+          tr('Heading to pickup', 'Unaelekea kuchukua'),
           style: TextStyles.headline.copyWith(fontSize: 18),
         ),
         const SizedBox(height: AppSizes.sm),
@@ -112,15 +125,18 @@ class HeadingToPickupSheet extends ConsumerWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Call customer',
+                    tooltip: tr('Call customer', 'Mpigie mteja'),
                     onPressed: () => AppSnackbar.showInfo(
                       context,
-                      'Calling ${job.customerName} is not available yet',
+                      tr(
+                        'Calling ${job.customerName} is not available yet',
+                        'Kumpigia ${job.customerName} bado hakupatikani',
+                      ),
                     ),
                     icon: const Icon(Icons.call_outlined),
                   ),
                   IconButton(
-                    tooltip: 'Message customer',
+                    tooltip: tr('Message customer', 'Mtumie mteja ujumbe'),
                     onPressed: () =>
                         _sendChatPhoto(context, ref, job.customerName),
                     icon: const Icon(Icons.chat_bubble_outline_rounded),
@@ -145,13 +161,13 @@ class HeadingToPickupSheet extends ConsumerWidget {
         ),
         const SizedBox(height: AppSizes.md),
         PrimaryButton(
-          label: 'Arrived at pickup',
+          label: tr('Arrived at pickup', 'Umefika mahali pa kuchukua'),
           icon: Icons.navigation_rounded,
           onPressed: () => ref.read(homeProvider.notifier).advanceStage(),
         ),
         TextButton(
           onPressed: () => showTripProblemSheet(context),
-          child: const Text('Problem / Support'),
+          child: Text(tr('Problem / Support', 'Tatizo / Msaada')),
         ),
       ],
     );

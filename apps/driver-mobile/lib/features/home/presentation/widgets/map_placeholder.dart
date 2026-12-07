@@ -10,7 +10,8 @@ import 'package:safeshift_shared/safeshift_shared.dart'
         VehicleMarkers,
         framingBounds,
         safeShiftDarkMapStyle,
-        vehicleMarkerKindFor;
+        vehicleMarkerKindFor,
+        tr;
 
 import '../../data/driver_route_service.dart';
 import '../../domain/entities/driver_job.dart';
@@ -276,7 +277,7 @@ class _MapPlaceholderState extends ConsumerState<MapPlaceholder>
         Marker(
           markerId: const MarkerId('pickup'),
           position: pickup,
-          infoWindow: const InfoWindow(title: 'Pickup'),
+          infoWindow: InfoWindow(title: tr('Pickup', 'Kuchukua')),
           icon: BitmapDescriptor.defaultMarkerWithHue(
             BitmapDescriptor.hueGreen,
           ),
@@ -285,7 +286,7 @@ class _MapPlaceholderState extends ConsumerState<MapPlaceholder>
         Marker(
           markerId: const MarkerId('dropoff'),
           position: destination,
-          infoWindow: const InfoWindow(title: 'Drop-off'),
+          infoWindow: InfoWindow(title: tr('Drop-off', 'Kufikisha')),
           icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
         ),
       if (_glide.position != null)
@@ -362,7 +363,7 @@ class _MapPlaceholderState extends ConsumerState<MapPlaceholder>
             top: MediaQuery.paddingOf(context).top + 72,
             child: FloatingActionButton.small(
               heroTag: 'driver-map-recentre',
-              tooltip: 'Re-centre',
+              tooltip: tr('Re-centre', 'Rudisha katikati'),
               onPressed: _recentre,
               child: const Icon(Icons.my_location_rounded),
             ),

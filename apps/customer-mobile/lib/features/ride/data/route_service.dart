@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/config/api_config.dart';
 import '../../../../core/network/supabase_client.dart';
@@ -71,17 +72,21 @@ class RouteService {
     required double originLng,
     required double destinationLat,
     required double destinationLng,
+    List<({double lat, double lng})> waypoints = const [],
   }) async {
     if (!_isValidCoordinate(originLat, originLng)) {
-      throw const RouteException(
+      throw RouteException(
         RouteErrorType.invalidRequest,
-        'Invalid pickup coordinates.',
+        tr('Invalid pickup coordinates.', 'Viwianishi vya kuchukua si sahihi.'),
       );
     }
     if (!_isValidCoordinate(destinationLat, destinationLng)) {
-      throw const RouteException(
+      throw RouteException(
         RouteErrorType.invalidRequest,
-        'Invalid destination coordinates.',
+        tr(
+          'Invalid destination coordinates.',
+          'Viwianishi vya unakoenda si sahihi.',
+        ),
       );
     }
 
@@ -89,6 +94,10 @@ class RouteService {
       'origin': {'lat': originLat, 'lng': originLng},
       'destination': {'lat': destinationLat, 'lng': destinationLng},
       'mode': 'driving',
+      if (waypoints.isNotEmpty)
+        'waypoints': [
+          for (final point in waypoints) {'lat': point.lat, 'lng': point.lng},
+        ],
     };
 
     final FunctionResponse response;
@@ -100,9 +109,12 @@ class RouteService {
     } on FunctionException catch (error) {
       throw mapRouteFunctionException(error);
     } on Exception {
-      throw const RouteException(
+      throw RouteException(
         RouteErrorType.network,
-        'You appear to be offline. Check your connection and try again.',
+        tr(
+          'You appear to be offline. Check your connection and try again.',
+          'Inaonekana huna mtandao. Angalia muunganisho wako kisha ujaribu tena.',
+        ),
       );
     }
 
@@ -111,9 +123,12 @@ class RouteService {
     // itself is not a Map.
     final payload = response.data;
     if (payload is! Map) {
-      throw const RouteException(
+      throw RouteException(
         RouteErrorType.server,
-        'The routing service returned an invalid response.',
+        tr(
+          'The routing service returned an invalid response.',
+          'Huduma ya njia imerudisha jibu lisilo sahihi.',
+        ),
       );
     }
 
@@ -124,34 +139,49 @@ class RouteService {
         // The provider message ("google_maps rejected the request") and the
         // error details are for operators, not riders. Keep them out of the UI.
         _debugProviderError(error);
-        throw const RouteException(
+        throw RouteException(
           RouteErrorType.server,
-          'The routing service is unavailable right now. Please try again.',
+          tr(
+            'The routing service is unavailable right now. Please try again.',
+            'Huduma ya njia haipatikani kwa sasa. Tafadhali jaribu tena.',
+          ),
         );
       }
       if (code == 'rate_limited') {
-        throw const RouteException(
+        throw RouteException(
           RouteErrorType.rateLimited,
-          'Too many route requests. Please wait and try again.',
+          tr(
+            'Too many route requests. Please wait and try again.',
+            'Maombi ya njia ni mengi. Tafadhali subiri kisha ujaribu tena.',
+          ),
         );
       }
       if (code == 'validation_error') {
-        throw const RouteException(
+        throw RouteException(
           RouteErrorType.invalidRequest,
-          'Could not calculate a route for these locations.',
+          tr(
+            'Could not calculate a route for these locations.',
+            'Imeshindikana kukokotoa njia kwa maeneo haya.',
+          ),
         );
       }
-      throw const RouteException(
+      throw RouteException(
         RouteErrorType.server,
-        'The routing service could not complete that request.',
+        tr(
+          'The routing service could not complete that request.',
+          'Huduma ya njia haikuweza kukamilisha ombi hilo.',
+        ),
       );
     }
 
     final data = payload['data'];
     if (data == null || data is! Map) {
-      throw const RouteException(
+      throw RouteException(
         RouteErrorType.server,
-        'The routing service returned no route data.',
+        tr(
+          'The routing service returned no route data.',
+          'Huduma ya njia haikurudisha taarifa za njia.',
+        ),
       );
     }
 
@@ -160,21 +190,30 @@ class RouteService {
     final encodedPolyline = data['encoded_polyline'] as String?;
 
     if (distanceKm == null || distanceKm <= 0) {
-      throw const RouteException(
+      throw RouteException(
         RouteErrorType.noRoute,
-        'No driving route was found between these locations.',
+        tr(
+          'No driving route was found between these locations.',
+          'Hakuna njia ya gari iliyopatikana kati ya maeneo haya.',
+        ),
       );
     }
     if (durationMin == null || durationMin <= 0) {
-      throw const RouteException(
+      throw RouteException(
         RouteErrorType.noRoute,
-        'No driving route was found between these locations.',
+        tr(
+          'No driving route was found between these locations.',
+          'Hakuna njia ya gari iliyopatikana kati ya maeneo haya.',
+        ),
       );
     }
     if (encodedPolyline == null || encodedPolyline.isEmpty) {
-      throw const RouteException(
+      throw RouteException(
         RouteErrorType.noRoute,
-        'The route could not be resolved. Try a nearby location.',
+        tr(
+          'The route could not be resolved. Try a nearby location.',
+          'Njia haikuweza kupatikana. Jaribu mahali karibu.',
+        ),
       );
     }
 
@@ -219,40 +258,58 @@ class RouteService {
   static RouteException mapRouteFunctionException(FunctionException error) {
     final status = error.status;
     if (status == 401 || status == 403) {
-      return const RouteException(
+      return RouteException(
         RouteErrorType.invalidRequest,
-        'Routing is not available. Check the Google Maps configuration.',
+        tr(
+          'Routing is not available. Check the Google Maps configuration.',
+          'Huduma ya njia haipatikani. Angalia mipangilio ya Google Maps.',
+        ),
       );
     }
     if (status == 404) {
       // The `maps-route` Edge Function is not deployed on this project.
-      return const RouteException(
+      return RouteException(
         RouteErrorType.notConfigured,
-        'Routing is not available right now. Please try again shortly.',
+        tr(
+          'Routing is not available right now. Please try again shortly.',
+          'Huduma ya njia haipatikani kwa sasa. Tafadhali jaribu tena baada ya muda mfupi.',
+        ),
       );
     }
     if (status == 429) {
-      return const RouteException(
+      return RouteException(
         RouteErrorType.rateLimited,
-        'Too many route requests. Please wait and try again.',
+        tr(
+          'Too many route requests. Please wait and try again.',
+          'Maombi ya njia ni mengi. Tafadhali subiri kisha ujaribu tena.',
+        ),
         statusCode: 429,
       );
     }
     if (status == 502) {
-      return const RouteException(
+      return RouteException(
         RouteErrorType.server,
-        'The routing service is unavailable right now. Please try again.',
+        tr(
+          'The routing service is unavailable right now. Please try again.',
+          'Huduma ya njia haipatikani kwa sasa. Tafadhali jaribu tena.',
+        ),
       );
     }
     if (status >= 500) {
-      return const RouteException(
+      return RouteException(
         RouteErrorType.server,
-        'The routing service is unavailable right now. Please try again.',
+        tr(
+          'The routing service is unavailable right now. Please try again.',
+          'Huduma ya njia haipatikani kwa sasa. Tafadhali jaribu tena.',
+        ),
       );
     }
-    return const RouteException(
+    return RouteException(
       RouteErrorType.unknown,
-      'Something went wrong while calculating the route. Please try again.',
+      tr(
+        'Something went wrong while calculating the route. Please try again.',
+        'Hitilafu imetokea wakati wa kukokotoa njia. Tafadhali jaribu tena.',
+      ),
     );
   }
 }

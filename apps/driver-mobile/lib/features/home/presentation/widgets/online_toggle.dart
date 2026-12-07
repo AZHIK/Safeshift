@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -70,11 +71,18 @@ class OnlineToggle extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isOnline ? "You're online" : "You're offline",
+                  isOnline
+                      ? tr('You\'re online', 'Uko mtandaoni')
+                      : tr('You\'re offline', 'Uko nje ya mtandao'),
                   style: TextStyles.title.copyWith(fontSize: 15),
                 ),
                 Text(
-                  isOnline ? 'Looking for jobs…' : 'Go online to receive jobs',
+                  isOnline
+                      ? tr('Looking for jobs…', 'Inatafuta kazi…')
+                      : tr(
+                          'Go online to receive jobs',
+                          'Ingia mtandaoni upokee kazi',
+                        ),
                   style: TextStyles.body.copyWith(
                     color: context.colors.onSurfaceVariant,
                   ),

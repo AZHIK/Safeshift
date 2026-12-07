@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../models/place_suggestion.dart';
 import '../models/ride_place.dart';
@@ -209,9 +210,12 @@ class GooglePlacesApi implements PlacesApi {
     _ensureConfigured();
     final id = placeId.trim();
     if (id.isEmpty) {
-      throw const PlacesApiException(
+      throw PlacesApiException(
         PlacesErrorType.invalidRequest,
-        'That place could not be identified. Please choose another result.',
+        tr(
+          'That place could not be identified. Please choose another result.',
+          'Mahali hapo hapakutambulika. Tafadhali chagua jibu lingine.',
+        ),
       );
     }
 
@@ -225,18 +229,24 @@ class GooglePlacesApi implements PlacesApi {
 
     final status = _status(data);
     if (status == 'NOT_FOUND' || status == 'ZERO_RESULTS') {
-      throw const PlacesApiException(
+      throw PlacesApiException(
         PlacesErrorType.notFound,
-        'That place could not be found. Try another result.',
+        tr(
+          'That place could not be found. Try another result.',
+          'Mahali hapo hapakupatikana. Jaribu jibu lingine.',
+        ),
       );
     }
     _ensureOk(status, providerStatus: status);
 
     final result = (data['result'] as Map?)?.cast<String, dynamic>();
     if (result == null) {
-      throw const PlacesApiException(
+      throw PlacesApiException(
         PlacesErrorType.notFound,
-        'That place could not be found. Try another result.',
+        tr(
+          'That place could not be found. Try another result.',
+          'Mahali hapo hapakupatikana. Jaribu jibu lingine.',
+        ),
       );
     }
 
@@ -258,9 +268,9 @@ class GooglePlacesApi implements PlacesApi {
     _ensureConfigured();
     final point = GeoPoint(latitude, longitude);
     if (!point.isValid) {
-      throw const PlacesApiException(
+      throw PlacesApiException(
         PlacesErrorType.invalidRequest,
-        'Those coordinates are not valid.',
+        tr('Those coordinates are not valid.', 'Viwianishi hivyo si sahihi.'),
       );
     }
 
@@ -271,9 +281,12 @@ class GooglePlacesApi implements PlacesApi {
 
     final status = _status(data);
     if (status == 'ZERO_RESULTS') {
-      throw const PlacesApiException(
+      throw PlacesApiException(
         PlacesErrorType.notFound,
-        'No address was found for that point. Try a nearby location.',
+        tr(
+          'No address was found for that point. Try a nearby location.',
+          'Hakuna anwani iliyopatikana kwa sehemu hiyo. Jaribu mahali karibu.',
+        ),
       );
     }
     _ensureOk(status, providerStatus: status);
@@ -281,16 +294,19 @@ class GooglePlacesApi implements PlacesApi {
     final results = (data['results'] as List?) ?? const <dynamic>[];
     final result = _bestReverseGeocodeResult(results);
     if (result == null) {
-      throw const PlacesApiException(
+      throw PlacesApiException(
         PlacesErrorType.notFound,
-        'No address was found for that point. Try a nearby location.',
+        tr(
+          'No address was found for that point. Try a nearby location.',
+          'Hakuna anwani iliyopatikana kwa sehemu hiyo. Jaribu mahali karibu.',
+        ),
       );
     }
 
     return _placeFromResult(
       result,
       source: source,
-      fallbackName: 'Pinned location',
+      fallbackName: tr('Pinned location', 'Mahali palipobandikwa'),
     );
   }
 
@@ -309,9 +325,12 @@ class GooglePlacesApi implements PlacesApi {
       );
       final data = response.data;
       if (data == null) {
-        throw const PlacesApiException(
+        throw PlacesApiException(
           PlacesErrorType.server,
-          'Place search returned an empty response. Please try again.',
+          tr(
+            'Place search returned an empty response. Please try again.',
+            'Utafutaji haukurudisha jibu. Tafadhali jaribu tena.',
+          ),
         );
       }
       return data;
@@ -320,9 +339,12 @@ class GooglePlacesApi implements PlacesApi {
     } on PlacesApiException {
       rethrow;
     } catch (_) {
-      throw const PlacesApiException(
+      throw PlacesApiException(
         PlacesErrorType.unknown,
-        'Something went wrong while searching. Please try again.',
+        tr(
+          'Something went wrong while searching. Please try again.',
+          'Hitilafu imetokea wakati wa kutafuta. Tafadhali jaribu tena.',
+        ),
       );
     }
   }
@@ -330,51 +352,69 @@ class GooglePlacesApi implements PlacesApi {
   PlacesApiException _mapDioException(DioException error) {
     switch (error.type) {
       case DioExceptionType.cancel:
-        return const PlacesApiException(
+        return PlacesApiException(
           PlacesErrorType.cancelled,
-          'Search cancelled.',
+          tr('Search cancelled.', 'Utafutaji umesitishwa.'),
         );
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
       case DioExceptionType.transformTimeout:
-        return const PlacesApiException(
+        return PlacesApiException(
           PlacesErrorType.timeout,
-          'Place search timed out. Please try again.',
+          tr(
+            'Place search timed out. Please try again.',
+            'Utafutaji umechukua muda mrefu. Tafadhali jaribu tena.',
+          ),
         );
       case DioExceptionType.connectionError:
       case DioExceptionType.badCertificate:
       case DioExceptionType.unknown:
-        return const PlacesApiException(
+        return PlacesApiException(
           PlacesErrorType.network,
-          'You appear to be offline. Check your connection and try again.',
+          tr(
+            'You appear to be offline. Check your connection and try again.',
+            'Inaonekana huna mtandao. Angalia muunganisho wako kisha ujaribu tena.',
+          ),
         );
       case DioExceptionType.badResponse:
         final statusCode = error.response?.statusCode;
         if (statusCode == 429) {
-          return const PlacesApiException(
+          return PlacesApiException(
             PlacesErrorType.rateLimited,
-            'Too many searches right now. Please wait a moment and try again.',
+            tr(
+              'Too many searches right now. Please wait a moment and try again.',
+              'Utafutaji ni mwingi kwa sasa. Subiri kidogo kisha ujaribu tena.',
+            ),
             statusCode: 429,
           );
         }
         if (statusCode == 401 || statusCode == 403) {
-          return const PlacesApiException(
+          return PlacesApiException(
             PlacesErrorType.invalidRequest,
-            'Place search is not available. Check the Google Maps configuration.',
+            tr(
+              'Place search is not available. Check the Google Maps configuration.',
+              'Utafutaji wa mahali haupatikani. Angalia mipangilio ya Google Maps.',
+            ),
             providerStatus: 'REQUEST_DENIED',
           );
         }
         if (statusCode != null && statusCode >= 500) {
           return PlacesApiException(
             PlacesErrorType.server,
-            'Place search is unavailable right now. Please try again.',
+            tr(
+              'Place search is unavailable right now. Please try again.',
+              'Utafutaji wa mahali haupatikani kwa sasa. Tafadhali jaribu tena.',
+            ),
             statusCode: statusCode,
           );
         }
         return PlacesApiException(
           PlacesErrorType.invalidRequest,
-          'Place search could not complete that request. Try a different place.',
+          tr(
+            'Place search could not complete that request. Try a different place.',
+            'Utafutaji haukuweza kukamilisha ombi hilo. Jaribu mahali pengine.',
+          ),
           statusCode: statusCode,
         );
     }
@@ -382,9 +422,12 @@ class GooglePlacesApi implements PlacesApi {
 
   void _ensureConfigured() {
     if (!isConfigured) {
-      throw const PlacesApiException(
+      throw PlacesApiException(
         PlacesErrorType.notConfigured,
-        'Place search is not configured. Add a Google Maps API key to enable it.',
+        tr(
+          'Place search is not configured. Add a Google Maps API key to enable it.',
+          'Utafutaji wa mahali haujawekwa. Ongeza ufunguo wa Google Maps API ili kuuwezesha.',
+        ),
       );
     }
   }
@@ -400,39 +443,57 @@ class GooglePlacesApi implements PlacesApi {
         return;
       case 'OVER_QUERY_LIMIT':
       case 'OVER_DAILY_LIMIT':
-        throw const PlacesApiException(
+        throw PlacesApiException(
           PlacesErrorType.rateLimited,
-          'Too many searches right now. Please wait a moment and try again.',
+          tr(
+            'Too many searches right now. Please wait a moment and try again.',
+            'Utafutaji ni mwingi kwa sasa. Subiri kidogo kisha ujaribu tena.',
+          ),
           providerStatus: 'OVER_QUERY_LIMIT',
         );
       case 'REQUEST_DENIED':
-        throw const PlacesApiException(
+        throw PlacesApiException(
           PlacesErrorType.invalidRequest,
-          'Place search is not available. Check the Google Maps configuration.',
+          tr(
+            'Place search is not available. Check the Google Maps configuration.',
+            'Utafutaji wa mahali haupatikani. Angalia mipangilio ya Google Maps.',
+          ),
           providerStatus: 'REQUEST_DENIED',
         );
       case 'INVALID_REQUEST':
-        throw const PlacesApiException(
+        throw PlacesApiException(
           PlacesErrorType.invalidRequest,
-          'Place search could not complete that request. Try a different place.',
+          tr(
+            'Place search could not complete that request. Try a different place.',
+            'Utafutaji haukuweza kukamilisha ombi hilo. Jaribu mahali pengine.',
+          ),
           providerStatus: 'INVALID_REQUEST',
         );
       case 'NOT_FOUND':
-        throw const PlacesApiException(
+        throw PlacesApiException(
           PlacesErrorType.notFound,
-          'That place could not be found. Try another result.',
+          tr(
+            'That place could not be found. Try another result.',
+            'Mahali hapo hapakupatikana. Jaribu jibu lingine.',
+          ),
           providerStatus: 'NOT_FOUND',
         );
       case 'UNKNOWN_ERROR':
-        throw const PlacesApiException(
+        throw PlacesApiException(
           PlacesErrorType.server,
-          'Place search is unavailable right now. Please try again.',
+          tr(
+            'Place search is unavailable right now. Please try again.',
+            'Utafutaji wa mahali haupatikani kwa sasa. Tafadhali jaribu tena.',
+          ),
           providerStatus: 'UNKNOWN_ERROR',
         );
       default:
         throw PlacesApiException(
           PlacesErrorType.unknown,
-          'Something went wrong while searching. Please try again.',
+          tr(
+            'Something went wrong while searching. Please try again.',
+            'Hitilafu imetokea wakati wa kutafuta. Tafadhali jaribu tena.',
+          ),
           providerStatus: providerStatus ?? status,
         );
     }
@@ -448,16 +509,22 @@ class GooglePlacesApi implements PlacesApi {
     final latitude = (location?['lat'] as num?)?.toDouble();
     final longitude = (location?['lng'] as num?)?.toDouble();
     if (latitude == null || longitude == null) {
-      throw const PlacesApiException(
+      throw PlacesApiException(
         PlacesErrorType.invalidRequest,
-        'That place has no usable coordinates. Try another result.',
+        tr(
+          'That place has no usable coordinates. Try another result.',
+          'Mahali hapo hapana viwianishi vinavyotumika. Jaribu jibu lingine.',
+        ),
       );
     }
     final point = GeoPoint(latitude, longitude);
     if (!point.isValid) {
-      throw const PlacesApiException(
+      throw PlacesApiException(
         PlacesErrorType.invalidRequest,
-        'That place has invalid coordinates. Try another result.',
+        tr(
+          'That place has invalid coordinates. Try another result.',
+          'Mahali hapo pana viwianishi visivyo sahihi. Jaribu jibu lingine.',
+        ),
       );
     }
 
@@ -527,7 +594,9 @@ class GooglePlacesApi implements PlacesApi {
     }
 
     final fallback = fallbackName?.trim() ?? '';
-    return fallback.isNotEmpty ? fallback : 'Selected location';
+    return fallback.isNotEmpty
+        ? fallback
+        : tr('Selected location', 'Mahali palipochaguliwa');
   }
 
   String _districtLabel(

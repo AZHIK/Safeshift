@@ -209,7 +209,28 @@ export function ConfigurationClient({
   }, [editing, view]);
 
   const formOptions = useMemo(() => {
-    if (view.table !== 'cities' || !editing?.row) return options;
+    if (!editing?.row) return options;
+
+    if (view.table === 'vehicle_models') {
+      const vehicleTypeId = String(editing.row.vehicle_type_id ?? '');
+      const vehicleTypeName = String(editing.row.vehicle_type_name ?? '');
+      if (
+        !vehicleTypeId ||
+        options.vehicle_types?.some((option) => option.value === vehicleTypeId)
+      ) {
+        return options;
+      }
+
+      return {
+        ...options,
+        vehicle_types: [
+          ...(options.vehicle_types ?? []),
+          { value: vehicleTypeId, label: vehicleTypeName || 'Saved vehicle type' },
+        ],
+      };
+    }
+
+    if (view.table !== 'cities') return options;
 
     const regionId = String(editing.row.region_id ?? editing.row.regions_id ?? '');
     const regionName = String(editing.row.region_name ?? '');

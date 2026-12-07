@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 
@@ -23,7 +24,7 @@ class HomeScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'MONDAY, 12 OCTOBER',
+                              tr('MONDAY, 12 OCTOBER', 'JUMATATU, 12 OKTOBA'),
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(
                                     color: context.colors.onSurfaceVariant,
@@ -33,7 +34,7 @@ class HomeScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 7),
                             Text(
-                              'Karibu back!',
+                              tr('Karibu back!', 'Karibu tena!'),
                               style: Theme.of(context).textTheme.headlineMedium
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
@@ -64,13 +65,13 @@ class HomeScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Your move',
+                        tr('Your move', 'Safari yako'),
                         style: Theme.of(context).textTheme.titleLarge
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       TextButton(
                         onPressed: () => context.push('/history'),
-                        child: const Text('See history'),
+                        child: Text(tr('See history', 'Tazama historia')),
                       ),
                     ],
                   ),
@@ -78,7 +79,7 @@ class HomeScreen extends StatelessWidget {
                   _ActiveMove(onTap: () => context.push('/tracking')),
                   const SizedBox(height: 27),
                   Text(
-                    'Quick access',
+                    tr('Quick access', 'Njia za haraka'),
                     style: Theme.of(context).textTheme.titleLarge
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
@@ -88,8 +89,8 @@ class HomeScreen extends StatelessWidget {
                       Expanded(
                         child: _QuickAction(
                           icon: Icons.local_shipping_outlined,
-                          title: 'Book a move',
-                          subtitle: 'Plan a pickup',
+                          title: tr('Book a move', 'Agiza safari'),
+                          subtitle: tr('Plan a pickup', 'Panga kuchukua mzigo'),
                           tint: context.colors.primaryContainer,
                           onTap: () => context.go('/home'),
                         ),
@@ -98,8 +99,11 @@ class HomeScreen extends StatelessWidget {
                       Expanded(
                         child: _QuickAction(
                           icon: Icons.location_on_outlined,
-                          title: 'Track move',
-                          subtitle: 'Live updates',
+                          title: tr('Track move', 'Fuatilia safari'),
+                          subtitle: tr(
+                            'Live updates',
+                            'Taarifa za moja kwa moja',
+                          ),
                           tint: context.colors.secondaryContainer,
                           onTap: () => context.push('/tracking'),
                         ),
@@ -145,7 +149,7 @@ class _HeroCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  'MOVING MADE SIMPLE',
+                  tr('MOVING MADE SIMPLE', 'KUHAMISHA KUMERAHISISHWA'),
                   style: TextStyle(
                     color: context.colors.primary,
                     fontSize: 9,
@@ -156,7 +160,10 @@ class _HeroCard extends StatelessWidget {
               ),
               const SizedBox(height: 13),
               Text(
-                'Your next move,\nmade easy.',
+                tr(
+                  'Your next move,\nmade easy.',
+                  'Safari yako ijayo,\nkwa urahisi.',
+                ),
                 style: TextStyle(
                   color: context.colors.onSurface,
                   fontSize: 19,
@@ -166,7 +173,10 @@ class _HeroCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Reliable transport for the things that matter.',
+                tr(
+                  'Reliable transport for the things that matter.',
+                  'Usafiri wa kuaminika kwa vitu vyako muhimu.',
+                ),
                 style: TextStyle(
                   color: context.colors.onSurfaceVariant,
                   fontSize: 11,
@@ -176,7 +186,7 @@ class _HeroCard extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onBook,
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: const Text('Book a move'),
+                label: Text(tr('Book a move', 'Agiza safari')),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 44),
                   backgroundColor: context.colors.primary,
@@ -244,16 +254,22 @@ class _ActiveMove extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Household delivery',
-                        style: TextStyle(
+                      Text(
+                        tr(
+                          'Household delivery',
+                          'Usafirishaji wa vitu vya nyumbani',
+                        ),
+                        style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 12,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'SS-2048  ·  Today, 10:30 AM',
+                        tr(
+                          'SS-2048  ·  Today, 10:30 AM',
+                          'SS-2048  ·  Leo, saa 10:30 asubuhi',
+                        ),
                         style: TextStyle(
                           color: context.colors.onSurfaceVariant,
                           fontSize: 11,
@@ -272,7 +288,7 @@ class _ActiveMove extends StatelessWidget {
             Row(
               children: [
                 Text(
-                  'Driver on the way',
+                  tr('Driver on the way', 'Dereva yuko njiani'),
                   style: TextStyle(
                     fontSize: 11,
                     color: context.colors.onSurfaceVariant,
@@ -289,7 +305,7 @@ class _ActiveMove extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    'IN PROGRESS',
+                    tr('IN PROGRESS', 'INAENDELEA'),
                     style: TextStyle(
                       fontSize: 8,
                       color: context.colors.onSecondaryContainer,

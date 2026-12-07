@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -18,7 +19,7 @@ class RatingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ratingsAsync = ref.watch(ratingsStateProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Ratings')),
+      appBar: AppBar(title: Text(tr('Ratings', 'Tathmini'))),
       body: ratingsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) {
@@ -32,7 +33,7 @@ class RatingsScreen extends ConsumerWidget {
                   Text(failure.message, textAlign: TextAlign.center),
                   const SizedBox(height: AppSizes.md),
                   PrimaryButton(
-                    label: 'Try again',
+                    label: tr('Try again', 'Jaribu tena'),
                     onPressed: () =>
                         ref.read(ratingsStateProvider.notifier).refresh(),
                   ),
@@ -74,7 +75,10 @@ class RatingsScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${ratings.length} recent ratings',
+                              tr(
+                                '${ratings.length} recent ratings',
+                                'Tathmini ${ratings.length} za karibuni',
+                              ),
                               style: TextStyles.caption.copyWith(
                                 color: context.colors.onSurfaceVariant,
                               ),
@@ -116,7 +120,7 @@ class RatingsScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          rating.comment ?? 'No comment',
+                          rating.comment ?? tr('No comment', 'Hakuna maoni'),
                           style: TextStyles.body,
                         ),
                         const SizedBox(height: 4),

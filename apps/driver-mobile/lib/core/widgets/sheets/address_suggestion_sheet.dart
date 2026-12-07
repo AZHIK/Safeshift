@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../constants/app_colors.dart';
 import '../../constants/app_sizes.dart';
@@ -63,16 +64,19 @@ class _AddressSuggestionSheetState extends State<AddressSuggestionSheet> {
             ),
             const SizedBox(height: AppSizes.lg),
             Text(
-              'Choose a location',
+              tr('Choose a location', 'Chagua mahali'),
               style: TextStyles.title.copyWith(fontSize: 18),
             ),
             const SizedBox(height: AppSizes.md),
             TextField(
               autofocus: true,
               onChanged: (value) => setState(() => _query = value),
-              decoration: const InputDecoration(
-                hintText: 'Search places in Dar es Salaam',
-                prefixIcon: Icon(Icons.search_rounded),
+              decoration: InputDecoration(
+                hintText: tr(
+                  'Search places in Dar es Salaam',
+                  'Tafuta maeneo Dar es Salaam',
+                ),
+                prefixIcon: const Icon(Icons.search_rounded),
               ),
             ),
             const SizedBox(height: AppSizes.sm),

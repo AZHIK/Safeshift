@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../utils/geo.dart';
 
@@ -47,16 +48,26 @@ class UserLocation {
 
   bool get isLastKnown => source == UserLocationSource.lastKnown;
 
-  String get accuracyLabel =>
-      hasAccuracy ? '±${accuracyMeters.round()} m' : 'Accuracy unavailable';
+  String get accuracyLabel => hasAccuracy
+      ? '±${accuracyMeters.round()} m'
+      : tr('Accuracy unavailable', 'Usahihi haupatikani');
 
   String get ageLabel {
     final age = DateTime.now().difference(timestamp);
-    if (age.inSeconds < 45) return 'just now';
-    if (age.inMinutes < 1) return '${age.inSeconds}s ago';
-    if (age.inMinutes < 60) return '${age.inMinutes} min ago';
-    if (age.inHours < 24) return '${age.inHours} h ago';
-    return '${age.inDays} d ago';
+    if (age.inSeconds < 45) return tr('just now', 'sasa hivi');
+    if (age.inMinutes < 1) {
+      return tr('${age.inSeconds}s ago', 'sekunde ${age.inSeconds} zilizopita');
+    }
+    if (age.inMinutes < 60) {
+      return tr(
+        '${age.inMinutes} min ago',
+        'dakika ${age.inMinutes} zilizopita',
+      );
+    }
+    if (age.inHours < 24) {
+      return tr('${age.inHours} h ago', 'saa ${age.inHours} zilizopita');
+    }
+    return tr('${age.inDays} d ago', 'siku ${age.inDays} zilizopita');
   }
 
   @override

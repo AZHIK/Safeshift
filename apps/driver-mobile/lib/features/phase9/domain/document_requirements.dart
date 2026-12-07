@@ -1,3 +1,5 @@
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
+
 // The documents a driver and their vehicle must give to be verified.
 //
 // The list is SafeShift's document catalogue for the driver's country
@@ -36,7 +38,7 @@ class DocumentRequirement {
   /// The insurance certificate also records the insurance company.
   bool get needsIssuer => code == 'insurance_certificate';
 
-  String get issuerLabel => 'Insurance provider';
+  String get issuerLabel => tr('Insurance provider', 'Kampuni ya bima');
 }
 
 /// What the driver has entered for one document.
@@ -61,23 +63,48 @@ List<String> validateDocumentDrafts(
     final draft = drafts[requirement.id] ?? DocumentDraft();
     if (!draft.hasFile) {
       if (requirement.isRequired) {
-        problems.add('${requirement.name}: upload a photo of it.');
+        problems.add(
+          tr(
+            '${requirement.name}: upload a photo of it.',
+            '${requirement.name}: pakia picha yake.',
+          ),
+        );
       }
       continue;
     }
     if (draft.number.trim().isEmpty) {
-      problems.add('${requirement.name}: enter the document number.');
+      problems.add(
+        tr(
+          '${requirement.name}: enter the document number.',
+          '${requirement.name}: weka namba ya hati.',
+        ),
+      );
     }
     if (requirement.hasExpiry && draft.expiresAt == null) {
-      problems.add('${requirement.name}: choose the expiry date.');
+      problems.add(
+        tr(
+          '${requirement.name}: choose the expiry date.',
+          '${requirement.name}: chagua tarehe ya kuisha.',
+        ),
+      );
     }
     final expires = draft.expiresAt;
     if (expires != null &&
         DateTime(expires.year, expires.month, expires.day).isBefore(day)) {
-      problems.add('${requirement.name}: this document has expired.');
+      problems.add(
+        tr(
+          '${requirement.name}: this document has expired.',
+          '${requirement.name}: hati hii imeisha muda.',
+        ),
+      );
     }
     if (requirement.needsIssuer && draft.issuer.trim().isEmpty) {
-      problems.add('${requirement.name}: enter the insurance provider.');
+      problems.add(
+        tr(
+          '${requirement.name}: enter the insurance provider.',
+          '${requirement.name}: weka kampuni ya bima.',
+        ),
+      );
     }
   }
   return problems;

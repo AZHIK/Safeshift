@@ -1,6 +1,6 @@
 import { type AuthDeps, defaultAuthDeps, requireUser } from '../_shared/auth.ts';
 import { serviceClient, type SupabaseClient, userClient } from '../_shared/db.ts';
-import { ForbiddenError, InternalError } from '../_shared/errors.ts';
+import { ForbiddenError, InternalError, ValidationError } from '../_shared/errors.ts';
 import { getCachedDistance, storeDistance } from '../_shared/maps_cache.ts';
 import { googleMapsClient } from '../_shared/provider_factory.ts';
 import { success } from '../_shared/response.ts';
@@ -21,6 +21,20 @@ function geography(point: { lat: number; lng: number }): string {
   return `SRID=4326;POINT(${point.lng} ${point.lat})`;
 }
 
+type Point = { lat: number; lng: number };
+
+/** Looks up a typed promo code. Validity is decided by the quote RPC. */
+async function resolvePromoCode(service: SupabaseClient, code: string): Promise<string> {
+  const { data, error } = await service
+    .from('promo_codes')
+    .select('id')
+    .eq('code', code)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data?.id) throw new ValidationError(`Promo code ${code} does not exist`);
+  return data.id as string;
+}
+
 export async function handle(
   req: Request,
   ctx: RequestContext,
@@ -35,20 +49,36 @@ export async function handle(
   const client = deps.userClient ? deps.userClient(auth.token) : userClient(auth.token);
   const service = deps.service ?? serviceClient();
 
-  const distance = deps.mapsDistance
-    ? await deps.mapsDistance(body.pickup, body.destination)
-    : await (async () => {
-        const cached = await getCachedDistance(service, body.pickup, body.destination, 'driving');
-        if (cached) return cached;
-        const maps = await googleMapsClient(ctx.requestId);
-        const result = await maps.calculateDistance([body.pickup], [body.destination], 'driving');
-        try {
-          await storeDistance(service, body.pickup, body.destination, 'driving', result);
-        } catch {
-          // Cache is an optimization; quote creation must still succeed.
-        }
-        return result;
-      })();
+  const legDistance = (origin: Point, destination: Point): Promise<DistanceResult> =>
+    deps.mapsDistance
+      ? deps.mapsDistance(origin, destination)
+      : (async () => {
+          const cached = await getCachedDistance(service, origin, destination, 'driving');
+          if (cached) return cached;
+          const maps = await googleMapsClient(ctx.requestId);
+          const result = await maps.calculateDistance([origin], [destination], 'driving');
+          try {
+            await storeDistance(service, origin, destination, 'driving', result);
+          } catch {
+            // Cache is an optimization; quote creation must still succeed.
+          }
+          return result;
+        })();
+
+  // The priced route visits every extra stop in order: one leg per hop.
+  const stops = body.stops ?? [];
+  const route: Point[] = [body.pickup, ...stops, body.destination];
+  const legs = await Promise.all(
+    route.slice(1).map((point, index) => legDistance(route[index], point)),
+  );
+  const distance: DistanceResult = {
+    distance_km: Math.round(legs.reduce((sum, leg) => sum + leg.distance_km, 0) * 100) / 100,
+    duration_min: Math.round(legs.reduce((sum, leg) => sum + leg.duration_min, 0) * 100) / 100,
+  };
+
+  const promoCodeId = body.promo_code
+    ? await resolvePromoCode(service, body.promo_code)
+    : (body.promo_code_id ?? null);
 
   const { data: quoteId, error } = await service.rpc('quote_calculate_and_persist', {
     p_customer_id: auth.userId,
@@ -63,12 +93,15 @@ export async function handle(
     p_cargo_description: body.cargo_description ?? null,
     p_declared_value_tzs: body.declared_value_tzs ?? null,
     p_scheduled_at: body.scheduled_at ?? null,
-    p_stop_count: body.stop_count ?? 2,
+    p_stop_count: stops.length > 0 ? stops.length + 2 : (body.stop_count ?? 2),
     p_waiting_minutes: body.waiting_minutes ?? 0,
     p_equipment_ids: body.equipment_ids ?? [],
-    p_promo_code_id: body.promo_code_id ?? null,
+    p_promo_code_id: promoCodeId,
     p_distance_km: distance.distance_km,
     p_duration_min: distance.duration_min,
+    p_loading_help: body.loading_help ?? false,
+    p_unloading_help: body.unloading_help ?? false,
+    p_waypoints: stops.map((stop) => ({ lat: stop.lat, lng: stop.lng, address: stop.address })),
   });
 
   if (error) throw error;

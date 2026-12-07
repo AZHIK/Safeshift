@@ -13,26 +13,30 @@ export type AdminSession = {
 
 export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  // Verified locally against the project's signing keys (no Auth server
+  // round trip); middleware has already refreshed the session.
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) return null;
+  const userEmail = typeof claims.email === 'string' && claims.email ? claims.email : null;
 
-  const [{ data: role, error }, { data: profile }] = await Promise.all([
+  // One parallel round trip for everything the console frame needs.
+  const [{ data: role, error }, { data: profile }, verified] = await Promise.all([
     supabase.rpc('admin_console_role'),
     supabase
       .from('profiles')
       .select('full_name, display_name, email')
-      .eq('id', user.id)
+      .eq('id', claims.sub)
       .maybeSingle(),
+    secondFactorVerified(supabase, claims.aal ?? null),
   ]);
   if (error || !role) return null;
-  if (!(await secondFactorVerified(supabase))) redirect('/mfa');
+  if (!verified) redirect('/mfa');
 
   return {
-    userId: user.id,
-    email: profile?.email ?? user.email ?? null,
-    name: profile?.full_name ?? profile?.display_name ?? user.email ?? 'Admin',
+    userId: claims.sub,
+    email: profile?.email ?? userEmail,
+    name: profile?.full_name ?? profile?.display_name ?? userEmail ?? 'Admin',
     role: String(role),
   };
 });

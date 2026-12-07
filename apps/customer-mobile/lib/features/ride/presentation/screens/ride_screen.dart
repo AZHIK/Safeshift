@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/cards/glass_card.dart';
@@ -95,11 +96,15 @@ class _RideScreenState extends ConsumerState<RideScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            state.message ?? 'Your location is unavailable right now.',
+            state.message ??
+                tr(
+                  'Your location is unavailable right now.',
+                  'Mahali ulipo hapatikani kwa sasa.',
+                ),
           ),
           action: state.needsSettings
               ? SnackBarAction(
-                  label: 'Settings',
+                  label: tr('Settings', 'Mipangilio'),
                   onPressed: () {
                     if (state.status == LocationStatus.serviceDisabled) {
                       notifier.openLocationSettings();
@@ -257,8 +262,8 @@ class _RideScreenState extends ConsumerState<RideScreen> {
                     color: context.colors.outlineVariant,
                     width: 1.2,
                   ),
-                  boxShadow: [
-                    const BoxShadow(
+                  boxShadow: const [
+                    BoxShadow(
                       color: Color(0x334E5E73),
                       blurRadius: 40,
                       offset: Offset(0, -12),

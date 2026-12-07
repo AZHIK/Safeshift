@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../core/cache/cache_service.dart';
 import '../../../core/network/supabase_client.dart';
@@ -10,7 +11,7 @@ import '../../home/data/driver_repository.dart';
 
 class TripsFilter extends Notifier<String> {
   @override
-  String build() => 'All';
+  String build() => tr('All', 'Zote');
 
   void setFilter(String value) => state = value;
 }
@@ -33,10 +34,10 @@ DriverJob _tripFromCacheMap(Map<String, dynamic> map) {
     destination: map['destination'] as String? ?? '',
     distanceKm: (map['distance_km'] as num?)?.toDouble() ?? 0,
     estimatedFareTzs: (map['fare'] as num?)?.toInt() ?? 0,
-    cargoClass: map['cargo'] as String? ?? 'Cargo',
+    cargoClass: map['cargo'] as String? ?? tr('Cargo', 'Mzigo'),
     cargoTypeId: map['cargo_type_id'] as String?,
     cargoIconUrl: map['cargo_icon_url'] as String?,
-    customerName: map['customer'] as String? ?? 'Customer',
+    customerName: map['customer'] as String? ?? tr('Customer', 'Mteja'),
     pickupDistanceKm: 0,
     status: map['status'] as String?,
     completedAt: DateTime.tryParse('${map['completed_at'] ?? ''}'),

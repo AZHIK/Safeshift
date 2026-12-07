@@ -23,9 +23,11 @@ let updateUser: (input: Record<string, unknown>) => Promise<{ error: { message: 
 const calls: {
   invoke: { name: string; body: Record<string, unknown> }[];
   update: Record<string, unknown>[];
+  refresh: number;
 } = {
   invoke: [],
   update: [],
+  refresh: 0,
 };
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -41,6 +43,10 @@ vi.mock('@/lib/supabase/server', () => ({
       updateUser: async (input: Record<string, unknown>) => {
         calls.update.push(input);
         return updateUser(input);
+      },
+      refreshSession: async () => {
+        calls.refresh += 1;
+        return { data: {}, error: null };
       },
     },
   })),
@@ -168,6 +174,7 @@ describe('choosing your own password', () => {
   beforeEach(() => {
     vi.resetModules();
     calls.update = [];
+    calls.refresh = 0;
     updateUser = async () => ({ error: null });
   });
 
@@ -182,6 +189,8 @@ describe('choosing your own password', () => {
     expect(calls.update).toEqual([
       { password: 'a long new password', data: { must_change_password: false } },
     ]);
+    // A fresh token, so the console stops reading the old flag from it.
+    expect(calls.refresh).toBe(1);
   });
 
   it('refuses a short password or a mistyped second copy without saving', async () => {

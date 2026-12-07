@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../l10n/shared_strings.dart';
+
 /// Google's official multicolour "G" mark (Sign in with Google branding).
 const String _googleLogoSvg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
@@ -33,7 +35,7 @@ class GoogleSignInButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.isLoading = false,
-    this.label = 'Continue with Google',
+    this.label,
     this.height = 52,
     this.borderRadius = 12,
   });
@@ -41,7 +43,9 @@ class GoogleSignInButton extends StatelessWidget {
   /// Null disables the button.
   final VoidCallback? onPressed;
   final bool isLoading;
-  final String label;
+
+  /// Button text; defaults to "Continue with Google" in the active language.
+  final String? label;
   final double height;
   final double borderRadius;
 
@@ -58,6 +62,7 @@ class GoogleSignInButton extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final enabled = onPressed != null && !isLoading;
     final text = dark ? _darkText : _lightText;
+    final label = this.label ?? SharedStrings.of(context).continueWithGoogle;
 
     return Semantics(
       button: true,

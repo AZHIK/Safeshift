@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
 
+import '../l10n/shared_strings.dart';
+
 /// Which catalogue ran out of rows.
 enum CatalogKind {
   /// `public.vehicle_types` — the sizes a customer can book.
@@ -31,18 +33,14 @@ class CatalogEmptyNotice extends StatelessWidget {
 
   final IconData? icon;
 
-  String get _title => switch (kind) {
-    CatalogKind.vehicles => 'No vehicles available yet',
-    CatalogKind.cargo => 'No cargo types available yet',
+  String _title(SharedStrings s) => switch (kind) {
+    CatalogKind.vehicles => s.noVehiclesTitle,
+    CatalogKind.cargo => s.noCargoTitle,
   };
 
-  String get _message => switch (kind) {
-    CatalogKind.vehicles =>
-      'No vehicle categories are published for your market yet. '
-          'Please check back shortly.',
-    CatalogKind.cargo =>
-      'No cargo types are published for your market yet. '
-          'You can still book a vehicle and describe the load in the notes.',
+  String _message(SharedStrings s) => switch (kind) {
+    CatalogKind.vehicles => s.noVehiclesBody,
+    CatalogKind.cargo => s.noCargoBody,
   };
 
   IconData get _icon => switch (kind) {
@@ -65,11 +63,15 @@ class CatalogEmptyNotice extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(icon ?? _icon, size: 20, color: context.colors.onSurfaceVariant),
+              Icon(
+                icon ?? _icon,
+                size: 20,
+                color: context.colors.onSurfaceVariant,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  _title,
+                  _title(SharedStrings.of(context)),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
@@ -81,7 +83,7 @@ class CatalogEmptyNotice extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            message ?? _message,
+            message ?? _message(SharedStrings.of(context)),
             style: TextStyle(
               fontSize: 12,
               height: 1.35,

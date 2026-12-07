@@ -1,16 +1,22 @@
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
+
 // Planned: replace with generated localization via lib/l10n/app_en.arb in a
 // later sprint. All user-facing text must move to .arb files.
 abstract final class AppStrings {
   static const String appName = 'safeshift';
-  static const String tagline = 'Safe moves, delivered.';
-  static const String loginTitle = 'Log in';
-  static const String otpTitle = 'Verify OTP';
-  static const String homeTitle = 'Home';
-  static const String bookingTitle = 'Book a move';
-  static const String quoteTitle = 'Your quote';
-  static const String matchingTitle = 'Finding your driver';
-  static const String trackingTitle = 'Track your move';
-  static const String deliveryTitle = 'Delivery confirmation';
-  static const String historyTitle = 'Trip history';
-  static const String profileTitle = 'Profile';
+  static String get tagline =>
+      tr('Safe moves, delivered.', 'Usafirishaji salama, umefika.');
+  static String get loginTitle => tr('Log in', 'Ingia');
+  static String get otpTitle => tr('Verify OTP', 'Thibitisha msimbo');
+  static String get homeTitle => tr('Home', 'Mwanzo');
+  static String get bookingTitle => tr('Book a move', 'Agiza safari');
+  static String get quoteTitle => tr('Your quote', 'Bei yako');
+  static String get matchingTitle =>
+      tr('Finding your driver', 'Inatafuta dereva wako');
+  static String get trackingTitle =>
+      tr('Track your move', 'Fuatilia safari yako');
+  static String get deliveryTitle =>
+      tr('Delivery confirmation', 'Uthibitisho wa kufikisha');
+  static String get historyTitle => tr('Trip history', 'Historia ya safari');
+  static String get profileTitle => tr('Profile', 'Wasifu');
 }

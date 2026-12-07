@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:safeshift_shared/safeshift_shared.dart'
+    show languageName, showLanguageSheet, tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
+import '../../../../core/l10n/app_locale.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/widgets/feedback/app_snackbar.dart';
 import '../../../auth/providers/auth_provider.dart';
@@ -17,16 +20,21 @@ class ProfileScreen extends ConsumerWidget {
     final shouldSignOut = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text('You can sign back in with your phone number.'),
+        title: Text(tr('Log out?', 'Utoke?')),
+        content: Text(
+          tr(
+            'You can sign back in with your phone number.',
+            'Unaweza kuingia tena kwa namba yako ya simu.',
+          ),
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel', 'Ghairi')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Log Out'),
+            child: Text(tr('Log Out', 'Toka')),
           ),
         ],
       ),
@@ -40,11 +48,12 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
+    final language = ref.watch(appLocaleProvider).languageCode;
     // Bottom inset clears the translucent bottom nav (extendBody:true).
     final bottomInset =
         MediaQuery.paddingOf(context).bottom + kBottomNavigationBarHeight + 28;
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(title: Text(tr('Profile', 'Wasifu'))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           AppSizes.lg,
@@ -59,90 +68,112 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppSizes.lg),
           _ProfileSection(
-            title: 'Account',
+            title: tr('Account', 'Akaunti'),
             items: <_ProfileItem>[
               _ProfileItem(
                 icon: Icons.manage_accounts_outlined,
-                title: 'Account Settings',
+                title: tr('Account Settings', 'Mipangilio ya Akaunti'),
                 onTap: () => context.push('/settings/account'),
               ),
               _ProfileItem(
                 icon: Icons.payments_outlined,
-                title: 'Payment Methods',
+                title: tr('Payment Methods', 'Njia za Malipo'),
                 onTap: () => AppSnackbar.showInfo(
                   context,
-                  'Payment methods are managed by SafeShift support.',
+                  tr(
+                    'Payment methods are managed by SafeShift support.',
+                    'Njia za malipo husimamiwa na msaada wa SafeShift.',
+                  ),
                 ),
               ),
               _ProfileItem(
                 icon: Icons.bookmark_border_rounded,
-                title: 'Saved Addresses',
+                title: tr('Saved Addresses', 'Anwani Zilizohifadhiwa'),
                 onTap: () => AppSnackbar.showInfo(
                   context,
-                  'Saved addresses are available during booking.',
+                  tr(
+                    'Saved addresses are available during booking.',
+                    'Anwani zilizohifadhiwa zinapatikana wakati wa kuagiza.',
+                  ),
+                ),
+              ),
+              _ProfileItem(
+                icon: Icons.translate_rounded,
+                title: tr('Language', 'Lugha'),
+                trailing: languageName(language),
+                onTap: () => showLanguageSheet(
+                  context,
+                  selected: language,
+                  onChanged: ref.read(appLocaleProvider.notifier).choose,
                 ),
               ),
               _ProfileItem(
                 icon: Icons.notifications_none_rounded,
-                title: 'Notifications',
+                title: tr('Notifications', 'Arifa'),
                 onTap: () => context.push('/settings/notifications'),
               ),
               _ProfileItem(
                 icon: Icons.business_center_outlined,
-                title: 'Business & Recurring Jobs',
+                title: tr(
+                  'Business & Recurring Jobs',
+                  'Biashara na Kazi Zinazojirudia',
+                ),
                 onTap: () => context.push('/business'),
               ),
               _ProfileItem(
                 icon: Icons.star_outline_rounded,
-                title: 'Ratings & Reviews',
+                title: tr('Ratings & Reviews', 'Tathmini na Maoni'),
                 onTap: () => context.push('/reviews'),
               ),
             ],
           ),
           const SizedBox(height: AppSizes.md),
           _ProfileSection(
-            title: 'Safety',
+            title: tr('Safety', 'Usalama'),
             items: <_ProfileItem>[
               _ProfileItem(
                 icon: Icons.contact_emergency_outlined,
-                title: 'Emergency Contacts',
+                title: tr('Emergency Contacts', 'Watu wa Dharura'),
                 onTap: () => context.push('/safety/contacts'),
               ),
               _ProfileItem(
                 icon: Icons.shield_outlined,
-                title: 'Safety & Trip Sharing',
+                title: tr(
+                  'Safety & Trip Sharing',
+                  'Usalama na Kushiriki Safari',
+                ),
                 onTap: () => context.push('/safety/contacts'),
               ),
             ],
           ),
           const SizedBox(height: AppSizes.md),
           _ProfileSection(
-            title: 'Support',
+            title: tr('Support', 'Msaada'),
             items: <_ProfileItem>[
               _ProfileItem(
                 icon: Icons.gavel_outlined,
-                title: 'Disputes',
+                title: tr('Disputes', 'Malalamiko'),
                 onTap: () => context.push('/disputes'),
               ),
               _ProfileItem(
                 icon: Icons.support_agent_rounded,
-                title: 'Contact Support',
+                title: tr('Contact Support', 'Wasiliana na Msaada'),
                 onTap: () => context.push('/support'),
               ),
               _ProfileItem(
                 icon: Icons.description_outlined,
-                title: 'Terms & Privacy',
+                title: tr('Terms & Privacy', 'Masharti na Faragha'),
                 onTap: () => context.push('/settings/privacy'),
               ),
             ],
           ),
           const SizedBox(height: AppSizes.md),
-          const _ProfileSection(
-            title: 'About',
+          _ProfileSection(
+            title: tr('About', 'Kuhusu'),
             items: <_ProfileItem>[
               _ProfileItem(
                 icon: Icons.info_outline_rounded,
-                title: 'App Version',
+                title: tr('App Version', 'Toleo la Programu'),
                 trailing: 'v0.1.0',
               ),
             ],
@@ -153,7 +184,7 @@ class ProfileScreen extends ConsumerWidget {
             child: FilledButton.icon(
               onPressed: () => _signOut(context, ref),
               icon: const Icon(Icons.logout_rounded),
-              label: const Text('Log Out'),
+              label: Text(tr('Log Out', 'Toka')),
               style: FilledButton.styleFrom(
                 backgroundColor: context.colors.error,
                 foregroundColor: context.colors.onError,

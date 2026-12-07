@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/feedback/app_snackbar.dart';
@@ -162,7 +163,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   if (job != null)
                     FloatingActionButton.small(
                       heroTag: 'cargo-review',
-                      tooltip: 'Review cargo',
+                      tooltip: tr('Review cargo', 'Hakiki mzigo'),
                       onPressed: () =>
                           showCargoReviewSheet(context, job, ref: ref),
                       child: const Icon(Icons.inventory_2_outlined),
@@ -182,8 +183,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(24),
                   ),
-                  boxShadow: [
-                    const BoxShadow(
+                  boxShadow: const [
+                    BoxShadow(
                       color: Color(0x1A4E5E73),
                       blurRadius: 24,
                       offset: Offset(0, -8),

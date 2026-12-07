@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../constants/app_colors.dart';
 import '../../constants/app_sizes.dart';
@@ -46,7 +47,10 @@ class DriverAvatarCard extends StatelessWidget {
                     ),
                     if (driver.verified)
                       Tooltip(
-                        message: 'Verified driver',
+                        message: tr(
+                          'Verified driver',
+                          'Dereva aliyethibitishwa',
+                        ),
                         child: Icon(
                           Icons.verified_rounded,
                           size: 16,
@@ -77,7 +81,10 @@ class DriverAvatarCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${driver.completedTrips} completed trips',
+                  tr(
+                    '${driver.completedTrips} completed trips',
+                    'Safari ${driver.completedTrips} zilizokamilika',
+                  ),
                   style: TextStyles.caption.copyWith(
                     color: context.colors.onSurfaceVariant,
                   ),
@@ -87,22 +94,30 @@ class DriverAvatarCard extends StatelessWidget {
           ),
           if (showActions) ...<Widget>[
             IconButton(
-              tooltip: 'Call driver',
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-              onPressed: () =>
-                  AppSnackbar.showInfo(context, 'Calling is not available yet'),
-              icon: const Icon(Icons.call_outlined),
-            ),
-            IconButton(
-              tooltip: 'Message driver',
+              tooltip: tr('Call driver', 'Mpigie dereva'),
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 36, height: 36),
               onPressed: () => AppSnackbar.showInfo(
                 context,
-                'Messaging is not available yet',
+                tr(
+                  'Calling is not available yet',
+                  'Kupiga simu bado hakupatikani',
+                ),
+              ),
+              icon: const Icon(Icons.call_outlined),
+            ),
+            IconButton(
+              tooltip: tr('Message driver', 'Mtumie dereva ujumbe'),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+              onPressed: () => AppSnackbar.showInfo(
+                context,
+                tr(
+                  'Messaging is not available yet',
+                  'Kutuma ujumbe bado hakupatikani',
+                ),
               ),
               icon: const Icon(Icons.chat_bubble_outline_rounded),
             ),

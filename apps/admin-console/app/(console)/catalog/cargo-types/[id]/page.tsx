@@ -77,7 +77,6 @@ export default async function CargoTypePage({
           <form
             action={updateCargoTypeAction}
             className="form"
-            encType="multipart/form-data"
             style={{ marginTop: 14 }}
           >
             <CargoTypeFields

@@ -21,7 +21,7 @@ class VehicleScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final vehicleAsync = ref.watch(vehicleStateProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Vehicle')),
+      appBar: AppBar(title: Text(tr('Vehicle', 'Gari'))),
       body: vehicleAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) {
@@ -35,7 +35,7 @@ class VehicleScreen extends ConsumerWidget {
                   Text(failure.message, textAlign: TextAlign.center),
                   const SizedBox(height: AppSizes.md),
                   PrimaryButton(
-                    label: 'Try again',
+                    label: tr('Try again', 'Jaribu tena'),
                     onPressed: () =>
                         ref.read(vehicleStateProvider.notifier).refresh(),
                   ),
@@ -46,7 +46,11 @@ class VehicleScreen extends ConsumerWidget {
         },
         data: (vehicle) {
           if (vehicle == null) {
-            return const Center(child: Text('No vehicle assigned yet.'));
+            return Center(
+              child: Text(
+                tr('No vehicle assigned yet.', 'Bado hujapangiwa gari.'),
+              ),
+            );
           }
           return RefreshIndicator(
             onRefresh: () => ref.read(vehicleStateProvider.notifier).refresh(),
@@ -98,16 +102,19 @@ class VehicleScreen extends ConsumerWidget {
                       ),
                       const Divider(height: AppSizes.lg),
                       _Row(
-                        label: 'Plate number',
+                        label: tr('Plate number', 'Namba ya usajili'),
                         value: vehicle.registrationNumber,
                       ),
-                      _Row(label: 'Class', value: vehicle.vehicleType),
                       _Row(
-                        label: 'Capacity',
+                        label: tr('Class', 'Daraja'),
+                        value: vehicle.vehicleType,
+                      ),
+                      _Row(
+                        label: tr('Capacity', 'Uwezo wa kubeba'),
                         value: '${vehicle.capacityKg ?? 0} kg',
                       ),
                       _Row(
-                        label: 'Verification',
+                        label: tr('Verification', 'Uthibitisho'),
                         value: vehicle.verificationStatus,
                       ),
                     ],

@@ -3,7 +3,8 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:safeshift_shared/safeshift_shared.dart' show GoogleSignInButton;
+import 'package:safeshift_shared/safeshift_shared.dart'
+    show GoogleSignInButton, tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -84,7 +85,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (mounted && _completingSignIn && !auth.isAuthenticated) {
         AppSnackbar.showError(
           context,
-          auth.failureMessage ?? 'Sign-in did not finish. Please try again.',
+          auth.failureMessage ??
+              tr(
+                'Sign-in did not finish. Please try again.',
+                'Kuingia hakukukamilika. Tafadhali jaribu tena.',
+              ),
         );
       }
     } on Failure catch (e) {
@@ -134,14 +139,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                           const SizedBox(height: AppSizes.xxl),
                           Text(
-                            'Enter your phone number',
+                            tr(
+                              'Enter your phone number',
+                              'Weka namba yako ya simu',
+                            ),
                             style: TextStyles.headline.copyWith(
                               color: context.colors.onSurface,
                             ),
                           ),
                           const SizedBox(height: AppSizes.sm),
                           Text(
-                            "We'll text you a 6-digit code to sign in.",
+                            tr(
+                              'We\'ll text you a 6-digit code to sign in.',
+                              'Tutakutumia SMS yenye msimbo wa tarakimu 6 ili uingie.',
+                            ),
                             style: TextStyles.body.copyWith(color: muted),
                           ),
                           const SizedBox(height: AppSizes.xl),
@@ -157,7 +168,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             height: 18,
                             child: _showInvalid
                                 ? Text(
-                                    'Enter a valid Tanzanian mobile number',
+                                    tr(
+                                      'Enter a valid Tanzanian mobile number',
+                                      'Weka namba sahihi ya simu ya mkononi ya Tanzania',
+                                    ),
                                     style: TextStyles.caption.copyWith(
                                       color: context.colors.error,
                                     ),
@@ -189,7 +203,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       color: context.colors.onPrimary,
                                     ),
                                   )
-                                : const Text('Continue'),
+                                : Text(tr('Continue', 'Endelea')),
                           ),
                           const SizedBox(height: AppSizes.lg),
                           const _OrDivider(),
@@ -235,7 +249,7 @@ class _SigningInOverlay extends StatelessWidget {
       child: Center(
         child: Semantics(
           liveRegion: true,
-          label: 'Signing you in',
+          label: tr('Signing you in', 'Tunakuingiza'),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -248,7 +262,7 @@ class _SigningInOverlay extends StatelessWidget {
               ),
               const SizedBox(height: AppSizes.md),
               Text(
-                'Signing you in…',
+                tr('Signing you in…', 'Tunakuingiza…'),
                 style: TextStyles.body.copyWith(
                   color: context.colors.onSurface,
                   fontWeight: FontWeight.w500,
@@ -304,7 +318,10 @@ class _TermsTextState extends State<_TermsText> {
   void _showNotice() {
     AppSnackbar.showInfo(
       context,
-      'Terms and privacy pages are not available yet',
+      tr(
+        'Terms and privacy pages are not available yet',
+        'Kurasa za masharti na faragha bado hazipatikani',
+      ),
     );
   }
 
@@ -329,15 +346,29 @@ class _TermsTextState extends State<_TermsText> {
       TextSpan(
         style: style,
         children: <InlineSpan>[
-          const TextSpan(text: 'By continuing, you agree to our '),
-          TextSpan(text: 'Terms', style: linkStyle, recognizer: _terms),
+          TextSpan(
+            text: tr(
+              'By continuing, you agree to our ',
+              'Kwa kuendelea, unakubali ',
+            ),
+          ),
+          TextSpan(
+            text: tr('Terms', 'Masharti'),
+            style: linkStyle,
+            recognizer: _terms,
+          ),
           const TextSpan(text: ' and '),
           TextSpan(
-            text: 'Privacy Policy',
+            text: tr('Privacy Policy', 'Sera ya Faragha'),
             style: linkStyle,
             recognizer: _privacy,
           ),
-          const TextSpan(text: '. SMS rates may apply.'),
+          TextSpan(
+            text: tr(
+              '. SMS rates may apply.',
+              ' yetu. Gharama za SMS zinaweza kutozwa.',
+            ),
+          ),
         ],
       ),
       textAlign: TextAlign.center,

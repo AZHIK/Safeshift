@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -26,12 +27,20 @@ class TripsScreen extends ConsumerWidget {
     'This Month',
   ];
 
+  /// The filter key in the app language.
+  static String _filterLabel(String filter) => switch (filter) {
+    'Today' => tr('Today', 'Leo'),
+    'This Week' => tr('This Week', 'Wiki Hii'),
+    'This Month' => tr('This Month', 'Mwezi Huu'),
+    _ => tr('All', 'Zote'),
+  };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(tripsFilterProvider);
     final tripsAsync = ref.watch(filteredTripsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Your trips')),
+      appBar: AppBar(title: Text(tr('Your trips', 'Safari zako'))),
       body: Column(
         children: [
           SizedBox(
@@ -44,7 +53,7 @@ class TripsScreen extends ConsumerWidget {
               itemBuilder: (context, i) {
                 final selected = filters[i] == active;
                 return ChoiceChip(
-                  label: Text(filters[i]),
+                  label: Text(_filterLabel(filters[i])),
                   selected: selected,
                   onSelected: (_) => ref
                       .read(tripsFilterProvider.notifier)
@@ -68,7 +77,7 @@ class TripsScreen extends ConsumerWidget {
                         Text(failure.message, textAlign: TextAlign.center),
                         const SizedBox(height: AppSizes.md),
                         PrimaryButton(
-                          label: 'Try again',
+                          label: tr('Try again', 'Jaribu tena'),
                           onPressed: () =>
                               ref.read(driverTripsProvider.notifier).refresh(),
                         ),
@@ -78,7 +87,14 @@ class TripsScreen extends ConsumerWidget {
                 );
               },
               data: (trips) => trips.isEmpty
-                  ? const Center(child: Text('No trips for this filter'))
+                  ? Center(
+                      child: Text(
+                        tr(
+                          'No trips for this filter',
+                          'Hakuna safari kwa kichujio hiki',
+                        ),
+                      ),
+                    )
                   : RefreshIndicator(
                       onRefresh: () =>
                           ref.read(driverTripsProvider.notifier).refresh(),

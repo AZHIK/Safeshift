@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/constants/app_sizes.dart';
@@ -69,12 +70,15 @@ class CargoReviewSheet extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Cargo details',
+                      tr('Cargo details', 'Maelezo ya mzigo'),
                       style: TextStyles.headline.copyWith(fontSize: 20),
                     ),
                     const SizedBox(height: AppSizes.xs),
                     Text(
-                      'Review what the customer is sending before you commit.',
+                      tr(
+                        'Review what the customer is sending before you commit.',
+                        'Hakiki anachotuma mteja kabla ya kukubali.',
+                      ),
                       style: TextStyles.body.copyWith(
                         color: context.colors.onSurfaceVariant,
                       ),
@@ -83,7 +87,7 @@ class CargoReviewSheet extends ConsumerWidget {
                     CargoInfo(job: job),
                     const SizedBox(height: AppSizes.md),
                     Text(
-                      'Parcel photos',
+                      tr('Parcel photos', 'Picha za mzigo'),
                       style: TextStyles.title.copyWith(fontSize: 16),
                     ),
                     const SizedBox(height: AppSizes.sm),
@@ -91,14 +95,17 @@ class CargoReviewSheet extends ConsumerWidget {
                     if (incoming) ...[
                       const SizedBox(height: AppSizes.md),
                       Text(
-                        '${home.countdownSeconds} seconds left to accept',
+                        tr(
+                          '${home.countdownSeconds} seconds left to accept',
+                          'Sekunde ${home.countdownSeconds} zimebaki kukubali',
+                        ),
                         style: TextStyles.caption.copyWith(
                           color: context.colors.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: AppSizes.sm),
                       PrimaryButton(
-                        label: 'Accept job',
+                        label: tr('Accept job', 'Kubali kazi'),
                         icon: Icons.check_rounded,
                         isLoading: home.isSubmitting,
                         onPressed: () async {
@@ -138,31 +145,31 @@ class CargoInfo extends StatelessWidget {
     final rows = <(String, String)>[];
     final description = job.cargoDescription?.trim();
     if (description != null && description.isNotEmpty) {
-      rows.add(('Description', description));
+      rows.add((tr('Description', 'Maelezo'), description));
     }
-    rows.add(('Cargo', job.cargoClass));
+    rows.add((tr('Cargo', 'Mzigo'), job.cargoClass));
     final weight = job.cargoWeightKg;
     if (weight != null) {
       rows.add((
-        'Weight',
+        tr('Weight', 'Uzito'),
         '${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} kg',
       ));
     }
     final value = job.declaredValueTzs;
     if (value != null && value > 0) {
       rows.add((
-        'Declared value',
+        tr('Declared value', 'Thamani iliyotajwa'),
         'TZS ${NumberFormat('#,##0').format(value)}',
       ));
     }
     final scheduled = job.scheduledAt;
     if (scheduled != null) {
       rows.add((
-        'Pickup time',
+        tr('Pickup time', 'Muda wa kuchukua'),
         DateFormat('EEE d MMM, h:mm a').format(scheduled.toLocal()),
       ));
     }
-    rows.add(('Photos', '${job.cargoPhotoPaths.length}'));
+    rows.add((tr('Photos', 'Picha'), '${job.cargoPhotoPaths.length}'));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,7 +209,10 @@ class CargoPhotoStrip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (job.cargoPhotoPaths.isEmpty) {
       return Text(
-        'No parcel photos were added for this job.',
+        tr(
+          'No parcel photos were added for this job.',
+          'Hakuna picha za mzigo zilizoongezwa kwa kazi hii.',
+        ),
         style: TextStyles.body.copyWith(color: context.colors.onSurfaceVariant),
       );
     }
@@ -219,7 +229,10 @@ class CargoPhotoStrip extends ConsumerWidget {
         );
       }
       return Text(
-        'Photos are not available right now.',
+        tr(
+          'Photos are not available right now.',
+          'Picha hazipatikani kwa sasa.',
+        ),
         style: TextStyles.body.copyWith(color: context.colors.error),
       );
     }
@@ -242,7 +255,10 @@ class CargoPhotoStrip extends ConsumerWidget {
               width: width,
               child: Semantics(
                 button: true,
-                label: 'Open cargo photo ${index + 1} of ${photos.length}',
+                label: tr(
+                  'Open cargo photo ${index + 1} of ${photos.length}',
+                  'Fungua picha ya mzigo ${index + 1} kati ya ${photos.length}',
+                ),
                 child: CargoThumbnail(
                   url: photos[index],
                   onTap: () => _openPhotoPreview(context, photos, index),
@@ -329,7 +345,7 @@ void _openPhotoPreview(
               ),
             ),
             IconButton(
-              tooltip: 'Close photo',
+              tooltip: tr('Close photo', 'Funga picha'),
               onPressed: () => Navigator.of(dialogContext).pop(),
               icon: const Icon(Icons.close_rounded, color: Colors.white),
             ),
@@ -342,7 +358,7 @@ void _openPhotoPreview(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     IconButton(
-                      tooltip: 'Previous photo',
+                      tooltip: tr('Previous photo', 'Picha iliyotangulia'),
                       onPressed: () =>
                           setState(() => current = (current - 1) % urls.length),
                       icon: const Icon(
@@ -355,7 +371,7 @@ void _openPhotoPreview(
                       style: TextStyles.body.copyWith(color: Colors.white),
                     ),
                     IconButton(
-                      tooltip: 'Next photo',
+                      tooltip: tr('Next photo', 'Picha inayofuata'),
                       onPressed: () =>
                           setState(() => current = (current + 1) % urls.length),
                       icon: const Icon(

@@ -166,7 +166,7 @@ export default async function CatalogPage({
               trigger="Add vehicle type"
               wide
             >
-              <form action={createVehicleTypeAction} className="form" encType="multipart/form-data">
+              <form action={createVehicleTypeAction} className="form">
                 <VehicleTypeFields defaults={{}} countries={countries} />
                 <div>
                   <button className="btn btn-primary" type="submit">
@@ -224,7 +224,7 @@ export default async function CatalogPage({
               trigger="Add cargo type"
               wide
             >
-              <form action={createCargoTypeAction} className="form" encType="multipart/form-data">
+              <form action={createCargoTypeAction} className="form">
                 <CargoTypeFields
                   defaults={{}}
                   countries={countries}

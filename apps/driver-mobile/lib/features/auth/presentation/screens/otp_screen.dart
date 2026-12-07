@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -110,7 +111,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     try {
       await ref.read(authProvider.notifier).sendOtp(phone);
       if (mounted) {
-        AppSnackbar.showInfo(context, 'A new code is on its way.');
+        AppSnackbar.showInfo(
+          context,
+          tr('A new code is on its way.', 'Msimbo mpya unakuja.'),
+        );
         _focusNode.requestFocus();
       }
     } on Failure catch (e) {
@@ -123,7 +127,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     final authState = ref.watch(authProvider);
     final phoneLabel = authState.phoneNumber != null
         ? formatPhoneDisplay(authState.phoneNumber!)
-        : 'your number';
+        : tr('your number', 'namba yako');
     final isComplete = _code.length == _codeLength;
 
     return Scaffold(
@@ -149,7 +153,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   ],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: [0.0, 0.5],
+                  stops: const [0.0, 0.5],
                 ),
               ),
             ),
@@ -196,14 +200,20 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                             ),
                           ),
                           const SizedBox(height: AppSizes.md),
-                          const Text(
-                            'Enter verification code',
+                          Text(
+                            tr(
+                              'Enter verification code',
+                              'Weka msimbo wa uthibitisho',
+                            ),
                             textAlign: TextAlign.center,
                             style: TextStyles.headline,
                           ),
                           const SizedBox(height: AppSizes.xs),
                           Text(
-                            'We sent a 6-digit code to $phoneLabel',
+                            tr(
+                              'We sent a 6-digit code to $phoneLabel',
+                              'Tumetuma msimbo wa tarakimu 6 kwa $phoneLabel',
+                            ),
                             textAlign: TextAlign.center,
                             style: TextStyles.body.copyWith(
                               color: context.colors.onSurfaceVariant,
@@ -213,7 +223,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                           GestureDetector(
                             onTap: () => context.pop(),
                             child: Text(
-                              'Change number',
+                              tr('Change number', 'Badilisha namba'),
                               textAlign: TextAlign.center,
                               style: TextStyles.body.copyWith(
                                 color: context.colors.primary,
@@ -237,7 +247,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                                 ),
                               ),
                               child: Text(
-                                'Step 2 of 2 · Code',
+                                tr(
+                                  'Step 2 of 2 · Code',
+                                  'Hatua 2 kati ya 2 · Msimbo',
+                                ),
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
@@ -272,7 +285,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                                 const SizedBox(height: AppSizes.md),
                                 _secondsLeft > 0
                                     ? Text(
-                                        'Resend code in ${_secondsLeft}s',
+                                        tr(
+                                          'Resend code in ${_secondsLeft}s',
+                                          'Tuma msimbo tena baada ya sekunde $_secondsLeft',
+                                        ),
                                         style: TextStyles.body.copyWith(
                                           color:
                                               context.colors.onSurfaceVariant,
@@ -281,7 +297,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                                     : GestureDetector(
                                         onTap: _resend,
                                         child: Text(
-                                          'Resend code',
+                                          tr('Resend code', 'Tuma msimbo tena'),
                                           style: TextStyles.body.copyWith(
                                             color: context.colors.primary,
                                             fontWeight: FontWeight.w600,
@@ -297,7 +313,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                             height: AppSizes.buttonHeight,
                             width: double.infinity,
                             child: PrimaryButton(
-                              label: 'Verify',
+                              label: tr('Verify', 'Thibitisha'),
                               icon: Icons.check_rounded,
                               isLoading: authState.isLoading,
                               onPressed: isComplete && !authState.isLoading
@@ -307,7 +323,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                           ),
                           const SizedBox(height: AppSizes.sm),
                           Text(
-                            'Check your SMS inbox',
+                            tr('Check your SMS inbox', 'Angalia SMS zako'),
                             textAlign: TextAlign.center,
                             style: TextStyles.caption.copyWith(
                               color: context.colors.onSurfaceVariant,

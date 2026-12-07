@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/constants/app_sizes.dart';
@@ -44,14 +45,23 @@ class OfflineSheet extends ConsumerWidget {
               ),
               title: Text(
                 status == 'rejected'
-                    ? 'Verification needs attention'
-                    : 'Verification in review',
+                    ? tr(
+                        'Verification needs attention',
+                        'Uthibitisho unahitaji kurekebishwa',
+                      )
+                    : tr('Verification in review', 'Uthibitisho unakaguliwa'),
                 style: TextStyles.title.copyWith(fontSize: 14),
               ),
               subtitle: Text(
                 status == 'rejected'
-                    ? 'Re-upload the requested documents to apply again.'
-                    : 'You can go online after SafeShift approves your documents.',
+                    ? tr(
+                        'Re-upload the requested documents to apply again.',
+                        'Pakia upya nyaraka zilizoombwa ili kuomba tena.',
+                      )
+                    : tr(
+                        'You can go online after SafeShift approves your documents.',
+                        'Utaweza kuingia mtandaoni SafeShift ikishaidhinisha nyaraka zako.',
+                      ),
                 style: TextStyles.caption,
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
@@ -66,7 +76,10 @@ class OfflineSheet extends ConsumerWidget {
         if (!verified) ...[
           const SizedBox(height: AppSizes.xs),
           Text(
-            'Going online is locked until verification is complete.',
+            tr(
+              'Going online is locked until verification is complete.',
+              'Kuingia mtandaoni kumefungwa hadi uthibitisho ukamilike.',
+            ),
             textAlign: TextAlign.center,
             style: TextStyles.caption.copyWith(
               color: context.colors.onSurfaceVariant,
@@ -76,11 +89,17 @@ class OfflineSheet extends ConsumerWidget {
         const SizedBox(height: AppSizes.md),
         Row(
           children: [
-            SheetStat(value: '${home.completedToday}', label: "Today's trips"),
-            SheetStat(value: _tzs(home.todayEarnings), label: 'Earnings'),
+            SheetStat(
+              value: '${home.completedToday}',
+              label: tr('Today\'s trips', 'Safari za leo'),
+            ),
+            SheetStat(
+              value: _tzs(home.todayEarnings),
+              label: tr('Earnings', 'Mapato'),
+            ),
             SheetStat(
               value: '${(home.acceptanceRate * 100).round()}%',
-              label: 'Acceptance',
+              label: tr('Acceptance', 'Ukubali'),
             ),
           ],
         ),
@@ -95,11 +114,17 @@ class OfflineSheet extends ConsumerWidget {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Verification required'),
+          title: Text(tr('Verification required', 'Uthibitisho unahitajika')),
           content: Text(
             status == 'rejected'
-                ? 'Your verification was rejected. Re-upload the requested documents before going online.'
-                : 'SafeShift is still reviewing your documents. You can go online once approved.',
+                ? tr(
+                    'Your verification was rejected. Re-upload the requested documents before going online.',
+                    'Uthibitisho wako umekataliwa. Pakia upya nyaraka zilizoombwa kabla ya kuingia mtandaoni.',
+                  )
+                : tr(
+                    'SafeShift is still reviewing your documents. You can go online once approved.',
+                    'SafeShift bado inakagua nyaraka zako. Utaweza kuingia mtandaoni zikiidhinishwa.',
+                  ),
           ),
           actions: [
             FilledButton(
@@ -116,18 +141,23 @@ class OfflineSheet extends ConsumerWidget {
       final location = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Allow location access?'),
-          content: const Text(
-            'SafeShift Driver needs your location to match you with nearby jobs.',
+          title: Text(
+            tr('Allow location access?', 'Ruhusu ufikiaji wa mahali?'),
+          ),
+          content: Text(
+            tr(
+              'SafeShift Driver needs your location to match you with nearby jobs.',
+              'SafeShift Driver inahitaji mahali ulipo ili ikupe kazi zilizo karibu.',
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Not now'),
+              child: Text(tr('Not now', 'Si sasa')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Allow'),
+              child: Text(tr('Allow', 'Ruhusu')),
             ),
           ],
         ),
@@ -137,16 +167,21 @@ class OfflineSheet extends ConsumerWidget {
       await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Allow notifications?'),
-          content: const Text('Get notified instantly about new job requests.'),
+          title: Text(tr('Allow notifications?', 'Ruhusu arifa?')),
+          content: Text(
+            tr(
+              'Get notified instantly about new job requests.',
+              'Pata arifa papo hapo kuhusu maombi mapya ya kazi.',
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Not now'),
+              child: Text(tr('Not now', 'Si sasa')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Allow'),
+              child: Text(tr('Allow', 'Ruhusu')),
             ),
           ],
         ),

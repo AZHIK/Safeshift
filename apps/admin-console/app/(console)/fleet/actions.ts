@@ -171,8 +171,8 @@ export async function addVehicleAction(
   if (registration.length < 2) return fail('Enter the registration number.', 'registration_number');
   if (!Number.isFinite(capacity) || capacity <= 0)
     return fail('Enter the load capacity in kilograms.', 'capacity_kg');
-  if (year && !/^(19|20)\d{2}$/.test(year))
-    return fail('Enter the year as four digits, or leave it empty.', 'year');
+  if (!/^(19|20)\d{2}$/.test(year)) return fail('Enter the year the vehicle was made, as four digits.', 'year');
+  if (text(formData, 'color').trim().length < 3) return fail('Enter the vehicle colour.', 'color');
   if (volume && !(Number(volume) > 0))
     return fail('Enter the volume in cubic metres, or leave it empty.', 'capacity_m3');
 
@@ -341,4 +341,48 @@ export async function addVehiclePhotosAction(input: {
   if (error) return { ok: false, error: friendlyError(error.message) };
   refresh();
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Wallet
+// ---------------------------------------------------------------------------
+
+/**
+ * Loads the fleet wallet through the active payment gateway (migration 0200).
+ * Commission on cash trips by the fleet's drivers is taken from this wallet.
+ * The owner approves the USSD prompt on their phone; the gateway webhook
+ * credits the wallet.
+ */
+export async function topUpFleetWalletAction(formData: FormData) {
+  await requireArea('fleets');
+  const back = backTo(formData);
+  const fleetId = text(formData, 'fleet_id');
+  const amount = Number(text(formData, 'amount').replace(/[,\s]/g, ''));
+  const phone = text(formData, 'phone').replace(/[\s-]/g, '');
+  const idempotencyKey = text(formData, 'idempotency_key');
+
+  if (!UUID.test(fleetId)) go(back, 'failed', 'Missing fleet.');
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey)) {
+    go(back, 'failed', 'The form expired. Reload the page and try again.');
+  }
+  if (!Number.isInteger(amount) || amount < 1000 || amount > 5_000_000) {
+    go(back, 'failed', 'Enter a whole amount between 1,000 and 5,000,000.');
+  }
+  if (!/^\+?[0-9]{9,15}$/.test(phone)) go(back, 'failed', 'Enter the mobile money number to charge.');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.functions.invoke('wallet-topup-initiate', {
+    body: { amount, phone, fleet_id: fleetId },
+    headers: { 'X-Idempotency-Key': idempotencyKey },
+  });
+  if (error) go(back, 'failed', await edgeErrorMessage(error));
+  const result = (data as { data?: { status?: string } } | null)?.data;
+  refresh();
+  go(
+    back,
+    'done',
+    result?.status === 'succeeded'
+      ? 'Wallet topped up.'
+      : 'Approve the payment on your phone. The balance updates once it is confirmed.',
+  );
 }
