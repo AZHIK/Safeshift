@@ -12,7 +12,11 @@ import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
-export default async function RecordPage({ params }: { params: Promise<{ table: string; key: string }> }) {
+export default async function RecordPage({
+  params,
+}: {
+  params: Promise<{ table: string; key: string }>;
+}) {
   const { table, key: token } = await params;
   const key = decodeKey(token);
   if (!isTableName(table) || !key) notFound();
@@ -37,7 +41,9 @@ export default async function RecordPage({ params }: { params: Promise<{ table: 
         description={`${titleize(table)} · ${Object.values(key).join(' · ')}`}
         actions={
           <>
-            <Link className="btn" href={`/data/${table}`}>Back to {titleize(table)}</Link>
+            <Link className="btn" href={`/data/${table}`}>
+              Back to {titleize(table)}
+            </Link>
             <RecordActions table={table} recordKey={key} label="Record actions" />
           </>
         }
@@ -54,7 +60,9 @@ export default async function RecordPage({ params }: { params: Promise<{ table: 
                   {c.references_table && value !== null && value !== undefined && value !== '' ? (
                     <ReferenceValue column={c} value={value} labels={labels} showId />
                   ) : value !== null && typeof value === 'object' ? (
-                    <pre className="mono small" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{JSON.stringify(value, null, 2)}</pre>
+                    <pre className="mono small" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
+                      {JSON.stringify(value, null, 2)}
+                    </pre>
                   ) : typeof value === 'string' && /^[0-9a-f]{8}-/i.test(value) ? (
                     <span className="mono small">{value}</span>
                   ) : (

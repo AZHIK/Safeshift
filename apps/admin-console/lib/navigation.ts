@@ -23,7 +23,7 @@ export type Tool = {
 };
 
 export const TOOL_GROUPS: { id: Exclude<ToolGroupId, 'work'>; label: string }[] = [
-  { id: 'jobs', label: 'Jobs and people' },
+  { id: 'jobs', label: 'Jobs and users' },
   { id: 'safety', label: 'Safety and support' },
   { id: 'money', label: 'Money' },
   { id: 'reports', label: 'Reports' },
@@ -44,13 +44,26 @@ const AREA_TOOLS: AreaTool[] = [
   },
   {
     href: '/users',
-    label: 'People',
+    label: 'Users',
     group: 'jobs',
     area: 'users',
     keywords: 'users customers accounts',
   },
+  {
+    href: '/customers',
+    label: 'Customers',
+    group: 'jobs',
+    area: 'customers',
+    keywords: 'customer app accounts shippers spend jobs',
+  },
   { href: '/drivers', label: 'Drivers', group: 'jobs', area: 'drivers' },
-  { href: '/vehicles', label: 'Vehicles', group: 'jobs', area: 'vehicles', keywords: 'trucks registration plates fleet' },
+  {
+    href: '/vehicles',
+    label: 'Vehicles',
+    group: 'jobs',
+    area: 'vehicles',
+    keywords: 'trucks registration plates fleet',
+  },
   { href: '/fleets', label: 'Fleets', group: 'jobs', area: 'fleets', keywords: 'fleet owners' },
 
   {
@@ -187,12 +200,37 @@ export function toolsFor(permissions: ReadonlySet<string>, role: string): Tool[]
   if (role === 'fleet_owner') {
     return [
       { href: '/fleet', label: 'My fleet', group: 'jobs', keywords: 'overview home' },
-      { href: '/fleet/drivers', label: 'Drivers', group: 'jobs', keywords: 'add driver documents licence' },
-      { href: '/fleet/vehicles', label: 'Vehicles', group: 'jobs', keywords: 'add vehicle truck assign documents' },
+      {
+        href: '/fleet/drivers',
+        label: 'Drivers',
+        group: 'jobs',
+        keywords: 'add driver documents licence',
+      },
+      {
+        href: '/fleet/vehicles',
+        label: 'Vehicles',
+        group: 'jobs',
+        keywords: 'add vehicle truck assign documents',
+      },
       { href: '/fleet/jobs', label: 'Jobs', group: 'jobs', keywords: 'trips live location' },
-      { href: '/fleet/earnings', label: 'Earnings', group: 'jobs', keywords: 'payouts statement money' },
-      { href: '/fleet/wallet', label: 'Wallet', group: 'jobs', keywords: 'top up commission cash balance mobile money' },
-      { href: '/fleet/settings', label: 'Fleet details', group: 'settings', keywords: 'payout account contacts tin' },
+      {
+        href: '/fleet/earnings',
+        label: 'Earnings',
+        group: 'jobs',
+        keywords: 'payouts statement money',
+      },
+      {
+        href: '/fleet/wallet',
+        label: 'Wallet',
+        group: 'jobs',
+        keywords: 'top up commission cash balance mobile money',
+      },
+      {
+        href: '/fleet/settings',
+        label: 'Fleet details',
+        group: 'settings',
+        keywords: 'payout account contacts tin',
+      },
       { href: '/settings', label: 'Your access', group: 'settings', keywords: 'account role' },
     ];
   }
@@ -231,7 +269,7 @@ const TEAMS: { id: string; areas: [string, string]; links: [NavLink, NavLink] }[
     areas: ['support', 'users'],
     links: [
       { href: '/support', label: 'Tickets' },
-      { href: '/users', label: 'People' },
+      { href: '/users', label: 'Users' },
     ],
   },
   {

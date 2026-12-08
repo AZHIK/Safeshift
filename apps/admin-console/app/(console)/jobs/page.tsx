@@ -37,7 +37,8 @@ export default async function JobsPage({
 
   return (
     <>
-      <PageHeader records={['jobs']}
+      <PageHeader
+        records={['jobs']}
         title="Jobs"
         description="Marketplace jobs across all stages. Use status filters to focus operations."
         actions={
@@ -58,9 +59,12 @@ export default async function JobsPage({
               'accepted',
               'heading_to_pickup',
               'arrived',
-              'cargo_verified', 'loading',
+              'cargo_verified',
+              'loading',
               'in_transit',
-              'arrived_destination', 'delivered', 'disputed',
+              'arrived_destination',
+              'delivered',
+              'disputed',
               'completed',
               'cancelled',
             ].map((value) => (
@@ -85,14 +89,20 @@ export default async function JobsPage({
             </Link>,
             <StatusBadge key="s" value={job.status} />,
             job.customer_id ? (
-              <Link key="c" href={`/users/${job.customer_id}`}>{person(job.customer_id)}</Link>
+              <Link key="c" href={`/users/${job.customer_id}`}>
+                {person(job.customer_id)}
+              </Link>
             ) : (
               '—'
             ),
             job.driver_id ? (
-              <Link key="d" href={`/drivers/${job.driver_id}`}>{person(job.driver_id)}</Link>
+              <Link key="d" href={`/drivers/${job.driver_id}`}>
+                {person(job.driver_id)}
+              </Link>
             ) : (
-              <span className="small muted" key="d">Not assigned</span>
+              <span className="small muted" key="d">
+                Not assigned
+              </span>
             ),
             formatMoney(job.final_amount, job.final_currency_code ?? 'TZS'),
             <span className="small muted" key="cr">
@@ -109,8 +119,24 @@ export default async function JobsPage({
               id={job.id}
               viewHref={`/jobs/${job.id}`}
               items={[
-                ...(job.customer_id ? [{ kind: 'link' as const, label: 'Open customer', href: `/users/${job.customer_id}` }] : []),
-                ...(job.driver_id ? [{ kind: 'link' as const, label: 'Open driver', href: `/drivers/${job.driver_id}` }] : []),
+                ...(job.customer_id
+                  ? [
+                      {
+                        kind: 'link' as const,
+                        label: 'Open customer',
+                        href: `/users/${job.customer_id}`,
+                      },
+                    ]
+                  : []),
+                ...(job.driver_id
+                  ? [
+                      {
+                        kind: 'link' as const,
+                        label: 'Open driver',
+                        href: `/drivers/${job.driver_id}`,
+                      },
+                    ]
+                  : []),
               ]}
             />
           ))}

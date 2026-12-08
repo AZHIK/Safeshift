@@ -12,6 +12,7 @@ import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../../../core/widgets/cards/info_card.dart';
 import '../../../../core/widgets/sheets/address_suggestion_sheet.dart';
 import '../../../../shared/models/ride_place.dart';
+import '../../../auth/providers/auth_provider.dart';
 import '../../data/ride_repository.dart';
 import '../../providers/ride_provider.dart';
 import '../../../phase9/presentation/phase9_screens.dart';
@@ -622,7 +623,8 @@ class _RouteAndVehicles extends ConsumerWidget {
   }
 }
 
-/// Bolt-like payment row (mock UI only). Opens dialog, no new screen.
+/// Payment selection is saved with the booking. A mobile-money prompt is sent
+/// after delivery; cash is recorded by the driver only after collection.
 class _PaymentTile extends ConsumerWidget {
   const _PaymentTile({required this.onTap});
   final VoidCallback onTap;
@@ -652,10 +654,7 @@ class _PaymentTile extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    tr(
-                      'Payment · mock, no charge',
-                      'Malipo · majaribio, hakuna malipo',
-                    ),
+                    tr('Payment after delivery', 'Malipo baada ya kufikishwa'),
                     style: TextStyle(
                       fontSize: 10,
                       color: context.colors.onSurfaceVariant,
@@ -2013,24 +2012,149 @@ class _TrackingView extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 10),
-        PrimaryButton(
-          label: ride.jobStatus == 'completed'
-              ? tr('Finish', 'Maliza')
-              : ride.jobStatus == 'delivered'
-              ? tr('Delivery confirmed', 'Kufikishwa kumethibitishwa')
-              : tr('Confirm delivery', 'Thibitisha kufikishwa'),
-          icon: Icons.check_rounded,
-          isLoading: ride.isSubmitting,
-          onPressed: switch (ride.jobStatus) {
-            'arrived_destination' =>
-              () => ref.read(rideProvider.notifier).confirmDelivery(),
-            'completed' => () => ref.read(rideProvider.notifier).complete(),
-            _ => null,
-          },
-        ),
+        if (ride.jobStatus == 'delivered' || ride.jobStatus == 'completed')
+          _PaymentCollectionCard(ride: ride),
+        if (ride.jobStatus == 'arrived_destination')
+          PrimaryButton(
+            label: tr('Confirm delivery', 'Thibitisha kufikishwa'),
+            icon: Icons.check_rounded,
+            isLoading: ride.isSubmitting,
+            onPressed: () => ref.read(rideProvider.notifier).confirmDelivery(),
+          ),
+        if (ride.jobStatus == 'completed') ...[
+          const SizedBox(height: 10),
+          PrimaryButton(
+            label: tr('Finish', 'Maliza'),
+            icon: Icons.check_rounded,
+            onPressed: () => ref.read(rideProvider.notifier).complete(),
+          ),
+        ],
       ],
     );
   }
+}
+
+class _PaymentCollectionCard extends ConsumerWidget {
+  const _PaymentCollectionCard({required this.ride});
+
+  final RideState ride;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ride.paymentMethod.isCash) {
+      return InfoCard(
+        child: Row(
+          children: [
+            Icon(Icons.payments_rounded, color: context.colors.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tr(
+                  'Pay the driver the exact cash fare. The driver records payment only after receiving it.',
+                  'Mlipe dereva kiasi halisi cha pesa taslimu. Dereva atarekodi malipo baada ya kupokea pesa.',
+                ),
+                style: TextStyles.caption.copyWith(
+                  color: context.colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (ride.paymentRequested) {
+      return InfoCard(
+        child: Row(
+          children: [
+            Icon(Icons.phonelink_ring_rounded, color: context.colors.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tr(
+                  'A payment approval was sent to your phone. Approve it there; this screen updates when payment is confirmed.',
+                  'Ombi la malipo limetumwa kwenye simu yako. Lithibitishe huko; skrini hii itasasishwa malipo yakithibitishwa.',
+                ),
+                style: TextStyles.caption.copyWith(
+                  color: context.colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return PrimaryButton(
+      label: tr(
+        'Pay with ${ride.paymentMethod.name}',
+        'Lipa kwa ${ride.paymentMethod.name}',
+      ),
+      icon: Icons.phone_android_rounded,
+      isLoading: ride.isSubmitting,
+      onPressed: ride.isSubmitting
+          ? null
+          : () => _requestMobileMoney(context, ref),
+    );
+  }
+}
+
+Future<void> _requestMobileMoney(BuildContext context, WidgetRef ref) async {
+  final phone = ref.read(authProvider).currentUser?.phone ?? '';
+  final controller = TextEditingController(text: phone);
+  final submittedPhone = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(tr('Approve payment', 'Thibitisha malipo')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr(
+              'We will send the mobile-money approval prompt to this number. Check the amount on your phone before approving.',
+              'Tutatumia ombi la kuthibitisha malipo kwenye namba hii. Angalia kiasi kwenye simu yako kabla ya kuthibitisha.',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: controller,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: tr('Mobile-money number', 'Namba ya fedha za simu'),
+              hintText: '+255712345678',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: Text(tr('Cancel', 'Ghairi')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, controller.text),
+          child: Text(tr('Send prompt', 'Tuma ombi')),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  if (submittedPhone == null || !context.mounted) return;
+  final payment = await ref
+      .read(rideProvider.notifier)
+      .requestPayment(submittedPhone);
+  if (!context.mounted || payment == null) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        tr(
+          'Payment prompt sent. Approve it on your phone.',
+          'Ombi la malipo limetumwa. Lithubitishe kwenye simu yako.',
+        ),
+      ),
+    ),
+  );
 }
 
 /// Statuses in which the customer can still cancel from the app: the goods

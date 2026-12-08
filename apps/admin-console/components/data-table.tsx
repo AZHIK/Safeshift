@@ -42,7 +42,9 @@ export function DataTable({
         <tbody>
           {rows.map((row, index) => (
             <tr
-              className={rowIds?.[index] && rowIds[index] === selectedId ? 'row-selected' : undefined}
+              className={
+                rowIds?.[index] && rowIds[index] === selectedId ? 'row-selected' : undefined
+              }
               id={rowIds?.[index]}
               key={index}
               tabIndex={rowIds?.[index] ? -1 : undefined}

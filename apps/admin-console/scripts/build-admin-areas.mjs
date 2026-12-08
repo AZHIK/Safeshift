@@ -99,7 +99,9 @@ async function get(url, as = 'json') {
       return bytes;
     } catch (error) {
       lastError = error;
-      console.log(`   download failed (attempt ${attempt} of ${ATTEMPTS}): ${error?.message ?? error}`);
+      console.log(
+        `   download failed (attempt ${attempt} of ${ATTEMPTS}): ${error?.message ?? error}`,
+      );
     } finally {
       clearTimeout(timer);
     }

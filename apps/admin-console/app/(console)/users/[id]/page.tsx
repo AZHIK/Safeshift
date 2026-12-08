@@ -1,9 +1,15 @@
 import { friendlyError } from '@/lib/errors';
-import {ProfileOperations} from './profile-operations';
+import { ProfileOperations } from './profile-operations';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { AccountStatusPanel, DeleteAccountPanel, DriverStatusPanel, StatusHistory, type HistoryRow } from '@/components/account-controls';
+import {
+  AccountStatusPanel,
+  DeleteAccountPanel,
+  DriverStatusPanel,
+  StatusHistory,
+  type HistoryRow,
+} from '@/components/account-controls';
 import { Notice } from '@/components/notice';
 import { PageHeader } from '@/components/page-header';
 import { StatusBadge } from '@/components/status-badge';
@@ -45,18 +51,24 @@ export default async function UserDetailPage({
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
 
-  const [{ data: profile, error }, { data: driver }, { data: history }, { data: roles }] = await Promise.all([
-    // Through the logged profile function: a plain profiles query fails
-    // because its access log cannot be written in a read-only query.
-    supabase.rpc('admin_profile_detail', { p_id: id }).maybeSingle(),
-    supabase
-      .from('drivers')
-      .select('id, verification_status, is_available, suspension_reason, suspended_at')
-      .eq('id', id)
-      .maybeSingle(),
-    supabase.rpc('admin_account_history', { p_entity_id: id, p_limit: 50 }),
-    supabase.from('admin_roles').select('role_name').eq('profile_id', id).eq('is_active', true).is('revoked_at', null),
-  ]);
+  const [{ data: profile, error }, { data: driver }, { data: history }, { data: roles }] =
+    await Promise.all([
+      // Through the logged profile function: a plain profiles query fails
+      // because its access log cannot be written in a read-only query.
+      supabase.rpc('admin_profile_detail', { p_id: id }).maybeSingle(),
+      supabase
+        .from('drivers')
+        .select('id, verification_status, is_available, suspension_reason, suspended_at')
+        .eq('id', id)
+        .maybeSingle(),
+      supabase.rpc('admin_account_history', { p_entity_id: id, p_limit: 50 }),
+      supabase
+        .from('admin_roles')
+        .select('role_name')
+        .eq('profile_id', id)
+        .eq('is_active', true)
+        .is('revoked_at', null),
+    ]);
   if (error) {
     return (
       <>
@@ -119,7 +131,7 @@ export default async function UserDetailPage({
       <div className="split">
         <StatusHistory rows={(history ?? []) as HistoryRow[]} />
         <div className="section-stack">
-          <ProfileOperations id={p.id} fullName={p.full_name} displayName={p.display_name}/>
+          <ProfileOperations id={p.id} fullName={p.full_name} displayName={p.display_name} />
           <AccountStatusPanel
             profileId={p.id}
             name={name}

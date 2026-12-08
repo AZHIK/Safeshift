@@ -188,16 +188,39 @@ export function ConfigurationTable({
             label={`Actions for ${String(row.name ?? row.code ?? row.id ?? 'row')}`}
             items={[
               ...(rowAction && row.id
-                ? [{ kind: 'link' as const, label: rowAction.label, href: rowAction.href.replace('{id}', String(row.id)) }]
+                ? [
+                    {
+                      kind: 'link' as const,
+                      label: rowAction.label,
+                      href: rowAction.href.replace('{id}', String(row.id)),
+                    },
+                  ]
                 : []),
-              ...(canEdit ? [{ kind: 'button' as const, label: 'Edit', onSelect: () => onEdit(row) }] : []),
+              ...(canEdit
+                ? [{ kind: 'button' as const, label: 'Edit', onSelect: () => onEdit(row) }]
+                : []),
               ...(canDeactivate && isActive
-                ? [{ kind: 'button' as const, label: 'Deactivate', onSelect: () => onDeactivate(row), danger: true }]
+                ? [
+                    {
+                      kind: 'button' as const,
+                      label: 'Deactivate',
+                      onSelect: () => onDeactivate(row),
+                      danger: true,
+                    },
+                  ]
                 : []),
               ...(canDeactivate && !isActive && onActivate
                 ? [{ kind: 'button' as const, label: 'Activate', onSelect: () => onActivate(row) }]
                 : []),
-              ...(canAudit ? [{ kind: 'button' as const, label: 'Audit history', onSelect: () => onAudit(row) }] : []),
+              ...(canAudit
+                ? [
+                    {
+                      kind: 'button' as const,
+                      label: 'Audit history',
+                      onSelect: () => onAudit(row),
+                    },
+                  ]
+                : []),
             ]}
           />
         </td>

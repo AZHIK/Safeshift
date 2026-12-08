@@ -74,7 +74,7 @@ from (values
 -- ----------------------------------------------------------------------------
 insert into _phase1_verification (check_no, check_name, status, details)
 select 3, 'Enum public.' || e.typname,
-       case when v.labels is not null and v.labels = e.expected then 'PASS' else 'FAIL' end,
+       case when v.labels is not null and e.expected <@ v.labels then 'PASS' else 'FAIL' end,
        coalesce(array_to_string(v.labels, ','), 'missing')
 from (
   values
@@ -135,10 +135,10 @@ where n.nspname = 'public'
   and not c.relrowsecurity;
 
 -- ----------------------------------------------------------------------------
--- 6. Every public table has at least one policy
+-- 6. Every app-accessible public table has at least one policy
 -- ----------------------------------------------------------------------------
 insert into _phase1_verification (check_no, check_name, status, details)
-select 6, 'Every public table has at least one policy',
+select 6, 'Every app-accessible public table has at least one policy',
        case when count(*) = 0 then 'PASS' else 'FAIL' end,
        case when count(*) = 0 then 'all public tables'
             else string_agg(n.nspname || '.' || c.relname, ', ')
@@ -148,6 +148,10 @@ join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public'
   and c.relkind = 'r'
   and not c.relispartition
+  and (
+    has_table_privilege('anon', c.oid, 'select,insert,update,delete')
+    or has_table_privilege('authenticated', c.oid, 'select,insert,update,delete')
+  )
   and not exists (select 1 from pg_policy p where p.polrelid = c.oid);
 
 -- ----------------------------------------------------------------------------

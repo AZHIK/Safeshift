@@ -50,17 +50,27 @@ export function AccountStatusPanel({
       {isActive ? (
         <>
           <p className="card-sub">
-            Suspending signs {name} out everywhere and blocks sign-in until reactivated. Drivers must not be mid-job.
+            Suspending signs {name} out everywhere and blocks sign-in until reactivated. Drivers
+            must not be mid-job.
           </p>
           <form action={suspendAccountAction} className="form" style={{ marginTop: 8 }}>
             <input type="hidden" name="profile_id" value={profileId} />
             <input type="hidden" name="back" value={back} />
             <label className="field">
               Reason (kept in the audit log)
-              <textarea className="input" name="reason" rows={2} required minLength={3} maxLength={500}
-                placeholder="e.g. Fraudulent chargebacks, ticket #482" />
+              <textarea
+                className="input"
+                name="reason"
+                rows={2}
+                required
+                minLength={3}
+                maxLength={500}
+                placeholder="e.g. Fraudulent chargebacks, ticket #482"
+              />
             </label>
-            <ConfirmSubmit message={`Suspend ${name}? They will be signed out and unable to sign in.`}>
+            <ConfirmSubmit
+              message={`Suspend ${name}? They will be signed out and unable to sign in.`}
+            >
               Suspend account
             </ConfirmSubmit>
           </form>
@@ -76,7 +86,12 @@ export function AccountStatusPanel({
             <input type="hidden" name="back" value={back} />
             <label className="field">
               Note (optional)
-              <input className="input" name="note" maxLength={500} placeholder="Why the suspension is lifted" />
+              <input
+                className="input"
+                name="note"
+                maxLength={500}
+                placeholder="Why the suspension is lifted"
+              />
             </label>
             <button className="btn btn-primary" type="submit">
               Reactivate account
@@ -109,7 +124,8 @@ export function DriverStatusPanel({
     <section className="card card-pad" aria-label="Driving status">
       <h2 className="card-title">Driving</h2>
       <p className="card-sub">
-        Status: <strong>{titleize(verificationStatus)}</strong>. Only verified drivers are offered jobs.
+        Status: <strong>{titleize(verificationStatus)}</strong>. Only verified drivers are offered
+        jobs.
       </p>
       {suspended ? (
         <>
@@ -135,8 +151,15 @@ export function DriverStatusPanel({
           <input type="hidden" name="back" value={back} />
           <label className="field">
             Reason
-            <textarea className="input" name="reason" rows={2} required minLength={3} maxLength={500}
-              placeholder="e.g. Unsafe driving reported on job #…" />
+            <textarea
+              className="input"
+              name="reason"
+              rows={2}
+              required
+              minLength={3}
+              maxLength={500}
+              placeholder="e.g. Unsafe driving reported on job #…"
+            />
           </label>
           <ConfirmSubmit message={`Suspend ${name} from driving? They go offline and get no jobs.`}>
             Suspend from driving
@@ -180,16 +203,26 @@ export function DeleteAccountPanel({ profileId, name }: { profileId: string; nam
     <section className="card card-pad" aria-label="Delete account">
       <h2 className="card-title">Delete account</h2>
       <p className="card-sub">
-        Accounts with no trips, payments or tickets are removed completely. Otherwise {name}&apos;s name, phone and email
-        are erased and sign-in is blocked for good, while trips and payments stay for the records. This cannot be undone.
+        Accounts with no trips, payments or tickets are removed completely. Otherwise {name}&apos;s
+        name, phone and email are erased and sign-in is blocked for good, while trips and payments
+        stay for the records. This cannot be undone.
       </p>
       <form action={deleteAccountAction} className="form" style={{ marginTop: 8 }}>
         <input type="hidden" name="profile_id" value={profileId} />
         <label className="field">
           Reason (kept in the audit log)
-          <textarea className="input" name="reason" rows={2} required minLength={3} maxLength={500} />
+          <textarea
+            className="input"
+            name="reason"
+            rows={2}
+            required
+            minLength={3}
+            maxLength={500}
+          />
         </label>
-        <ConfirmSubmit message={`Delete ${name}'s account? This cannot be undone.`}>Delete account</ConfirmSubmit>
+        <ConfirmSubmit message={`Delete ${name}'s account? This cannot be undone.`}>
+          Delete account
+        </ConfirmSubmit>
       </form>
     </section>
   );

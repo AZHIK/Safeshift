@@ -22,7 +22,15 @@ export type RecordColumn = {
 };
 
 /** Times an operator plans or records by hand (mirrors private.record_settable_time). */
-const SETTABLE_TIMES = new Set(['starts_at', 'ends_at', 'expires_at', 'scheduled_at', 'due_at', 'occurred_at', 'launched_at']);
+const SETTABLE_TIMES = new Set([
+  'starts_at',
+  'ends_at',
+  'expires_at',
+  'scheduled_at',
+  'due_at',
+  'occurred_at',
+  'launched_at',
+]);
 
 /**
  * Whether a column is filled automatically and so is left out of forms.

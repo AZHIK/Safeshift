@@ -12,7 +12,13 @@
  * - No refund API.
  */
 import { ProviderError } from '../errors.ts';
-import { constantTimeEqual, type FetchLike, hmacSha256Hex, requestJson, type SleepLike } from './base.ts';
+import {
+  constantTimeEqual,
+  type FetchLike,
+  hmacSha256Hex,
+  requestJson,
+  type SleepLike,
+} from './base.ts';
 
 export interface SnippeConfig {
   apiKey: string;
@@ -115,7 +121,9 @@ export class SnippeClient {
     return { reference, status: mapSnippeStatus(payment.status) };
   }
 
-  async getPayment(reference: string): Promise<{ status: 'pending' | 'succeeded' | 'failed' | 'cancelled'; amount: number | null }> {
+  async getPayment(
+    reference: string,
+  ): Promise<{ status: 'pending' | 'succeeded' | 'failed' | 'cancelled'; amount: number | null }> {
     const { data } = await requestJson<{ data?: Record<string, unknown> }>(
       'snippe',
       `${this.baseUrl}/v1/payments/${encodeURIComponent(reference)}`,
@@ -123,10 +131,14 @@ export class SnippeClient {
       this.options(),
     );
     const payment = data?.data ?? {};
-    const amount = payment.amount && typeof payment.amount === 'object'
-      ? Number((payment.amount as Record<string, unknown>).value)
-      : Number(payment.amount);
-    return { status: mapSnippeStatus(payment.status), amount: Number.isFinite(amount) ? amount : null };
+    const amount =
+      payment.amount && typeof payment.amount === 'object'
+        ? Number((payment.amount as Record<string, unknown>).value)
+        : Number(payment.amount);
+    return {
+      status: mapSnippeStatus(payment.status),
+      amount: Number.isFinite(amount) ? amount : null,
+    };
   }
 
   async sendMobilePayout(input: {

@@ -55,7 +55,12 @@ Deno.test('phone numbers are sent as 255XXXXXXXXX', () => {
 // ClickPesa
 // ---------------------------------------------------------------------------
 Deno.test('ClickPesa checksum signs canonical JSON without checksum fields', async () => {
-  const payload = { b: { z: 1, a: [2, { y: 1, x: 2 }] }, a: 'x', checksum: 'old', checksumMethod: 'm' };
+  const payload = {
+    b: { z: 1, a: [2, { y: 1, x: 2 }] },
+    a: 'x',
+    checksum: 'old',
+    checksumMethod: 'm',
+  };
   assertEquals(
     JSON.stringify(canonicalize({ b: { z: 1, a: [2, { y: 1, x: 2 }] }, a: 'x' })),
     '{"a":"x","b":{"a":[2,{"x":2,"y":1}],"z":1}}',
@@ -78,7 +83,9 @@ Deno.test('ClickPesa mints one token, reuses it, and sends a checksummed USSD pu
     fetchImpl: recordingFetch(
       [
         { body: { success: true, token: 'Bearer jwt-1' } },
-        { body: { id: 'TX1', status: 'PROCESSING', orderReference: 'PYABC123', channel: 'M-PESA' } },
+        {
+          body: { id: 'TX1', status: 'PROCESSING', orderReference: 'PYABC123', channel: 'M-PESA' },
+        },
         { body: { id: 'TX2', status: 'PROCESSING', orderReference: 'PYABC124' } },
       ],
       calls,
@@ -94,7 +101,12 @@ Deno.test('ClickPesa mints one token, reuses it, and sends a checksummed USSD pu
     description: 'x',
     customer: { name: null, email: null },
   });
-  await client.initiateUssdPush({ amount: 1, currency: 'TZS', phone: '0712345678', orderReference: 'PYABC124' });
+  await client.initiateUssdPush({
+    amount: 1,
+    currency: 'TZS',
+    phone: '0712345678',
+    orderReference: 'PYABC124',
+  });
 
   assertEquals(first, { provider_reference: 'PYABC123', status: 'pending', redirect_url: null });
   assertEquals(calls.length, 3, 'token minted once');
@@ -110,9 +122,18 @@ Deno.test('ClickPesa mints one token, reuses it, and sends a checksummed USSD pu
 
 Deno.test('ClickPesa refuses references it would reject', async () => {
   resetClickPesaTokenCache();
-  const client = new ClickPesaClient({ clientId: 'c', apiKey: 'k', fetchImpl: recordingFetch([{ body: {} }], []) });
+  const client = new ClickPesaClient({
+    clientId: 'c',
+    apiKey: 'k',
+    fetchImpl: recordingFetch([{ body: {} }], []),
+  });
   await assertRejects(() =>
-    client.initiateUssdPush({ amount: 1, currency: 'TZS', phone: '255712345678', orderReference: 'safeshift:abc' })
+    client.initiateUssdPush({
+      amount: 1,
+      currency: 'TZS',
+      phone: '255712345678',
+      orderReference: 'safeshift:abc',
+    }),
   );
 });
 
@@ -130,7 +151,12 @@ Deno.test('ClickPesa webhook checksum is verified and parsed', async () => {
   payload.checksum = await clickPesaChecksum(payload, 'sum-key');
 
   assert(await gateway.verifyWebhook(new Headers(), '', payload));
-  assert(!(await gateway.verifyWebhook(new Headers(), '', { ...payload, data: { ...data, collectedAmount: '1' } })));
+  assert(
+    !(await gateway.verifyWebhook(new Headers(), '', {
+      ...payload,
+      data: { ...data, collectedAmount: '1' },
+    })),
+  );
 
   const event = gateway.parseWebhook(payload);
   assertEquals(event.kind, 'payment');
@@ -142,7 +168,13 @@ Deno.test('ClickPesa webhook checksum is verified and parsed', async () => {
 
 Deno.test('ClickPesa webhook without a checksum key is refused', async () => {
   const gateway = new ClickPesaGateway(new ClickPesaClient({ clientId: 'c', apiKey: 'k' }));
-  assert(!(await gateway.verifyWebhook(new Headers(), '', { event: 'PAYMENT RECEIVED', checksum: 'x', data: {} })));
+  assert(
+    !(await gateway.verifyWebhook(new Headers(), '', {
+      event: 'PAYMENT RECEIVED',
+      checksum: 'x',
+      data: {},
+    })),
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -155,7 +187,12 @@ Deno.test('Snippe creates a mobile payment with an idempotency key', async () =>
     baseUrl: 'https://snippe.test',
     sleep: noSleep,
     fetchImpl: recordingFetch(
-      [{ status: 201, body: { status: 'success', data: { reference: 'ref-uuid', status: 'pending' } } }],
+      [
+        {
+          status: 201,
+          body: { status: 'success', data: { reference: 'ref-uuid', status: 'pending' } },
+        },
+      ],
       calls,
     ),
   });
@@ -187,16 +224,36 @@ Deno.test('Snippe webhook signature covers timestamp and raw body, and expires',
   const raw = JSON.stringify({
     id: 'evt_1',
     type: 'payment.completed',
-    data: { reference: 'ref-1', status: 'completed', amount: { value: 5000, currency: 'TZS' }, metadata: { order_reference: 'TUX' } },
+    data: {
+      reference: 'ref-1',
+      status: 'completed',
+      amount: { value: 5000, currency: 'TZS' },
+      metadata: { order_reference: 'TUX' },
+    },
   });
   const ts = String(Math.floor(now / 1000));
   const sig = await hmacSha256Hex(`${ts}.${raw}`, 'whsec_abc');
 
-  assert(await client.verifyWebhookSignature(new Headers({ 'x-webhook-signature': sig, 'x-webhook-timestamp': ts }), raw));
-  assert(!(await client.verifyWebhookSignature(new Headers({ 'x-webhook-signature': sig, 'x-webhook-timestamp': ts }), raw + ' ')));
+  assert(
+    await client.verifyWebhookSignature(
+      new Headers({ 'x-webhook-signature': sig, 'x-webhook-timestamp': ts }),
+      raw,
+    ),
+  );
+  assert(
+    !(await client.verifyWebhookSignature(
+      new Headers({ 'x-webhook-signature': sig, 'x-webhook-timestamp': ts }),
+      raw + ' ',
+    )),
+  );
   const old = String(Number(ts) - 301);
   const oldSig = await hmacSha256Hex(`${old}.${raw}`, 'whsec_abc');
-  assert(!(await client.verifyWebhookSignature(new Headers({ 'x-webhook-signature': oldSig, 'x-webhook-timestamp': old }), raw)));
+  assert(
+    !(await client.verifyWebhookSignature(
+      new Headers({ 'x-webhook-signature': oldSig, 'x-webhook-timestamp': old }),
+      raw,
+    )),
+  );
 
   const event = new SnippeGateway(client).parseWebhook(JSON.parse(raw));
   assertEquals(event.eventId, 'evt_1');
@@ -210,7 +267,10 @@ Deno.test('Snippe webhook signature covers timestamp and raw body, and expires',
 // payment-webhook
 // ---------------------------------------------------------------------------
 Deno.test('payment-webhook reads the gateway code from the path or query', () => {
-  assertEquals(gatewayCodeFrom(new Request('http://x/functions/v1/payment-webhook/clickpesa')), 'clickpesa');
+  assertEquals(
+    gatewayCodeFrom(new Request('http://x/functions/v1/payment-webhook/clickpesa')),
+    'clickpesa',
+  );
   assertEquals(gatewayCodeFrom(new Request('http://x/payment-webhook?provider=Snippe')), 'snippe');
 });
 
@@ -239,7 +299,10 @@ function webhookService(rpcCalls: Array<{ name: string; args: Record<string, unk
     tables: {
       payments: { select: () => ({ data: null, error: null }) },
       wallet_topups: {
-        select: () => ({ data: { id: 'topup-1', provider_id: 'prov-1', amount: 20000 }, error: null }),
+        select: () => ({
+          data: { id: 'topup-1', provider_id: 'prov-1', amount: 20000 },
+          error: null,
+        }),
       },
     },
     rpc: (name, args) => {
@@ -260,11 +323,16 @@ Deno.test('payment-webhook credits a confirmed top-up', async () => {
       markEvent: async (_s, _id, status) => {
         marked.push(status);
       },
-    })
+    }),
   );
-  const response = await handler(rawRequest('http://x/functions/v1/payment-webhook/snippe', '{"id":"evt_1"}'));
+  const response = await handler(
+    rawRequest('http://x/functions/v1/payment-webhook/snippe', '{"id":"evt_1"}'),
+  );
   assertEquals(response.status, 200);
-  assertEquals(rpcCalls.map((c) => c.name), ['wallet_topup_complete']);
+  assertEquals(
+    rpcCalls.map((c) => c.name),
+    ['wallet_topup_complete'],
+  );
   assertEquals(rpcCalls[0].args.p_status, 'succeeded');
   assertEquals(marked, ['processed']);
 });
@@ -280,7 +348,7 @@ Deno.test('payment-webhook does not credit what the gateway has not confirmed', 
       markEvent: async (_s, _id, status) => {
         marked.push(status);
       },
-    })
+    }),
   );
   const response = await handler(rawRequest('http://x/functions/v1/payment-webhook/snippe', '{}'));
   assertEquals(response.status, 200);
@@ -300,7 +368,7 @@ Deno.test('payment-webhook flags a short payment instead of crediting it', async
       markEvent: async (_s, _id, status) => {
         marked.push(status);
       },
-    })
+    }),
   );
   await handler(rawRequest('http://x/functions/v1/payment-webhook/snippe', '{}'));
   assertEquals(rpcCalls.length, 0);
@@ -317,7 +385,7 @@ Deno.test('payment-webhook rejects a bad signature before recording anything', a
         inserted = true;
         return { id: 1, duplicate: false };
       },
-    })
+    }),
   );
   const response = await handler(rawRequest('http://x/functions/v1/payment-webhook/snippe', '{}'));
   assertEquals(response.status, 401);
@@ -331,7 +399,7 @@ Deno.test('payment-webhook stops at a duplicate delivery', async () => {
       service: webhookService(rpcCalls),
       gateway: async () => fakeGateway(),
       insertEvent: async () => ({ id: 0, duplicate: true }),
-    })
+    }),
   );
   const response = await handler(rawRequest('http://x/functions/v1/payment-webhook/snippe', '{}'));
   assertEquals((await response.json()).data, { duplicate: true });
@@ -339,7 +407,9 @@ Deno.test('payment-webhook stops at a duplicate delivery', async () => {
 });
 
 Deno.test('payment-webhook refuses an unknown provider', async () => {
-  const handler = createHandler('payment-webhook', (req, ctx) => webhookHandle(req, ctx, { service: webhookService([]) }));
+  const handler = createHandler('payment-webhook', (req, ctx) =>
+    webhookHandle(req, ctx, { service: webhookService([]) }),
+  );
   const response = await handler(rawRequest('http://x/functions/v1/payment-webhook/paypal', '{}'));
   assertEquals(response.status, 422);
 });

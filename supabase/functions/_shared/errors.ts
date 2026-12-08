@@ -102,7 +102,8 @@ export function normalizeError(error: unknown): AppError {
   // instead of a generic 500.
   const isDbError =
     error instanceof Error ||
-    (typeof error === 'object' && error !== null &&
+    (typeof error === 'object' &&
+      error !== null &&
       typeof (error as { message?: unknown }).message === 'string' &&
       typeof (error as { code?: unknown }).code === 'string');
 

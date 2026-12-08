@@ -6,7 +6,13 @@ import { DataTable } from '@/components/data-table';
 import { Notice } from '@/components/notice';
 import { PageHeader } from '@/components/page-header';
 import { StatusBadge } from '@/components/status-badge';
-import { alertStatusLabel, alertTypeLabel, SOS_TYPES, sortAlerts, type AlertRow } from '@/lib/alerts';
+import {
+  alertStatusLabel,
+  alertTypeLabel,
+  SOS_TYPES,
+  sortAlerts,
+  type AlertRow,
+} from '@/lib/alerts';
 import { hasPermission } from '@/lib/configuration/guard';
 import { requireArea } from '@/lib/guard';
 import { loadProfileSummaries } from '@/lib/profile-summaries';
@@ -40,10 +46,14 @@ export default async function IncidentsPage({
   if (statusFilter === 'open') alertQuery = alertQuery.eq('status', 'open');
   if (statusFilter === 'active') alertQuery = alertQuery.in('status', ['open', 'acknowledged']);
   if (typeFilter === 'sos') alertQuery = alertQuery.in('alert_type', [...SOS_TYPES]);
-  const here = `/incidents${statusFilter !== 'all' || typeFilter !== 'all' ? `?${new URLSearchParams({
-    ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
-    ...(typeFilter !== 'all' ? { type: typeFilter } : {}),
-  }).toString()}` : ''}`;
+  const here = `/incidents${
+    statusFilter !== 'all' || typeFilter !== 'all'
+      ? `?${new URLSearchParams({
+          ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+          ...(typeFilter !== 'all' ? { type: typeFilter } : {}),
+        }).toString()}`
+      : ''
+  }`;
   const [{ data: alerts, error: alertError }, { data: incidents, error: incidentError }] =
     await Promise.all([
       alertQuery,
@@ -69,14 +79,23 @@ export default async function IncidentsPage({
     return person?.full_name ?? person?.display_name ?? `Person ${shortId(id)}`;
   };
   const filters = [
-    { label: 'Active', href: '/incidents?status=active', on: statusFilter === 'active' && typeFilter === 'all' },
-    { label: 'New SOS', href: '/incidents?status=open&type=sos', on: statusFilter === 'open' && typeFilter === 'sos' },
+    {
+      label: 'Active',
+      href: '/incidents?status=active',
+      on: statusFilter === 'active' && typeFilter === 'all',
+    },
+    {
+      label: 'New SOS',
+      href: '/incidents?status=open&type=sos',
+      on: statusFilter === 'open' && typeFilter === 'sos',
+    },
     { label: 'All alerts', href: '/incidents', on: statusFilter === 'all' && typeFilter === 'all' },
   ];
 
   return (
     <>
-      <PageHeader records={['incidents', 'alerts']}
+      <PageHeader
+        records={['incidents', 'alerts']}
         title="Safety alerts"
         description="SOS alerts from trips, and formally reported incidents. Marking an alert as seen tells colleagues you are on it; it stays active until it is resolved."
       />
@@ -89,15 +108,24 @@ export default async function IncidentsPage({
           </Link>
         </div>
       ) : null}
-      {incidentError ? <div className="notice notice-error">{friendlyError(incidentError.message)}</div> : null}
+      {incidentError ? (
+        <div className="notice notice-error">{friendlyError(incidentError.message)}</div>
+      ) : null}
       <div className="section-stack">
         <div className="card">
           <div className="card-pad" style={{ paddingBottom: 0 }}>
             <h2 className="card-title">SOS and trip alerts</h2>
-            <p className="card-sub">New emergencies first, then seen alerts that are still active.</p>
+            <p className="card-sub">
+              New emergencies first, then seen alerts that are still active.
+            </p>
             <nav aria-label="Filter alerts" className="tools-groups" style={{ marginTop: 10 }}>
               {filters.map((filter) => (
-                <Link aria-current={filter.on ? 'page' : undefined} className="filter-chip" href={filter.href} key={filter.href}>
+                <Link
+                  aria-current={filter.on ? 'page' : undefined}
+                  className="filter-chip"
+                  href={filter.href}
+                  key={filter.href}
+                >
                   {filter.label}
                 </Link>
               ))}
@@ -146,7 +174,13 @@ export default async function IncidentsPage({
                     viewHref={alert.job_id ? `/jobs/${alert.job_id}` : undefined}
                     items={
                       alert.profile_id
-                        ? [{ kind: 'link' as const, label: 'Open person', href: `/users/${alert.profile_id}` }]
+                        ? [
+                            {
+                              kind: 'link' as const,
+                              label: 'Open person',
+                              href: `/users/${alert.profile_id}`,
+                            },
+                          ]
                         : []
                     }
                   />
@@ -164,18 +198,10 @@ export default async function IncidentsPage({
             </p>
           </div>
           <DataTable
-            columns={[
-              'Incident',
-              'Job',
-              'Type',
-              'Severity',
-              'Status',
-              'Description',
-              'Occurred',
-            ]}
+            columns={['Incident', 'Job', 'Type', 'Severity', 'Status', 'Description', 'Occurred']}
             rows={(incidents ?? []).map((incident) => [
               <span className="mono" key="i">
-                <Link href={'/incidents/'+incident.id}>{shortId(incident.id)}</Link>
+                <Link href={'/incidents/' + incident.id}>{shortId(incident.id)}</Link>
               </span>,
               <span className="mono small" key="j">
                 {shortId(incident.job_id)}
@@ -198,7 +224,15 @@ export default async function IncidentsPage({
                 id={incident.id}
                 viewHref={`/incidents/${incident.id}`}
                 items={[
-                  ...(incident.job_id ? [{ kind: 'link' as const, label: 'Open job', href: `/jobs/${incident.job_id}` }] : []),
+                  ...(incident.job_id
+                    ? [
+                        {
+                          kind: 'link' as const,
+                          label: 'Open job',
+                          href: `/jobs/${incident.job_id}`,
+                        },
+                      ]
+                    : []),
                   ...['open', 'investigating', 'resolved', 'closed']
                     .filter((status) => status !== incident.status)
                     .map((status) => ({

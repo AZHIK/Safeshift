@@ -144,7 +144,7 @@ export async function removeDriverAction(formData: FormData) {
 // ---------------------------------------------------------------------------
 
 export type VehicleField =
-  'vehicle_type_id' | 'registration_number' | 'capacity_kg' | 'year' | 'capacity_m3';
+  'vehicle_type_id' | 'registration_number' | 'capacity_kg' | 'year' | 'color' | 'capacity_m3';
 export type AddVehicleState =
   | { status: 'idle' }
   | { status: 'error'; error: string; field?: VehicleField }
@@ -171,7 +171,8 @@ export async function addVehicleAction(
   if (registration.length < 2) return fail('Enter the registration number.', 'registration_number');
   if (!Number.isFinite(capacity) || capacity <= 0)
     return fail('Enter the load capacity in kilograms.', 'capacity_kg');
-  if (!/^(19|20)\d{2}$/.test(year)) return fail('Enter the year the vehicle was made, as four digits.', 'year');
+  if (!/^(19|20)\d{2}$/.test(year))
+    return fail('Enter the year the vehicle was made, as four digits.', 'year');
   if (text(formData, 'color').trim().length < 3) return fail('Enter the vehicle colour.', 'color');
   if (volume && !(Number(volume) > 0))
     return fail('Enter the volume in cubic metres, or leave it empty.', 'capacity_m3');
@@ -368,7 +369,8 @@ export async function topUpFleetWalletAction(formData: FormData) {
   if (!Number.isInteger(amount) || amount < 1000 || amount > 5_000_000) {
     go(back, 'failed', 'Enter a whole amount between 1,000 and 5,000,000.');
   }
-  if (!/^\+?[0-9]{9,15}$/.test(phone)) go(back, 'failed', 'Enter the mobile money number to charge.');
+  if (!/^\+?[0-9]{9,15}$/.test(phone))
+    go(back, 'failed', 'Enter the mobile money number to charge.');
 
   const supabase = await createClient();
   const { data, error } = await supabase.functions.invoke('wallet-topup-initiate', {

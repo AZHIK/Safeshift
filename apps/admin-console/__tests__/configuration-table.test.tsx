@@ -115,10 +115,14 @@ describe('ConfigurationTable', () => {
     await user.click((await openMenu(user, firstRow)).getByRole('menuitem', { name: 'Edit' }));
     expect(props.onEdit).toHaveBeenCalledWith(rows[0]);
 
-    await user.click((await openMenu(user, firstRow)).getByRole('menuitem', { name: 'Deactivate' }));
+    await user.click(
+      (await openMenu(user, firstRow)).getByRole('menuitem', { name: 'Deactivate' }),
+    );
     expect(props.onDeactivate).toHaveBeenCalledWith(rows[0]);
 
-    await user.click((await openMenu(user, firstRow)).getByRole('menuitem', { name: 'Audit history' }));
+    await user.click(
+      (await openMenu(user, firstRow)).getByRole('menuitem', { name: 'Audit history' }),
+    );
     expect(props.onAudit).toHaveBeenCalledWith(rows[0]);
   });
 

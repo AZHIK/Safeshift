@@ -32,7 +32,10 @@ export function FlashToast() {
 
   if (!text) return null;
   return (
-    <div className={`flash-toast notice ${failed ? 'notice-error' : 'notice-ok'}`} role={failed ? 'alert' : 'status'}>
+    <div
+      className={`flash-toast notice ${failed ? 'notice-error' : 'notice-ok'}`}
+      role={failed ? 'alert' : 'status'}
+    >
       <span>{text}</span>
       <button type="button" className="btn btn-sm" aria-label="Dismiss" onClick={dismiss}>
         ×

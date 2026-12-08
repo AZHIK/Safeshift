@@ -48,27 +48,37 @@ describe('validatePromo', () => {
   });
 
   it('checks discount values per type', () => {
-    expect(validatePromo(form({ discount_value: 120 }))).toContain('A percentage discount cannot exceed 100.');
+    expect(validatePromo(form({ discount_value: 120 }))).toContain(
+      'A percentage discount cannot exceed 100.',
+    );
     expect(validatePromo(form({ discount_value: 0 }))).toContain('Discount must be more than 0.');
-    expect(validatePromo(form({ discount_type: 'capped_percentage', max_discount_amount: null }))).toContain(
-      'Set the maximum discount for a capped percentage.',
-    );
-    expect(validatePromo(form({ discount_type: 'flat_amount', discount_value: 5000, currency_code: '' }))).toContain(
-      'A fixed-amount discount needs a currency.',
-    );
+    expect(
+      validatePromo(form({ discount_type: 'capped_percentage', max_discount_amount: null })),
+    ).toContain('Set the maximum discount for a capped percentage.');
+    expect(
+      validatePromo(
+        form({ discount_type: 'flat_amount', discount_value: 5000, currency_code: '' }),
+      ),
+    ).toContain('A fixed-amount discount needs a currency.');
     // A free ride ignores the value entirely.
-    expect(validatePromo(form({ discount_type: 'free_ride', discount_value: Number.NaN }))).toEqual([]);
+    expect(validatePromo(form({ discount_type: 'free_ride', discount_value: Number.NaN }))).toEqual(
+      [],
+    );
   });
 
   it('checks the validity window and limits', () => {
-    expect(validatePromo(form({ valid_to: '2026-11-01T00:00:00.000Z' }))).toContain('The promo must end after it starts.');
-    expect(validatePromo(form({ valid_from: '' }))).toContain('Set both the start and end of the validity window.');
+    expect(validatePromo(form({ valid_to: '2026-11-01T00:00:00.000Z' }))).toContain(
+      'The promo must end after it starts.',
+    );
+    expect(validatePromo(form({ valid_from: '' }))).toContain(
+      'Set both the start and end of the validity window.',
+    );
     expect(validatePromo(form({ total_redemption_limit: 0 }))).toContain(
       'Total uses must be a whole number of 1 or more, or empty for unlimited.',
     );
-    expect(validatePromo(form({ total_redemption_limit: 2, per_user_redemption_limit: 3 }))).toContain(
-      'Uses per customer cannot exceed total uses.',
-    );
+    expect(
+      validatePromo(form({ total_redemption_limit: 2, per_user_redemption_limit: 3 })),
+    ).toContain('Uses per customer cannot exceed total uses.');
   });
 
   it('checks each eligibility rule and rejects duplicates', () => {
@@ -151,7 +161,11 @@ describe('formFromPromo', () => {
         { rule_type: 'specific_day_of_week', rule_value: { day_of_week: 0 }, description: null },
       ],
     });
-    expect(f).toMatchObject({ discount_value: 20, max_discount_amount: 5000, per_user_redemption_limit: 2 });
+    expect(f).toMatchObject({
+      discount_value: 20,
+      max_discount_amount: 5000,
+      per_user_redemption_limit: 2,
+    });
     expect(f.rules).toEqual([
       { rule_type: 'specific_zone', value: ZONE, description: '' },
       { rule_type: 'specific_day_of_week', value: '0', description: '' },
@@ -161,7 +175,12 @@ describe('formFromPromo', () => {
 
 describe('promoStatus and describeDiscount', () => {
   const now = new Date('2026-12-10T00:00:00Z');
-  const base = { is_active: true, valid_from: '2026-12-01T00:00:00Z', valid_to: '2026-12-31T00:00:00Z', total_redemption_limit: 10 };
+  const base = {
+    is_active: true,
+    valid_from: '2026-12-01T00:00:00Z',
+    valid_to: '2026-12-31T00:00:00Z',
+    total_redemption_limit: 10,
+  };
 
   it('classifies promos', () => {
     expect(promoStatus(base, 3, now)).toBe('live');
@@ -175,8 +194,12 @@ describe('promoStatus and describeDiscount', () => {
     const money = (v: number, c?: string) => `${c ?? '?'} ${v}`;
     const p = { discount_value: 20, max_discount_amount: 5000, currency_code: 'TZS ' };
     expect(describeDiscount({ ...p, discount_type: 'percentage' }, money)).toBe('20 % off');
-    expect(describeDiscount({ ...p, discount_type: 'capped_percentage' }, money)).toBe('20 % off, max TZS 5000');
-    expect(describeDiscount({ ...p, discount_type: 'flat_amount', discount_value: 3000 }, money)).toBe('TZS 3000 off');
+    expect(describeDiscount({ ...p, discount_type: 'capped_percentage' }, money)).toBe(
+      '20 % off, max TZS 5000',
+    );
+    expect(
+      describeDiscount({ ...p, discount_type: 'flat_amount', discount_value: 3000 }, money),
+    ).toBe('TZS 3000 off');
     expect(describeDiscount({ ...p, discount_type: 'free_ride' }, money)).toBe('Free ride');
   });
 });

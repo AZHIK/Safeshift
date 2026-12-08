@@ -134,7 +134,10 @@ describe('pricing plan actions', () => {
   });
 
   it('explains why a plan that priced quotes cannot be deleted', async () => {
-    client(() => ({ data: null, error: { message: `pricing plan ${PLAN} has been used in quotes and cannot be deleted` } }));
+    client(() => ({
+      data: null,
+      error: { message: `pricing plan ${PLAN} has been used in quotes and cannot be deleted` },
+    }));
     const { deletePricingPlanAction } = await actions();
     const url = await run(deletePricingPlanAction, { plan_id: PLAN });
     expect(url).toBe(
@@ -166,10 +169,15 @@ describe('pricing draft actions', () => {
   });
 
   it('shows the database reason when a draft is already open', async () => {
-    client(() => ({ data: null, error: { message: 'version 3 is already an open draft; edit, publish or discard it first' } }));
+    client(() => ({
+      data: null,
+      error: { message: 'version 3 is already an open draft; edit, publish or discard it first' },
+    }));
     const { createDraftAction } = await actions();
     const url = await run(createDraftAction, { plan_id: PLAN });
-    expect(url).toBe(`/pricing/${PLAN}?error=version 3 is already an open draft; edit, publish or discard it first`);
+    expect(url).toBe(
+      `/pricing/${PLAN}?error=version 3 is already an open draft; edit, publish or discard it first`,
+    );
   });
 
   it('saves a valid draft with the normalised payload', async () => {
@@ -204,7 +212,10 @@ describe('pricing draft actions', () => {
   });
 
   it('returns database errors from save so the editor keeps the edits', async () => {
-    client(() => ({ data: null, error: { message: 'version 1 is published and cannot be changed; create a draft instead' } }));
+    client(() => ({
+      data: null,
+      error: { message: 'version 1 is published and cannot be changed; create a draft instead' },
+    }));
     const { saveDraftAction } = await actions();
     expect(await saveDraftAction(VERSION, draft())).toEqual({
       ok: false,
@@ -215,7 +226,11 @@ describe('pricing draft actions', () => {
   it('publishes now when no start time is given', async () => {
     const c = client(() => ({ data: VERSION, error: null }));
     const { publishDraftAction } = await actions();
-    const url = await run(publishDraftAction, { plan_id: PLAN, version_id: VERSION, effective_from: '' });
+    const url = await run(publishDraftAction, {
+      plan_id: PLAN,
+      version_id: VERSION,
+      effective_from: '',
+    });
     expect(c.rpcCalls[0]).toEqual({
       name: 'admin_publish_pricing_draft',
       args: { p_version_id: VERSION, p_effective_from: null },
@@ -243,14 +258,19 @@ describe('pricing draft actions', () => {
       version_id: VERSION,
       effective_from: '2020-01-01T00:00:00.000Z',
     });
-    expect(url).toBe(`/pricing/${PLAN}/versions/${VERSION}?error=a version cannot start in the past`);
+    expect(url).toBe(
+      `/pricing/${PLAN}/versions/${VERSION}?error=a version cannot start in the past`,
+    );
   });
 
   it('discards a draft', async () => {
     const c = client();
     const { discardDraftAction } = await actions();
     const url = await run(discardDraftAction, { plan_id: PLAN, version_id: VERSION });
-    expect(c.rpcCalls[0]).toEqual({ name: 'admin_discard_pricing_draft', args: { p_version_id: VERSION } });
+    expect(c.rpcCalls[0]).toEqual({
+      name: 'admin_discard_pricing_draft',
+      args: { p_version_id: VERSION },
+    });
     expect(url).toBe(`/pricing/${PLAN}?ok=Draft discarded.`);
   });
 
@@ -310,6 +330,9 @@ describe('previewQuoteAction', () => {
       at: '2026-11-23T20:00:00.000Z',
     });
     expect(c.rpcCalls).toEqual([]);
-    expect(result).toEqual({ ok: false, error: 'Distance, duration, weight and volume must be 0 or more.' });
+    expect(result).toEqual({
+      ok: false,
+      error: 'Distance, duration, weight and volume must be 0 or more.',
+    });
   });
 });

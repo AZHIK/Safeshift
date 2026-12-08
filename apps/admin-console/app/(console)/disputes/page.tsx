@@ -47,7 +47,8 @@ export default async function DisputesPage({
 
   return (
     <>
-      <PageHeader records={['disputes']}
+      <PageHeader
+        records={['disputes']}
         title="Disputes"
         description="Damage, loss, delay, fare, no-show, and safety cases visible to both parties and staff."
       />
@@ -76,11 +77,15 @@ export default async function DisputesPage({
                 {names.jobs[dispute.job_id] ?? shortId(dispute.job_id)}
               </Link>
             ) : (
-              <span key="j" className="muted">—</span>
+              <span key="j" className="muted">
+                —
+              </span>
             ),
             <div className="small" key="r">
               {dispute.raised_by ? (
-                <Link href={`/users/${dispute.raised_by}`}>{names.profiles[dispute.raised_by] ?? shortId(dispute.raised_by)}</Link>
+                <Link href={`/users/${dispute.raised_by}`}>
+                  {names.profiles[dispute.raised_by] ?? shortId(dispute.raised_by)}
+                </Link>
               ) : (
                 '—'
               )}
@@ -105,43 +110,72 @@ export default async function DisputesPage({
           ])}
           actions={(data ?? []).map((dispute) => (
             <div className="row-actions" key={dispute.id}>
-            <FormDialog buttonClassName="btn btn-sm" title={`Update case ${shortId(dispute.id)}`} trigger="Update">
-              <form action={updateDisputeAction} className="form">
-              <input type="hidden" name="dispute_id" value={dispute.id} />
-              <label className="field">Status<select className="input" name="status" defaultValue={dispute.status}>
-                {statuses.map((value) => (
-                  <option value={value} key={value}>
-                    {titleize(value)}
-                  </option>
-                ))}
-              </select></label>
-              <label className="field">Priority<select className="input" name="priority" defaultValue={dispute.priority}>
-                {['low', 'normal', 'high', 'urgent'].map((value) => (
-                  <option value={value} key={value}>
-                    {titleize(value)}
-                  </option>
-                ))}
-              </select></label>
-              <label className="field">Decision notes<textarea
-                className="input"
-                name="resolution"
-                rows={3}
-                defaultValue={dispute.resolution_notes ?? ''}
-              /></label>
-              <button className="btn btn-primary" type="submit">
-                Save decision
-              </button>
-            </form>
-            </FormDialog>
-            <RecordActions
-              generic="view"
-              table="disputes"
-              id={dispute.id}
-              items={[
-                ...(dispute.job_id ? [{ kind: 'link' as const, label: 'Open job', href: `/jobs/${dispute.job_id}` }] : []),
-                ...(dispute.raised_by ? [{ kind: 'link' as const, label: 'Open person who raised it', href: `/users/${dispute.raised_by}` }] : []),
-              ]}
-            />
+              <FormDialog
+                buttonClassName="btn btn-sm"
+                title={`Update case ${shortId(dispute.id)}`}
+                trigger="Update"
+              >
+                <form action={updateDisputeAction} className="form">
+                  <input type="hidden" name="dispute_id" value={dispute.id} />
+                  <label className="field">
+                    Status
+                    <select className="input" name="status" defaultValue={dispute.status}>
+                      {statuses.map((value) => (
+                        <option value={value} key={value}>
+                          {titleize(value)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    Priority
+                    <select className="input" name="priority" defaultValue={dispute.priority}>
+                      {['low', 'normal', 'high', 'urgent'].map((value) => (
+                        <option value={value} key={value}>
+                          {titleize(value)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    Decision notes
+                    <textarea
+                      className="input"
+                      name="resolution"
+                      rows={3}
+                      defaultValue={dispute.resolution_notes ?? ''}
+                    />
+                  </label>
+                  <button className="btn btn-primary" type="submit">
+                    Save decision
+                  </button>
+                </form>
+              </FormDialog>
+              <RecordActions
+                generic="view"
+                table="disputes"
+                id={dispute.id}
+                items={[
+                  ...(dispute.job_id
+                    ? [
+                        {
+                          kind: 'link' as const,
+                          label: 'Open job',
+                          href: `/jobs/${dispute.job_id}`,
+                        },
+                      ]
+                    : []),
+                  ...(dispute.raised_by
+                    ? [
+                        {
+                          kind: 'link' as const,
+                          label: 'Open person who raised it',
+                          href: `/users/${dispute.raised_by}`,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             </div>
           ))}
           empty="No disputes found."

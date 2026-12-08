@@ -149,6 +149,7 @@ describe('vehicles', () => {
         registration_number: 't 123 abc',
         capacity_kg: '3000',
         year: '2019',
+        color: 'White',
       }),
     );
     expect(rpc).toHaveBeenCalledWith(
@@ -174,7 +175,14 @@ describe('vehicles', () => {
     });
     const state = await actions.addVehicleAction(
       { status: 'idle' },
-      form({ fleet_id: FLEET, vehicle_type_id: ID, registration_number: 'T 1', capacity_kg: '10' }),
+      form({
+        fleet_id: FLEET,
+        vehicle_type_id: ID,
+        registration_number: 'T 1',
+        capacity_kg: '10',
+        year: '2019',
+        color: 'White',
+      }),
     );
     expect(state).toMatchObject({ status: 'error', field: 'registration_number' });
   });

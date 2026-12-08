@@ -79,9 +79,8 @@ Deno.test('auth-sms-hook rejects a stale timestamp', async () => {
 });
 
 Deno.test('auth-sms-hook reports a Meseji failure in the Auth hook error shape', async () => {
-  const fetchImpl =
-    (async () =>
-      new Response(JSON.stringify({ message: 'bad key' }), { status: 401 })) as typeof fetch;
+  const fetchImpl = (async () =>
+    new Response(JSON.stringify({ message: 'bad key' }), { status: 401 })) as typeof fetch;
   const client = new MesejiClient({ apiKey: 'x', senderId: 'S', fetchImpl, sleep: async () => {} });
   const res = await handle(await signedRequest(payload), {
     secret: SECRET,

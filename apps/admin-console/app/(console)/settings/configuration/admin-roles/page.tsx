@@ -23,7 +23,11 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminRolesPage({ searchParams }: { searchParams: Promise<Record<string,string | undefined>> }) {
+export default async function AdminRolesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
   await requireConfigurationPermission('manage_admins');
 
   const supabase = await createClient();
@@ -37,10 +41,23 @@ export default async function AdminRolesPage({ searchParams }: { searchParams: P
     <>
       <PageHeader title={adminRoles.pluralTitle} description={adminRoles.description} />
       <Notice searchParams={await searchParams} />
-      <details className="card card-pad"><summary>Create a custom role</summary>
+      <details className="card card-pad">
+        <summary>Create a custom role</summary>
         <form className="form" action={createRoleDefinition}>
-          <label className="field">Role key<input className="input" name="name" required pattern="[a-z][a-z0-9_]{1,63}" placeholder="city_support_lead" /></label>
-          <label className="field">Display name<input className="input" name="label" maxLength={100} required /></label>
+          <label className="field">
+            Role key
+            <input
+              className="input"
+              name="name"
+              required
+              pattern="[a-z][a-z0-9_]{1,63}"
+              placeholder="city_support_lead"
+            />
+          </label>
+          <label className="field">
+            Display name
+            <input className="input" name="label" maxLength={100} required />
+          </label>
           <button className="btn btn-primary">Create role</button>
         </form>
         <Link href="/settings/configuration/permissions-catalog">Manage role permissions</Link>

@@ -74,11 +74,7 @@ export default async function CargoTypePage({
             The name and icon are what the customer sees. The allow and prohibit lists decide which
             vehicle categories may carry this cargo.
           </p>
-          <form
-            action={updateCargoTypeAction}
-            className="form"
-            style={{ marginTop: 14 }}
-          >
+          <form action={updateCargoTypeAction} className="form" style={{ marginTop: 14 }}>
             <CargoTypeFields
               defaults={{
                 id: type.id as string,

@@ -15,15 +15,22 @@ type Config = { url: string; anonKey: string; admin: Account; user: Account };
 
 const configPath = process.env.SAFESHIFT_IT_CONFIG;
 const config: Config | null =
-  configPath && existsSync(configPath) ? (JSON.parse(readFileSync(configPath, 'utf8')) as Config) : null;
+  configPath && existsSync(configPath)
+    ? (JSON.parse(readFileSync(configPath, 'utf8')) as Config)
+    : null;
 
 function fresh(): SupabaseClient {
-  return createClient(config!.url, config!.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(config!.url, config!.anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 async function signIn(account: Account): Promise<{ client: SupabaseClient; error: string | null }> {
   const client = fresh();
-  const { error } = await client.auth.signInWithPassword({ email: account.email, password: account.password });
+  const { error } = await client.auth.signInWithPassword({
+    email: account.email,
+    password: account.password,
+  });
   return { client, error: error?.message ?? null };
 }
 
@@ -36,7 +43,10 @@ describe.skipIf(!config)('account suspension against Supabase Auth', () => {
 
   // Never leave the integration user suspended, whatever happens above.
   afterAll(async () => {
-    await admin.rpc('admin_reactivate_account', { p_profile_id: config!.user.id, p_note: 'integration cleanup' });
+    await admin.rpc('admin_reactivate_account', {
+      p_profile_id: config!.user.id,
+      p_note: 'integration cleanup',
+    });
   }, 30_000);
 
   it('a suspended user cannot sign in; a reactivated user can', async () => {
@@ -58,7 +68,10 @@ describe.skipIf(!config)('account suspension against Supabase Auth', () => {
     const allowed = await signIn(config!.user);
     expect(allowed.error).toBeNull();
 
-    const history = await admin.rpc('admin_account_history', { p_entity_id: config!.user.id, p_limit: 5 });
+    const history = await admin.rpc('admin_account_history', {
+      p_entity_id: config!.user.id,
+      p_limit: 5,
+    });
     expect(history.error).toBeNull();
     const actions = ((history.data ?? []) as { action: string }[]).map((h) => h.action);
     expect(actions.slice(0, 2)).toEqual(['user_reactivated', 'user_suspended']);

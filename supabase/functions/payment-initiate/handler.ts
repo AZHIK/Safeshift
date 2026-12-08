@@ -17,7 +17,11 @@ import {
   storeIdempotencyKey,
   SupabaseIdempotencyStore,
 } from '../_shared/idempotency.ts';
-import { orderReference, type PaymentGateway, paymentGateway } from '../_shared/payment_gateways.ts';
+import {
+  orderReference,
+  type PaymentGateway,
+  paymentGateway,
+} from '../_shared/payment_gateways.ts';
 import { success } from '../_shared/response.ts';
 import { gatewayPaymentInitiateSchema, parseJsonBody } from '../_shared/validation.ts';
 import type { RequestContext } from '../_shared/types/index.ts';
@@ -70,9 +74,12 @@ export async function handle(
   if (quoteError) throw quoteError;
   if (!quote) throw new NotFoundError('Quote not found');
 
+  // Gateway routing belongs to operations. A customer selects a mobile-money
+  // rail, never an aggregator; this always resolves the country's single
+  // default provider so failover is controlled and auditable.
   const { data: providerCode, error: providerError } = await service.rpc(
     'payment_provider_for_job',
-    { p_job_id: body.job_id, p_code: body.provider_code ?? null },
+    { p_job_id: body.job_id, p_code: null },
   );
   if (providerError) throw providerError;
   if (typeof providerCode !== 'string' || !providerCode) {
@@ -107,7 +114,9 @@ export async function handle(
     .maybeSingle();
   if (paymentError) throw paymentError;
   if (payment && payment.provider_status !== 'pending') {
-    throw new ValidationError(`This payment attempt is already ${payment.provider_status}; start a new one`);
+    throw new ValidationError(
+      `This payment attempt is already ${payment.provider_status}; start a new one`,
+    );
   }
   const existingReference = (payment?.metadata as Record<string, unknown> | null)?.order_reference;
   const reference = typeof existingReference === 'string' ? existingReference : newReference;
@@ -127,7 +136,8 @@ export async function handle(
       description: 'SafeShift job payment',
       customer: { name: profile?.full_name ?? null, email: profile?.email ?? null },
     });
-    if (result.status === 'failed') throw new ValidationError('The payment provider declined the request');
+    if (result.status === 'failed')
+      throw new ValidationError('The payment provider declined the request');
 
     const { error: updateError } = await service
       .from('payments')

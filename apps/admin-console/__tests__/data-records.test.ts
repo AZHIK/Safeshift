@@ -3,19 +3,42 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { rpc, permissions } = vi.hoisted(() => ({ rpc: vi.fn(), permissions: new Set<string>() }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
 vi.mock('@/lib/auth', () => ({ getAdminSession: async () => ({ userId: 'u' }) }));
-vi.mock('@/lib/configuration/guard', () => ({ getCallerPermissions: async () => ({ permissions }) }));
-vi.mock('next/navigation', () => ({ redirect: (url: string) => { throw new Error(url); } }));
-vi.mock('react', async (orig) => ({ ...(await orig<typeof import('react')>()), cache: <T>(fn: T) => fn }));
+vi.mock('@/lib/configuration/guard', () => ({
+  getCallerPermissions: async () => ({ permissions }),
+}));
+vi.mock('next/navigation', () => ({
+  redirect: (url: string) => {
+    throw new Error(url);
+  },
+}));
+vi.mock('react', async (orig) => ({
+  ...(await orig<typeof import('react')>()),
+  cache: <T>(fn: T) => fn,
+}));
 
 const {
-  decodeKey, encodeKey, getRecordAccess, inputKind, keyOf, parseRecordForm, recordHref, requireRecordTable,
+  decodeKey,
+  encodeKey,
+  getRecordAccess,
+  inputKind,
+  keyOf,
+  parseRecordForm,
+  recordHref,
+  requireRecordTable,
 } = await import('@/lib/data-records');
 const { entityHref } = await import('@/lib/entity-links');
 
 type Col = Parameters<typeof inputKind>[0];
 const col = (column_name: string, data_type: string, extra: Partial<Col> = {}): Col => ({
-  column_name, data_type, is_nullable: true, has_default: false, is_primary_key: false,
-  is_generated: false, references_table: null, enum_values: null, ...extra,
+  column_name,
+  data_type,
+  is_nullable: true,
+  has_default: false,
+  is_primary_key: false,
+  is_generated: false,
+  references_table: null,
+  enum_values: null,
+  ...extra,
 });
 const form = (values: Record<string, string>) => {
   const data = new FormData();
@@ -33,8 +56,12 @@ describe('record keys', () => {
   });
 
   it('rejects tokens that are not a flat key object', () => {
-    for (const bad of ['%%%', encodeKey({} as never), Buffer.from('[1]').toString('base64url'),
-      Buffer.from('{"id":{"x":1}}').toString('base64url')]) {
+    for (const bad of [
+      '%%%',
+      encodeKey({} as never),
+      Buffer.from('[1]').toString('base64url'),
+      Buffer.from('{"id":{"x":1}}').toString('base64url'),
+    ]) {
       expect(decodeKey(bad)).toBeNull();
     }
   });
@@ -52,28 +79,58 @@ describe('record forms', () => {
   ];
 
   it('picks an input for each type', () => {
-    expect(columns.map(inputKind)).toEqual(['text', 'longtext', 'number', 'boolean', 'json', 'enum', 'longtext']);
+    expect(columns.map(inputKind)).toEqual([
+      'text',
+      'longtext',
+      'number',
+      'boolean',
+      'json',
+      'enum',
+      'longtext',
+    ]);
     expect(inputKind(col('at', 'timestamp with time zone'))).toBe('timestamp');
     expect(inputKind(col('tags', 'text[]'))).toBe('json');
   });
 
   it('on create, leaves blanks out so database defaults apply', () => {
-    const values = parseRecordForm(columns, form({
-      'f:id': '', 'f:name': 'Truck', 'f:seats': '3', 'f:is_active': 'false', 'f:settings': '{"a":1}', 'f:kind': '', 'f:slug': 'x',
-    }), 'create');
+    const values = parseRecordForm(
+      columns,
+      form({
+        'f:id': '',
+        'f:name': 'Truck',
+        'f:seats': '3',
+        'f:is_active': 'false',
+        'f:settings': '{"a":1}',
+        'f:kind': '',
+        'f:slug': 'x',
+      }),
+      'create',
+    );
     expect(values).toEqual({ name: 'Truck', seats: 3, is_active: false, settings: { a: 1 } });
   });
 
   it('on edit, never sends keys, clears nullable blanks and keeps required ones', () => {
-    const values = parseRecordForm(columns, form({
-      'f:id': 'changed', 'f:name': '', 'f:seats': '', 'f:is_active': 'true', 'f:kind': 'b',
-    }), 'edit');
+    const values = parseRecordForm(
+      columns,
+      form({
+        'f:id': 'changed',
+        'f:name': '',
+        'f:seats': '',
+        'f:is_active': 'true',
+        'f:kind': 'b',
+      }),
+      'edit',
+    );
     expect(values).toEqual({ seats: null, is_active: true, kind: 'b' });
   });
 
   it('explains bad numbers and JSON', () => {
-    expect(() => parseRecordForm(columns, form({ 'f:seats': 'many' }), 'create')).toThrow('seats must be a number');
-    expect(() => parseRecordForm(columns, form({ 'f:settings': '{' }), 'create')).toThrow('settings must be valid JSON');
+    expect(() => parseRecordForm(columns, form({ 'f:seats': 'many' }), 'create')).toThrow(
+      'seats must be a number',
+    );
+    expect(() => parseRecordForm(columns, form({ 'f:settings': '{' }), 'create')).toThrow(
+      'settings must be valid JSON',
+    );
   });
 });
 
@@ -96,7 +153,13 @@ describe('record access', () => {
 
   it('gives manage_records every table and reports append-only ones', async () => {
     permissions.add('manage_records');
-    rpc.mockResolvedValue({ data: [{ table_name: 'payments', write_block: 'Money records are append-only.' }, { table_name: 'cities', write_block: null }], error: null });
+    rpc.mockResolvedValue({
+      data: [
+        { table_name: 'payments', write_block: 'Money records are append-only.' },
+        { table_name: 'cities', write_block: null },
+      ],
+      error: null,
+    });
     const access = await getRecordAccess();
     expect(access.allowed('anything')).toBe(true);
     expect(access.blocked.get('payments')).toMatch(/append-only/);

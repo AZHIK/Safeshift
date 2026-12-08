@@ -39,7 +39,9 @@ export function disambiguate(options: ReferenceOption[]): ReferenceOption[] {
   const counts = new Map<string, number>();
   for (const o of options) counts.set(o.label, (counts.get(o.label) ?? 0) + 1);
   return options.map((o) =>
-    (counts.get(o.label) ?? 0) > 1 ? { ...o, label: `${o.label} (#${o.value.replace(/-/g, '').slice(-4)})` } : o,
+    (counts.get(o.label) ?? 0) > 1
+      ? { ...o, label: `${o.label} (#${o.value.replace(/-/g, '').slice(-4)})` }
+      : o,
   );
 }
 
@@ -49,8 +51,14 @@ function asChoices(data: unknown): ReferenceChoices {
 }
 
 /** Choices for one reference column, optionally narrowed by a search. */
-export async function searchReferenceOptions(table: string, column: string, search: string | null): Promise<ReferenceChoices> {
-  const { data, error } = await (await createClient()).rpc('admin_record_options', {
+export async function searchReferenceOptions(
+  table: string,
+  column: string,
+  search: string | null,
+): Promise<ReferenceChoices> {
+  const { data, error } = await (
+    await createClient()
+  ).rpc('admin_record_options', {
     p_table: table,
     p_column: column,
     p_search: search,
@@ -76,7 +84,9 @@ export async function loadReferenceLabels(
     if (set.size) values[c.column_name] = [...set];
   }
   if (Object.keys(values).length === 0) return {};
-  const { data, error } = await (await createClient()).rpc('admin_record_labels', { p_table: table, p_values: values });
+  const { data, error } = await (
+    await createClient()
+  ).rpc('admin_record_labels', { p_table: table, p_values: values });
   return error ? {} : ((data ?? {}) as ReferenceLabels);
 }
 
@@ -94,7 +104,10 @@ export async function loadReferenceChoices(
     loadReferenceLabels(table, refs, [current]),
     quickCreateTables(refs.map((c) => referencedTable(c)).filter((t): t is string => Boolean(t))),
     ...refs.map((c) =>
-      searchReferenceOptions(table, c.column_name, null).catch((): ReferenceChoices => ({ options: [], more: true })),
+      searchReferenceOptions(table, c.column_name, null).catch((): ReferenceChoices => ({
+        options: [],
+        more: true,
+      })),
     ),
   ]);
   const result: Record<string, ReferenceChoices> = {};
@@ -108,15 +121,23 @@ export async function loadReferenceChoices(
       }
     }
     const target = referencedTable(c);
-    result[c.column_name] = { ...choice, createTable: target && creatable.includes(target) ? target : null };
+    result[c.column_name] = {
+      ...choice,
+      createTable: target && creatable.includes(target) ? target : null,
+    };
   });
   return result;
 }
 
 /** Names for a table's own rows, by id. */
-export async function loadRecordNames(table: string, ids: string[]): Promise<Record<string, string>> {
+export async function loadRecordNames(
+  table: string,
+  ids: string[],
+): Promise<Record<string, string>> {
   if (ids.length === 0) return {};
-  const { data, error } = await (await createClient()).rpc('admin_record_display', { p_table: table, p_ids: ids });
+  const { data, error } = await (
+    await createClient()
+  ).rpc('admin_record_display', { p_table: table, p_ids: ids });
   return error ? {} : ((data ?? {}) as Record<string, string>);
 }
 
@@ -132,7 +153,10 @@ export async function loadEntityNames(
     Object.entries(wanted).map(async ([table, ids]) => {
       const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
       if (unique.length === 0) return [table, {}] as const;
-      const { data, error } = await supabase.rpc('admin_entity_names', { p_table: table, p_ids: unique });
+      const { data, error } = await supabase.rpc('admin_entity_names', {
+        p_table: table,
+        p_ids: unique,
+      });
       return [table, error ? {} : ((data ?? {}) as Record<string, string>)] as const;
     }),
   );

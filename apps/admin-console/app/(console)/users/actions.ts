@@ -41,8 +41,12 @@ export async function suspendAccountAction(formData: FormData) {
   if (!UUID_RE.test(id)) go(back, 'error', 'Missing or invalid account.');
   const reason = field(formData, 'reason');
   if (reason.length < 3) go(back, 'error', 'Give a reason of at least 3 characters.');
-  await call(back, 'admin_suspend_account', { p_profile_id: id, p_reason: reason },
-    'Account suspended. The user is signed out and cannot sign in.');
+  await call(
+    back,
+    'admin_suspend_account',
+    { p_profile_id: id, p_reason: reason },
+    'Account suspended. The user is signed out and cannot sign in.',
+  );
 }
 
 export async function reactivateAccountAction(formData: FormData) {
@@ -50,8 +54,12 @@ export async function reactivateAccountAction(formData: FormData) {
   const id = field(formData, 'profile_id');
   const back = backPath(formData, UUID_RE.test(id) ? `/users/${id}` : '/users');
   if (!UUID_RE.test(id)) go(back, 'error', 'Missing or invalid account.');
-  await call(back, 'admin_reactivate_account', { p_profile_id: id, p_note: field(formData, 'note') || null },
-    'Account reactivated. The user can sign in again.');
+  await call(
+    back,
+    'admin_reactivate_account',
+    { p_profile_id: id, p_note: field(formData, 'note') || null },
+    'Account reactivated. The user can sign in again.',
+  );
 }
 
 /** Stops dispatch to a driver; the account itself stays usable. */
@@ -62,8 +70,12 @@ export async function suspendDriverAction(formData: FormData) {
   if (!UUID_RE.test(id)) go(back, 'error', 'Missing or invalid driver.');
   const reason = field(formData, 'reason');
   if (reason.length < 3) go(back, 'error', 'Give a reason of at least 3 characters.');
-  await call(back, 'admin_suspend_driver', { p_driver_id: id, p_reason: reason },
-    'Driver suspended. They are offline and receive no jobs.');
+  await call(
+    back,
+    'admin_suspend_driver',
+    { p_driver_id: id, p_reason: reason },
+    'Driver suspended. They are offline and receive no jobs.',
+  );
 }
 
 export async function reinstateDriverAction(formData: FormData) {
@@ -71,8 +83,12 @@ export async function reinstateDriverAction(formData: FormData) {
   const id = field(formData, 'driver_id');
   const back = backPath(formData, UUID_RE.test(id) ? `/drivers/${id}` : '/drivers');
   if (!UUID_RE.test(id)) go(back, 'error', 'Missing or invalid driver.');
-  await call(back, 'admin_reinstate_driver', { p_driver_id: id, p_note: field(formData, 'note') || null },
-    'Driver reinstated.');
+  await call(
+    back,
+    'admin_reinstate_driver',
+    { p_driver_id: id, p_note: field(formData, 'note') || null },
+    'Driver reinstated.',
+  );
 }
 
 export async function setFleetActiveAction(formData: FormData) {
@@ -85,6 +101,10 @@ export async function setFleetActiveAction(formData: FormData) {
   const active = state === 'true';
   const reason = field(formData, 'reason');
   if (!active && reason.length < 3) go(back, 'error', 'Give a reason for suspending this fleet.');
-  await call(back, 'admin_set_fleet_active', { p_fleet_id: id, p_active: active, p_reason: reason || null },
-    active ? 'Fleet reactivated.' : 'Fleet suspended.');
+  await call(
+    back,
+    'admin_set_fleet_active',
+    { p_fleet_id: id, p_active: active, p_reason: reason || null },
+    active ? 'Fleet reactivated.' : 'Fleet suspended.',
+  );
 }

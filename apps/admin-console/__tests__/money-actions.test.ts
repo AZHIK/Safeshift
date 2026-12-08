@@ -57,7 +57,10 @@ async function run(action: (fd: FormData) => Promise<void>, fields: Record<strin
 
 /** Shaped like supabase-js FunctionsHttpError: the body is on context. */
 function edgeError(message: string) {
-  return { message: 'Edge Function returned a non-2xx status code', context: { json: async () => ({ data: null, error: { code: 'x', message } }) } };
+  return {
+    message: 'Edge Function returned a non-2xx status code',
+    context: { json: async () => ({ data: null, error: { code: 'x', message } }) },
+  };
 }
 
 describe('money helpers', () => {
@@ -78,13 +81,21 @@ describe('money helpers', () => {
     expect(validateRefund(ok, 5000)).toBeNull();
     expect(validateRefund({ ...ok, amount: 0 }, 5000)).toBe('Enter an amount greater than 0.');
     expect(validateRefund({ ...ok, amount: 10.555 }, 5000)).toBe('Use at most two decimal places.');
-    expect(validateRefund({ ...ok, amount: 6000 }, 5000)).toBe('At most 5000 can still be refunded.');
-    expect(validateRefund({ ...ok, refund_type: 'full' }, 5000)).toBe('A full refund must be for the whole remaining amount.');
-    expect(validateRefund({ ...ok, reason: ' x ' }, 5000)).toBe('Give a reason of at least 3 characters.');
+    expect(validateRefund({ ...ok, amount: 6000 }, 5000)).toBe(
+      'At most 5000 can still be refunded.',
+    );
+    expect(validateRefund({ ...ok, refund_type: 'full' }, 5000)).toBe(
+      'A full refund must be for the whole remaining amount.',
+    );
+    expect(validateRefund({ ...ok, reason: ' x ' }, 5000)).toBe(
+      'Give a reason of at least 3 characters.',
+    );
   });
 
   it('reads the real message from an edge function error', async () => {
-    expect(await edgeErrorMessage(edgeError('Provider does not support refunds'))).toBe('Provider does not support refunds');
+    expect(await edgeErrorMessage(edgeError('Provider does not support refunds'))).toBe(
+      'Provider does not support refunds',
+    );
     expect(await edgeErrorMessage({ message: 'network down' })).toBe('network down');
   });
 });
@@ -94,13 +105,21 @@ describe('payment actions', () => {
 
   const paymentRow: MockHandler = (req) =>
     req.table === 'payments'
-      ? { data: { amount: 50000, payment_type: 'charge', provider_status: 'succeeded' }, error: null }
+      ? {
+          data: { amount: 50000, payment_type: 'charge', provider_status: 'succeeded' },
+          error: null,
+        }
       : { data: null, error: null };
   const refunds: MockRpcHandler = (name) =>
-    name === 'admin_payment_refunds' ? { data: [{ amount: 20000, status: 'succeeded' }], error: null } : { data: null, error: null };
+    name === 'admin_payment_refunds'
+      ? { data: [{ amount: 20000, status: 'succeeded' }], error: null }
+      : { data: null, error: null };
 
   it('sends a refund through payment-refund with the idempotency key', async () => {
-    const c = client(paymentRow, refunds, () => ({ data: { data: { status: 'processing' } }, error: null }));
+    const c = client(paymentRow, refunds, () => ({
+      data: { data: { status: 'processing' } },
+      error: null,
+    }));
     const { refundPaymentAction } = await import('@/app/(console)/payments/actions');
     const url = await run(refundPaymentAction, {
       payment_id: PAYMENT,
@@ -112,7 +131,12 @@ describe('payment actions', () => {
     expect(c.functionCalls).toEqual([
       {
         name: 'payment-refund',
-        body: { payment_id: PAYMENT, amount: 15000, reason: 'Damaged item', refund_type: 'partial' },
+        body: {
+          payment_id: PAYMENT,
+          amount: 15000,
+          reason: 'Damaged item',
+          refund_type: 'partial',
+        },
         headers: { 'x-idempotency-key': 'refund-abc12345' },
       },
     ]);
@@ -134,7 +158,10 @@ describe('payment actions', () => {
   });
 
   it('shows the provider reason when the refund fails', async () => {
-    client(paymentRow, refunds, () => ({ data: null, error: edgeError('Provider rejected the refund') as never }));
+    client(paymentRow, refunds, () => ({
+      data: null,
+      error: edgeError('Provider rejected the refund') as never,
+    }));
     const { refundPaymentAction } = await import('@/app/(console)/payments/actions');
     const url = await run(refundPaymentAction, {
       payment_id: PAYMENT,
@@ -149,7 +176,12 @@ describe('payment actions', () => {
   it('rejects a missing idempotency key', async () => {
     const c = client(paymentRow, refunds);
     const { refundPaymentAction } = await import('@/app/(console)/payments/actions');
-    const url = await run(refundPaymentAction, { payment_id: PAYMENT, amount: '10', refund_type: 'partial', reason: 'abc' });
+    const url = await run(refundPaymentAction, {
+      payment_id: PAYMENT,
+      amount: '10',
+      refund_type: 'partial',
+      reason: 'abc',
+    });
     expect(c.functionCalls).toEqual([]);
     expect(url).toContain('The form expired');
   });
@@ -157,15 +189,25 @@ describe('payment actions', () => {
   it('completes a processing refund with its reference', async () => {
     const c = client();
     const { completeRefundAction } = await import('@/app/(console)/payments/actions');
-    const url = await run(completeRefundAction, { payment_id: PAYMENT, refund_id: REFUND, reference: 'MPESA-QX12' });
-    expect(c.rpcCalls).toEqual([{ name: 'admin_complete_refund', args: { p_refund_id: REFUND, p_reference: 'MPESA-QX12' } }]);
+    const url = await run(completeRefundAction, {
+      payment_id: PAYMENT,
+      refund_id: REFUND,
+      reference: 'MPESA-QX12',
+    });
+    expect(c.rpcCalls).toEqual([
+      { name: 'admin_complete_refund', args: { p_refund_id: REFUND, p_reference: 'MPESA-QX12' } },
+    ]);
     expect(url).toBe(`/payments/${PAYMENT}?ok=Refund marked as paid.`);
   });
 
   it('cancels a processing refund with a reason', async () => {
     const c = client();
     const { failRefundAction } = await import('@/app/(console)/payments/actions');
-    const url = await run(failRefundAction, { payment_id: PAYMENT, refund_id: REFUND, reason: 'Customer number invalid' });
+    const url = await run(failRefundAction, {
+      payment_id: PAYMENT,
+      refund_id: REFUND,
+      reason: 'Customer number invalid',
+    });
     expect(c.rpcCalls[0]).toEqual({
       name: 'admin_fail_refund',
       args: { p_refund_id: REFUND, p_reason: 'Customer number invalid' },
@@ -215,18 +257,36 @@ describe('payout actions', () => {
   });
 
   it('explains a duplicate batch', async () => {
-    client(undefined, () => ({ data: null, error: { message: 'duplicate key value violates unique constraint "payout_batches_country_period_key"' } }));
+    client(undefined, () => ({
+      data: null,
+      error: {
+        message:
+          'duplicate key value violates unique constraint "payout_batches_country_period_key"',
+      },
+    }));
     const { createPayoutBatchAction } = await import('@/app/(console)/payouts/actions');
-    const url = await run(createPayoutBatchAction, { country_id: COUNTRY, period_start: '2026-01-01', period_end: '2026-01-07' });
+    const url = await run(createPayoutBatchAction, {
+      country_id: COUNTRY,
+      period_start: '2026-01-01',
+      period_end: '2026-01-07',
+    });
     expect(url).toBe('/payouts?error=A batch for this country and period already exists.');
   });
 
   it('pays one payout through payout-execute', async () => {
     const c = client();
     const { payPayoutAction } = await import('@/app/(console)/payouts/actions');
-    const url = await run(payPayoutAction, { batch_id: BATCH, payout_id: PAYOUT, idempotency_key: 'payout-abc12345' });
+    const url = await run(payPayoutAction, {
+      batch_id: BATCH,
+      payout_id: PAYOUT,
+      idempotency_key: 'payout-abc12345',
+    });
     expect(c.functionCalls).toEqual([
-      { name: 'payout-execute', body: { payout_id: PAYOUT }, headers: { 'x-idempotency-key': 'payout-abc12345' } },
+      {
+        name: 'payout-execute',
+        body: { payout_id: PAYOUT },
+        headers: { 'x-idempotency-key': 'payout-abc12345' },
+      },
     ]);
     expect(url).toBe(`/payouts/${BATCH}?ok=Payout sent.`);
   });
@@ -241,7 +301,10 @@ describe('payout actions', () => {
           : { data: {}, error: null },
     );
     const { payAllPendingAction } = await import('@/app/(console)/payouts/actions');
-    const url = await run(payAllPendingAction, { batch_id: BATCH, idempotency_key: 'batch-abc12345' });
+    const url = await run(payAllPendingAction, {
+      batch_id: BATCH,
+      idempotency_key: 'batch-abc12345',
+    });
     expect(c.functionCalls.map((f) => f.headers['x-idempotency-key'])).toEqual([
       `batch-abc12345:${PAYOUT.slice(0, 8)}`,
       `batch-abc12345:${PAYOUT_2.slice(0, 8)}`,
@@ -260,10 +323,11 @@ describe('payout actions', () => {
 
   it('holds, releases and retries payouts through the database', async () => {
     const c = client();
-    const { holdPayoutAction, releasePayoutAction, retryPayoutAction } = await import('@/app/(console)/payouts/actions');
-    expect(await run(holdPayoutAction, { batch_id: BATCH, payout_id: PAYOUT, reason: 'Fraud review' })).toBe(
-      `/payouts/${BATCH}?ok=Payout held.`,
-    );
+    const { holdPayoutAction, releasePayoutAction, retryPayoutAction } =
+      await import('@/app/(console)/payouts/actions');
+    expect(
+      await run(holdPayoutAction, { batch_id: BATCH, payout_id: PAYOUT, reason: 'Fraud review' }),
+    ).toBe(`/payouts/${BATCH}?ok=Payout held.`);
     await run(releasePayoutAction, { batch_id: BATCH, payout_id: PAYOUT });
     await run(retryPayoutAction, { batch_id: BATCH, payout_id: PAYOUT });
     expect(c.rpcCalls).toEqual([

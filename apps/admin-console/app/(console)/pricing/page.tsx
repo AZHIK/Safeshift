@@ -22,13 +22,15 @@ type VersionRow = VersionTiming & {
   id: string;
   version_number: number;
   currency_code: string;
-  pricing_plan_base_rates: {
-    base_fare: number;
-    per_km_rate: number;
-    per_min_rate: number;
-    minimum_charge: number;
-    vat_rate: number;
-  }[] | null;
+  pricing_plan_base_rates:
+    | {
+        base_fare: number;
+        per_km_rate: number;
+        per_min_rate: number;
+        minimum_charge: number;
+        vat_rate: number;
+      }[]
+    | null;
 };
 type PlanRow = {
   id: string;
@@ -95,17 +97,23 @@ export default async function PricingPage({
   ]);
 
   const planRows = (plans ?? []) as unknown as PlanRow[];
-  const versionIds = planRows.flatMap((plan) => (plan.pricing_plan_versions ?? []).map((version) => version.id));
+  const versionIds = planRows.flatMap((plan) =>
+    (plan.pricing_plan_versions ?? []).map((version) => version.id),
+  );
   const { data: baseRateData, error: baseRateError } = versionIds.length
     ? await supabase
         .from('pricing_plan_base_rates')
-        .select('pricing_plan_version_id, base_fare, per_km_rate, per_min_rate, minimum_charge, vat_rate')
+        .select(
+          'pricing_plan_version_id, base_fare, per_km_rate, per_min_rate, minimum_charge, vat_rate',
+        )
         .in('pricing_plan_version_id', versionIds)
     : { data: [], error: null };
   const baseRatesByVersion = new Map(
-    ((baseRateData ?? []) as unknown as ({ pricing_plan_version_id: string } & NonNullable<VersionRow['pricing_plan_base_rates']>[number])[]).map(
-      (rate) => [rate.pricing_plan_version_id, rate],
-    ),
+    (
+      (baseRateData ?? []) as unknown as ({ pricing_plan_version_id: string } & NonNullable<
+        VersionRow['pricing_plan_base_rates']
+      >[number])[]
+    ).map((rate) => [rate.pricing_plan_version_id, rate]),
   );
   for (const plan of planRows) {
     for (const version of plan.pricing_plan_versions ?? []) {
@@ -127,7 +135,8 @@ export default async function PricingPage({
 
   return (
     <>
-      <PageHeader records={['pricing', 'tariffs']}
+      <PageHeader
+        records={['pricing', 'tariffs']}
         title="Pricing & tariffs"
         description="Plans price every booking; there is no fallback price. Rates change through drafts, which you can preview, schedule and roll back."
         actions={
@@ -138,14 +147,23 @@ export default async function PricingPage({
               name: String(c.name),
               country_id: String(c.country_id),
             }))}
-            vehicleTypes={(vehicleTypes ?? []).map((v) => ({ id: String(v.id), name: String(v.name) }))}
+            vehicleTypes={(vehicleTypes ?? []).map((v) => ({
+              id: String(v.id),
+              name: String(v.name),
+            }))}
           />
         }
       />
       <Notice searchParams={params} />
-      {planError ? <div className="notice notice-error">{friendlyError(planError.message)}</div> : null}
-      {baseRateError ? <div className="notice notice-error">{friendlyError(baseRateError.message)}</div> : null}
-      {tariffError ? <div className="notice notice-error">{friendlyError(tariffError.message)}</div> : null}
+      {planError ? (
+        <div className="notice notice-error">{friendlyError(planError.message)}</div>
+      ) : null}
+      {baseRateError ? (
+        <div className="notice notice-error">{friendlyError(baseRateError.message)}</div>
+      ) : null}
+      {tariffError ? (
+        <div className="notice notice-error">{friendlyError(tariffError.message)}</div>
+      ) : null}
 
       <div className="card">
         <div className="card-pad config-toolbar">
@@ -165,7 +183,11 @@ export default async function PricingPage({
         </div>
         <DataTable
           columns={['Plan', 'Scope', 'Active version', 'Rates', 'Pending', 'Status']}
-          empty={query ? 'No plans match your search.' : 'No pricing plans yet. Bookings cannot be priced.'}
+          empty={
+            query
+              ? 'No plans match your search.'
+              : 'No pricing plans yet. Bookings cannot be priced.'
+          }
           actions={rows.map(({ plan, draft }) => (
             <RecordActions
               key={plan.id}
@@ -174,20 +196,36 @@ export default async function PricingPage({
               viewHref={`/pricing/${plan.id}`}
               label={`Actions for ${plan.name}`}
               items={[
-                { kind: 'link', label: draft ? 'Edit draft prices' : 'Edit prices', href: draft ? `/pricing/${plan.id}/versions/${draft.id}` : `/pricing/${plan.id}` },
+                {
+                  kind: 'link',
+                  label: draft ? 'Edit draft prices' : 'Edit prices',
+                  href: draft ? `/pricing/${plan.id}/versions/${draft.id}` : `/pricing/${plan.id}`,
+                },
                 {
                   kind: 'form',
                   label: plan.is_active ? 'Deactivate plan' : 'Activate plan',
                   action: updatePricingPlanAction,
-                  fields: { plan_id: plan.id, name: plan.name, description: plan.description ?? '', is_active: String(!plan.is_active) },
-                  ...(plan.is_active ? { confirm: 'Bookings this plan covers can no longer be priced until another plan applies.', danger: true } : {}),
+                  fields: {
+                    plan_id: plan.id,
+                    name: plan.name,
+                    description: plan.description ?? '',
+                    is_active: String(!plan.is_active),
+                  },
+                  ...(plan.is_active
+                    ? {
+                        confirm:
+                          'Bookings this plan covers can no longer be priced until another plan applies.',
+                        danger: true,
+                      }
+                    : {}),
                 },
                 {
                   kind: 'form',
                   label: 'Delete plan',
                   action: deletePricingPlanAction,
                   fields: { plan_id: plan.id },
-                  confirm: 'Plans that have priced quotes are kept for the record; deactivate those instead.',
+                  confirm:
+                    'Plans that have priced quotes are kept for the record; deactivate those instead.',
                   danger: true,
                 },
               ]}
@@ -219,11 +257,13 @@ export default async function PricingPage({
             rates && active ? (
               <div key="rates">
                 <div className="nowrap">
-                  {formatMoney(rates.base_fare, active.currency_code)} base · {formatMoney(rates.per_km_rate, active.currency_code)}/km ·{' '}
+                  {formatMoney(rates.base_fare, active.currency_code)} base ·{' '}
+                  {formatMoney(rates.per_km_rate, active.currency_code)}/km ·{' '}
                   {formatMoney(rates.per_min_rate, active.currency_code)}/min
                 </div>
                 <div className="small muted">
-                  Minimum {formatMoney(rates.minimum_charge, active.currency_code)} · VAT {Number(rates.vat_rate ?? 0) * 100}%
+                  Minimum {formatMoney(rates.minimum_charge, active.currency_code)} · VAT{' '}
+                  {Number(rates.vat_rate ?? 0) * 100}%
                 </div>
               </div>
             ) : (
@@ -235,7 +275,9 @@ export default async function PricingPage({
                   v{scheduled.version_number} from {formatDate(scheduled.effective_from)}
                 </span>
               ) : null}
-              {draft ? <span className="badge badge-amber">Draft v{draft.version_number}</span> : null}
+              {draft ? (
+                <span className="badge badge-amber">Draft v{draft.version_number}</span>
+              ) : null}
               {!scheduled && !draft ? <span className="muted">—</span> : null}
             </div>,
             <StatusBadge key="status" value={plan.is_active ? 'active' : 'disabled'} />,
@@ -246,8 +288,13 @@ export default async function PricingPage({
       <div className="card" style={{ marginTop: 16 }}>
         <div className="card-pad" style={{ paddingBottom: 0 }}>
           <h2 className="card-title">Regulated tariffs</h2>
-          <div className="inline" style={{ justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: 8 }}>
-            <p className="card-sub">Legal fare bands (e.g. LATRA). A plan version linked to a tariff is capped by it.</p>
+          <div
+            className="inline"
+            style={{ justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: 8 }}
+          >
+            <p className="card-sub">
+              Legal fare bands (e.g. LATRA). A plan version linked to a tariff is capped by it.
+            </p>
             {canEditTariffs ? (
               <Link className="btn btn-primary btn-sm" href="/data/regulated_tariffs/new">
                 Add tariff
@@ -258,7 +305,12 @@ export default async function PricingPage({
         <DataTable
           columns={['Tariff', 'Regulator', 'Structure', 'Vehicle type', 'Effective', 'Status']}
           actions={((tariffs ?? []) as unknown as TariffRow[]).map((tariff) => (
-            <RecordActions key={tariff.id} table="regulated_tariffs" id={tariff.id} label={`Actions for ${tariff.name}`} />
+            <RecordActions
+              key={tariff.id}
+              table="regulated_tariffs"
+              id={tariff.id}
+              label={`Actions for ${tariff.name}`}
+            />
           ))}
           empty="No regulated tariffs yet. Add one when a regulator publishes fare bands."
           rows={((tariffs ?? []) as unknown as TariffRow[]).map((tariff) => [

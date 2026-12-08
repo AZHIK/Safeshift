@@ -13,7 +13,11 @@ import { updateRecordAction } from '../../../actions';
 
 export const dynamic = 'force-dynamic';
 
-export default async function EditRecordPage({ params }: { params: Promise<{ table: string; key: string }> }) {
+export default async function EditRecordPage({
+  params,
+}: {
+  params: Promise<{ table: string; key: string }>;
+}) {
   const { table, key: token } = await params;
   const key = decodeKey(token);
   if (!isTableName(table) || !key) notFound();
@@ -38,8 +42,15 @@ export default async function EditRecordPage({ params }: { params: Promise<{ tab
 
   return (
     <>
-      <PageHeader title={`Edit ${titleize(table)} record`} description={(key.id && names[key.id]) || Object.values(key).join(' · ')}
-        actions={<Link className="btn" href={back}>Cancel</Link>} />
+      <PageHeader
+        title={`Edit ${titleize(table)} record`}
+        description={(key.id && names[key.id]) || Object.values(key).join(' · ')}
+        actions={
+          <Link className="btn" href={back}>
+            Cancel
+          </Link>
+        }
+      />
       {row.error ? <div className="notice notice-error">{row.error.message}</div> : null}
       {block ? (
         <div className="notice notice-error">{block}</div>
@@ -48,10 +59,20 @@ export default async function EditRecordPage({ params }: { params: Promise<{ tab
           <input type="hidden" name="table" value={table} />
           <input type="hidden" name="key" value={token} />
           <ReturnToField />
-          <RecordFields columns={columns} values={values} mode="edit" table={table} references={references} />
+          <RecordFields
+            columns={columns}
+            values={values}
+            mode="edit"
+            table={table}
+            references={references}
+          />
           <div className="inline" style={{ gap: 8 }}>
-            <button className="btn btn-primary" type="submit">Save changes</button>
-            <Link className="btn" href={back}>Cancel</Link>
+            <button className="btn btn-primary" type="submit">
+              Save changes
+            </button>
+            <Link className="btn" href={back}>
+              Cancel
+            </Link>
           </div>
         </form>
       )}

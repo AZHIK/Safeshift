@@ -129,74 +129,77 @@ Deno.test('quote-calculate uses a fresh distance cache hit without a provider cl
   assertEquals(captured.args?.p_duration_min, 20);
 });
 
-Deno.test('quote-calculate prices every leg of a multi-stop route and resolves a promo code', async () => {
-  const captured: { args: Record<string, unknown> | null; promoFilter: unknown } = {
-    args: null,
-    promoFilter: null,
-  };
-  const legs: string[] = [];
-  const client = createSupabaseMock({
-    rpc(name, args) {
-      if (name === 'quote_calculate_and_persist') {
-        captured.args = args;
-        return { data: '44444444-4444-4444-8444-444444444444', error: null };
-      }
-      return { data: null, error: null };
-    },
-    tables: {
-      promo_codes: {
-        select: (context) => {
-          captured.promoFilter = context.filters;
-          return { data: { id: '55555555-5555-4555-8555-555555555555' }, error: null };
+Deno.test(
+  'quote-calculate prices every leg of a multi-stop route and resolves a promo code',
+  async () => {
+    const captured: { args: Record<string, unknown> | null; promoFilter: unknown } = {
+      args: null,
+      promoFilter: null,
+    };
+    const legs: string[] = [];
+    const client = createSupabaseMock({
+      rpc(name, args) {
+        if (name === 'quote_calculate_and_persist') {
+          captured.args = args;
+          return { data: '44444444-4444-4444-8444-444444444444', error: null };
+        }
+        return { data: null, error: null };
+      },
+      tables: {
+        promo_codes: {
+          select: (context) => {
+            captured.promoFilter = context.filters;
+            return { data: { id: '55555555-5555-4555-8555-555555555555' }, error: null };
+          },
+        },
+        quotes: {
+          select: () => ({
+            data: { pricing_breakdown_snapshot: {}, expires_at: '2026-10-29T00:00:00.000Z' },
+            error: null,
+          }),
         },
       },
-      quotes: {
-        select: () => ({
-          data: { pricing_breakdown_snapshot: {}, expires_at: '2026-10-29T00:00:00.000Z' },
-          error: null,
-        }),
-      },
-    },
-  });
+    });
 
-  const handler = createHandler('quote-calculate', (req, ctx) =>
-    handle(req, ctx, {
-      auth: fakeAuthDeps(),
-      service: client,
-      userClient: () => client,
-      mapsDistance: async (origin, destination) => {
-        legs.push(`${origin.lat}->${destination.lat}`);
-        return { distance_km: 2.5, duration_min: 7 };
-      },
-    }),
-  );
+    const handler = createHandler('quote-calculate', (req, ctx) =>
+      handle(req, ctx, {
+        auth: fakeAuthDeps(),
+        service: client,
+        userClient: () => client,
+        mapsDistance: async (origin, destination) => {
+          legs.push(`${origin.lat}->${destination.lat}`);
+          return { distance_km: 2.5, duration_min: 7 };
+        },
+      }),
+    );
 
-  const response = await handler(
-    jsonRequest('http://localhost/functions/v1/quote-calculate', {
-      body: {
-        pickup: { lat: -6.79, lng: 39.2, address: 'Kariakoo' },
-        destination: { lat: -6.74, lng: 39.27, address: 'Mbezi Beach' },
-        stops: [
-          { lat: -6.78, lng: 39.21, address: 'Upanga' },
-          { lat: -6.77, lng: 39.24, address: 'Msasani' },
-        ],
-        vehicle_type_id: vehicleTypeId,
-        loading_help: true,
-        promo_code: ' welcome10 ',
-      },
-    }),
-  );
+    const response = await handler(
+      jsonRequest('http://localhost/functions/v1/quote-calculate', {
+        body: {
+          pickup: { lat: -6.79, lng: 39.2, address: 'Kariakoo' },
+          destination: { lat: -6.74, lng: 39.27, address: 'Mbezi Beach' },
+          stops: [
+            { lat: -6.78, lng: 39.21, address: 'Upanga' },
+            { lat: -6.77, lng: 39.24, address: 'Msasani' },
+          ],
+          vehicle_type_id: vehicleTypeId,
+          loading_help: true,
+          promo_code: ' welcome10 ',
+        },
+      }),
+    );
 
-  assertEquals(response.status, 201);
-  assertEquals(legs, ['-6.79->-6.78', '-6.78->-6.77', '-6.77->-6.74']);
-  assertEquals(captured.args?.p_distance_km, 7.5);
-  assertEquals(captured.args?.p_duration_min, 21);
-  assertEquals(captured.args?.p_stop_count, 4);
-  assertEquals(captured.args?.p_loading_help, true);
-  assertEquals(captured.args?.p_unloading_help, false);
-  assertEquals(captured.args?.p_promo_code_id, '55555555-5555-4555-8555-555555555555');
-  assertEquals((captured.args?.p_waypoints as unknown[]).length, 2);
-});
+    assertEquals(response.status, 201);
+    assertEquals(legs, ['-6.79->-6.78', '-6.78->-6.77', '-6.77->-6.74']);
+    assertEquals(captured.args?.p_distance_km, 7.5);
+    assertEquals(captured.args?.p_duration_min, 21);
+    assertEquals(captured.args?.p_stop_count, 4);
+    assertEquals(captured.args?.p_loading_help, true);
+    assertEquals(captured.args?.p_unloading_help, false);
+    assertEquals(captured.args?.p_promo_code_id, '55555555-5555-4555-8555-555555555555');
+    assertEquals((captured.args?.p_waypoints as unknown[]).length, 2);
+  },
+);
 
 Deno.test('quote-calculate rejects an unknown promo code', async () => {
   const client = createSupabaseMock({

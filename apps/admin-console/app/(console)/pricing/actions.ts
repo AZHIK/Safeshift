@@ -30,7 +30,8 @@ function money(formData: FormData, name: string): number {
 }
 
 const planPath = (planId: string) => `/pricing/${planId}`;
-const versionPath = (planId: string, versionId: string) => `/pricing/${planId}/versions/${versionId}`;
+const versionPath = (planId: string, versionId: string) =>
+  `/pricing/${planId}/versions/${versionId}`;
 
 // ---------------------------------------------------------------------------
 // Plans
@@ -46,7 +47,11 @@ export async function createPricingPlanAction(formData: FormData) {
   const code = field(formData, 'code').toLowerCase();
   const name = field(formData, 'name');
   if (!CODE_RE.test(code)) {
-    go(back, 'error', 'Code must be lowercase letters and digits separated by hyphens, e.g. dar-pickup.');
+    go(
+      back,
+      'error',
+      'Code must be lowercase letters and digits separated by hyphens, e.g. dar-pickup.',
+    );
   }
   if (!name) go(back, 'error', 'Name is required.');
 
@@ -161,7 +166,10 @@ export async function createDraftAction(formData: FormData) {
 export type SaveDraftResult = { ok: true } | { ok: false; errors: string[] };
 
 /** Saves the whole draft. Returns errors instead of redirecting so edits survive. */
-export async function saveDraftAction(versionId: string, draft: PricingDraft): Promise<SaveDraftResult> {
+export async function saveDraftAction(
+  versionId: string,
+  draft: PricingDraft,
+): Promise<SaveDraftResult> {
   await requireArea('pricing');
   if (!UUID_RE.test(versionId)) return { ok: false, errors: ['Invalid version.'] };
 
@@ -205,7 +213,9 @@ export async function publishDraftAction(formData: FormData) {
   go(
     planPath(planId),
     'ok',
-    effectiveFrom ? 'Version scheduled. The current version applies until it starts.' : 'Version published.',
+    effectiveFrom
+      ? 'Version scheduled. The current version applies until it starts.'
+      : 'Version published.',
   );
 }
 
@@ -238,11 +248,13 @@ export type PreviewInput = {
 };
 
 export type PreviewResult =
-  | { ok: true; quote: Record<string, unknown> }
-  | { ok: false; error: string };
+  { ok: true; quote: Record<string, unknown> } | { ok: false; error: string };
 
 /** Prices a trip against a saved version (drafts included). */
-export async function previewQuoteAction(versionId: string, input: PreviewInput): Promise<PreviewResult> {
+export async function previewQuoteAction(
+  versionId: string,
+  input: PreviewInput,
+): Promise<PreviewResult> {
   await requireArea('pricing');
   if (!UUID_RE.test(versionId)) return { ok: false, error: 'Invalid version.' };
   const numbers = [input.distance_km, input.duration_min, input.weight_kg, input.volume_m3];

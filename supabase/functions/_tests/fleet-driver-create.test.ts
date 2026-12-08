@@ -19,11 +19,13 @@ type Calls = {
   phoneLookup: unknown;
 };
 
-function setup(options: {
-  allowed?: boolean;
-  tables?: Record<string, TableMock>;
-  memberError?: boolean;
-} = {}) {
+function setup(
+  options: {
+    allowed?: boolean;
+    tables?: Record<string, TableMock>;
+    memberError?: boolean;
+  } = {},
+) {
   const calls: Calls = {
     created: [],
     deleted: [],
@@ -37,6 +39,12 @@ function setup(options: {
       fleets: {
         select: () => ({
           data: { id: FLEET, country_id: COUNTRY, primary_city_id: CITY, is_active: true },
+          error: null,
+        }),
+      },
+      cities: {
+        select: () => ({
+          data: { id: CITY, country_id: COUNTRY, is_active: true },
           error: null,
         }),
       },
@@ -70,7 +78,7 @@ function setup(options: {
   });
   const caller = createSupabaseMock({
     rpc: (name) => ({
-      data: name === 'fleet_can_manage' ? options.allowed ?? true : null,
+      data: name === 'fleet_can_manage' ? (options.allowed ?? true) : null,
       error: null,
     }),
   });
@@ -89,7 +97,8 @@ function setup(options: {
       service,
       caller: () => caller,
       accounts,
-    }));
+    }),
+  );
   return { calls, handler };
 }
 
@@ -97,28 +106,32 @@ const body = {
   fleet_id: FLEET,
   full_name: 'Juma Dereva',
   phone: '+255712345678',
+  home_city_id: CITY,
   licence_number: 'DL-1',
   licence_expiry: '2031-06-30',
 };
 const request = (b: Record<string, unknown>) =>
   jsonRequest('http://localhost/functions/v1/fleet-driver-create', { body: b });
 
-Deno.test('fleet-driver-create makes the driver account, driver record and membership', async () => {
-  const { calls, handler } = setup();
-  const response = await handler(request(body));
-  const json = await response.json();
-  assertEquals(response.status, 201);
-  assertEquals(json.data.driver_id, DRIVER);
-  assertEquals(calls.created, ['+255712345678']);
-  assertEquals(calls.phoneLookup, ['+255712345678', '255712345678']);
-  assertEquals(calls.profile?.primary_role, 'driver');
-  assertEquals(calls.profile?.default_country_id, COUNTRY);
-  assertEquals(calls.driver?.current_fleet_id, FLEET);
-  assertEquals(calls.driver?.home_city_id, CITY);
-  assertEquals(calls.driver?.verification_status, 'pending');
-  assertEquals(calls.member, { fleet_id: FLEET, driver_id: DRIVER, role: 'driver' });
-  assertEquals(calls.deleted, []);
-});
+Deno.test(
+  'fleet-driver-create makes the driver account, driver record and membership',
+  async () => {
+    const { calls, handler } = setup();
+    const response = await handler(request(body));
+    const json = await response.json();
+    assertEquals(response.status, 201);
+    assertEquals(json.data.driver_id, DRIVER);
+    assertEquals(calls.created, ['+255712345678']);
+    assertEquals(calls.phoneLookup, ['+255712345678', '255712345678']);
+    assertEquals(calls.profile?.primary_role, 'driver');
+    assertEquals(calls.profile?.default_country_id, COUNTRY);
+    assertEquals(calls.driver?.current_fleet_id, FLEET);
+    assertEquals(calls.driver?.home_city_id, CITY);
+    assertEquals(calls.driver?.verification_status, 'pending');
+    assertEquals(calls.member, { fleet_id: FLEET, driver_id: DRIVER, role: 'driver' });
+    assertEquals(calls.deleted, []);
+  },
+);
 
 Deno.test('fleet-driver-create refuses someone who cannot manage the fleet', async () => {
   const { calls, handler } = setup({ allowed: false });
@@ -136,12 +149,15 @@ Deno.test('fleet-driver-create never takes over an existing account', async () =
   assertEquals(calls.created, []);
 });
 
-Deno.test('fleet-driver-create deletes the account when the membership cannot be written', async () => {
-  const { calls, handler } = setup({ memberError: true });
-  const response = await handler(request(body));
-  assertEquals(response.status >= 400, true);
-  assertEquals(calls.deleted, [DRIVER]);
-});
+Deno.test(
+  'fleet-driver-create deletes the account when the membership cannot be written',
+  async () => {
+    const { calls, handler } = setup({ memberError: true });
+    const response = await handler(request(body));
+    assertEquals(response.status >= 400, true);
+    assertEquals(calls.deleted, [DRIVER]);
+  },
+);
 
 Deno.test('fleet-driver-create requires the licence, as the driver app does', async () => {
   const { calls, handler } = setup();

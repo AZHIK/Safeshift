@@ -13,6 +13,7 @@ Calculates a priced quote through the Phase 4 `quote_calculate_and_persist` RPC.
     `promo_code_id` is still accepted.
 
   Client distance and duration values are ignored.
+
 - **Secrets:** Google Maps key in Vault and the Supabase service-role key.
 - **Response:** `201` with `{ quote_id, breakdown, expires_at }`.
 

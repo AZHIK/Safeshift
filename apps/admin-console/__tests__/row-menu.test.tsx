@@ -19,7 +19,10 @@ describe('RowMenu', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(button);
     const menu = screen.getByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: 'View details' })).toHaveAttribute('href', '/users/1');
+    expect(within(menu).getByRole('menuitem', { name: 'View details' })).toHaveAttribute(
+      'href',
+      '/users/1',
+    );
     expect(within(menu).getByText('Money records are append-only.')).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
@@ -29,7 +32,17 @@ describe('RowMenu', () => {
     const action = vi.fn();
     render(
       <RowMenu
-        items={[{ kind: 'form', label: 'Delete account', action, fields: { profile_id: 'p1' }, reason: 'Reason', confirm: 'This cannot be undone.', danger: true }]}
+        items={[
+          {
+            kind: 'form',
+            label: 'Delete account',
+            action,
+            fields: { profile_id: 'p1' },
+            reason: 'Reason',
+            confirm: 'This cannot be undone.',
+            danger: true,
+          },
+        ]}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
@@ -59,7 +72,10 @@ describe('DataTable actions', () => {
       <DataTable
         columns={['Name']}
         rows={[['A'], ['B']]}
-        actions={[<RowMenu key="a" label="Actions for A" items={[]} />, <RowMenu key="b" label="Actions for B" items={[]} />]}
+        actions={[
+          <RowMenu key="a" label="Actions for A" items={[]} />,
+          <RowMenu key="b" label="Actions for B" items={[]} />,
+        ]}
       />,
     );
     expect(screen.getAllByRole('columnheader')).toHaveLength(2);

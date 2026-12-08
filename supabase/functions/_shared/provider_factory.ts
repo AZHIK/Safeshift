@@ -40,7 +40,8 @@ export async function flutterwaveClient(
   }
   return new FlutterwaveClient({
     secretKey,
-    secretHash: (await readOptionalSecret('FLUTTERWAVE_WEBHOOK_SECRET')) ??
+    secretHash:
+      (await readOptionalSecret('FLUTTERWAVE_WEBHOOK_SECRET')) ??
       (await readOptionalSecret('FLUTTERWAVE_SECRET_HASH')) ??
       undefined,
     baseUrl: Deno.env.get('FLUTTERWAVE_BASE_URL') ?? undefined,
@@ -103,10 +104,7 @@ export async function mesejiClient(
   });
 }
 
-export async function brevoClient(
-  requestId?: string,
-  fetchImpl?: FetchLike,
-): Promise<BrevoClient> {
+export async function brevoClient(requestId?: string, fetchImpl?: FetchLike): Promise<BrevoClient> {
   const apiKey = await readOptionalSecret('BREVO_API_KEY');
   if (!apiKey) {
     throw new ProviderUnavailableError('brevo', 'Brevo API key is not configured');
@@ -139,7 +137,8 @@ export async function googleMapsClient(
   // Prefer a dedicated server key. GOOGLE_MAPS_API_KEY is shared with the
   // mobile clients and may be restricted to an Android bundle id, which the
   // Routes API calls from the Edge Function would then be rejected by.
-  const apiKey = (await readOptionalSecret('GOOGLE_MAPS_SERVER_API_KEY')) ??
+  const apiKey =
+    (await readOptionalSecret('GOOGLE_MAPS_SERVER_API_KEY')) ??
     (await readOptionalSecret('GOOGLE_MAPS_API_KEY'));
   if (!apiKey) {
     throw new ProviderUnavailableError('google_maps', 'Google Maps API key is not configured');

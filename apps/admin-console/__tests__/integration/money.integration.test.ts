@@ -22,16 +22,28 @@ type Config = { url: string; anonKey: string; admin: Account; user: Account };
 
 const configPath = process.env.SAFESHIFT_IT_CONFIG;
 const config: Config | null =
-  configPath && existsSync(configPath) ? (JSON.parse(readFileSync(configPath, 'utf8')) as Config) : null;
+  configPath && existsSync(configPath)
+    ? (JSON.parse(readFileSync(configPath, 'utf8')) as Config)
+    : null;
 
 async function signIn(account: Account): Promise<SupabaseClient> {
-  const client = createClient(config!.url, config!.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { error } = await client.auth.signInWithPassword({ email: account.email, password: account.password });
+  const client = createClient(config!.url, config!.anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await client.auth.signInWithPassword({
+    email: account.email,
+    password: account.password,
+  });
   if (error) throw new Error(`sign-in failed for ${account.email}: ${error.message}`);
   return client;
 }
 
-async function call(client: SupabaseClient, fn: string, body: Record<string, unknown>, key?: string) {
+async function call(
+  client: SupabaseClient,
+  fn: string,
+  body: Record<string, unknown>,
+  key?: string,
+) {
   const { error } = await client.functions.invoke(fn, {
     body,
     headers: key ? { 'x-idempotency-key': key } : {},
@@ -51,7 +63,12 @@ describe.skipIf(!config)('deployed money functions', () => {
   }, 30_000);
 
   it('payment-refund: admin reaches the payment lookup; non-admin is refused', async () => {
-    const body = { payment_id: randomUUID(), amount: 1000, reason: 'integration check', refund_type: 'partial' };
+    const body = {
+      payment_id: randomUUID(),
+      amount: 1000,
+      reason: 'integration check',
+      refund_type: 'partial',
+    };
     expect(await call(admin, 'payment-refund', body, `it-${randomUUID()}`)).toEqual({
       status: 404,
       message: 'Payment not found',
@@ -61,7 +78,12 @@ describe.skipIf(!config)('deployed money functions', () => {
   }, 30_000);
 
   it('payment-refund requires an idempotency key', async () => {
-    const body = { payment_id: randomUUID(), amount: 1000, reason: 'integration check', refund_type: 'partial' };
+    const body = {
+      payment_id: randomUUID(),
+      amount: 1000,
+      reason: 'integration check',
+      refund_type: 'partial',
+    };
     expect(await call(admin, 'payment-refund', body)).toEqual({
       status: 422,
       message: 'X-Idempotency-Key header is required',

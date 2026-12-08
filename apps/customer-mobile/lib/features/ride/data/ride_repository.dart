@@ -188,6 +188,23 @@ class CustomerJobSnapshot {
   }
 }
 
+/// Result returned by the trusted payment initiation Edge Function. Provider
+/// names are shown only for support diagnostics; customers select a payment
+/// rail, not a gateway.
+class PaymentInitiation {
+  const PaymentInitiation({
+    required this.paymentId,
+    required this.providerCode,
+    required this.orderReference,
+    required this.status,
+  });
+
+  final String paymentId;
+  final String providerCode;
+  final String orderReference;
+  final String status;
+}
+
 /// How available a vehicle type is near the pickup point.
 enum VehicleAvailabilityStatus {
   /// A free driver is close; booking now should match quickly.
@@ -559,6 +576,47 @@ class RideRepository {
     return _client.rpc<void>(
       'job_confirm_delivery',
       params: <String, dynamic>{'p_job_id': jobId},
+    );
+  }
+
+  /// Requests a mobile-money collection after delivery. The Edge Function
+  /// derives the active country provider, validates job ownership/state and
+  /// uses the supplied idempotency key so a retry cannot create a second
+  /// collection request.
+  Future<PaymentInitiation> initiatePayment({
+    required String jobId,
+    required String phone,
+    required String idempotencyKey,
+  }) async {
+    final response = await _client.functions.invoke(
+      ApiConfig.paymentInitiate,
+      body: <String, dynamic>{'job_id': jobId, 'phone': phone},
+      headers: <String, String>{'X-Idempotency-Key': idempotencyKey},
+    );
+    final envelope = response.data;
+    if (envelope is! Map || envelope['data'] is! Map) {
+      throw const FormatException(
+        'Payment service returned an invalid response.',
+      );
+    }
+    final result = (envelope['data'] as Map).cast<String, dynamic>();
+    final paymentId = result['payment_id'] as String?;
+    final providerCode = result['provider_code'] as String?;
+    final orderReference = result['order_reference'] as String?;
+    final status = result['status'] as String?;
+    if (paymentId == null ||
+        providerCode == null ||
+        orderReference == null ||
+        status == null) {
+      throw const FormatException(
+        'Payment service returned an incomplete response.',
+      );
+    }
+    return PaymentInitiation(
+      paymentId: paymentId,
+      providerCode: providerCode,
+      orderReference: orderReference,
+      status: status,
     );
   }
 

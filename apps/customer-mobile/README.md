@@ -13,8 +13,10 @@ The app is connected to Supabase through `supabase_flutter` and Riverpod:
 phone OTP auth, quote and job creation, dispatch matching, live tracking,
 delivery codes, history, storage uploads, push-token registration, and
 `safeshift://` / `https://safeshift.app` deep links. Hive provides cache-first
-offline rendering. Payment method selection remains a mock UI (no live charge);
-all other app data is loaded from the database.
+offline rendering. The customer chooses cash or a mobile-money rail at booking;
+after delivery, a mobile-money choice starts the server-owned payment prompt.
+It only works when a verified payment provider is configured in the target
+Supabase environment.
 
 ## Stack
 
@@ -64,4 +66,5 @@ builds, IDE launches and the Android SHA-1 setup Google sign-in needs, see
 
 Clean-architecture features under `lib/features/` (auth, home, ride, tracking,
 history, profile) and shared primitives under `lib/core/`. Payment method
-selection UI uses `lib/shared/mock/mock_payment_methods.dart` (mock UI only).
+selection UI uses `lib/shared/payments/payment_methods.dart`; provider selection
+and money movement remain server-owned.

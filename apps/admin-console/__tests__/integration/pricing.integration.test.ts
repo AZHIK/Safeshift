@@ -15,20 +15,30 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { EMPTY_BASE_RATES, toSavePayload, validateDraft, type PricingDraft } from '@/lib/pricing/draft';
+import {
+  EMPTY_BASE_RATES,
+  toSavePayload,
+  validateDraft,
+  type PricingDraft,
+} from '@/lib/pricing/draft';
 
 type Account = { id: string; email: string; password: string };
 type Config = { url: string; anonKey: string; admin: Account; user: Account };
 
 const configPath = process.env.SAFESHIFT_IT_CONFIG;
 const config: Config | null =
-  configPath && existsSync(configPath) ? (JSON.parse(readFileSync(configPath, 'utf8')) as Config) : null;
+  configPath && existsSync(configPath)
+    ? (JSON.parse(readFileSync(configPath, 'utf8')) as Config)
+    : null;
 
 async function signIn(account: Account): Promise<SupabaseClient> {
   const client = createClient(config!.url, config!.anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { error } = await client.auth.signInWithPassword({ email: account.email, password: account.password });
+  const { error } = await client.auth.signInWithPassword({
+    email: account.email,
+    password: account.password,
+  });
   if (error) throw new Error(`sign-in failed for ${account.email}: ${error.message}`);
   return client;
 }
@@ -88,7 +98,10 @@ describe.skipIf(!config)('pricing editor against Supabase', () => {
     ) as string;
 
     const versionsAfterCreate = must(
-      await admin.from('pricing_plan_versions').select('id, version_number, published_at').eq('pricing_plan_id', planId),
+      await admin
+        .from('pricing_plan_versions')
+        .select('id, version_number, published_at')
+        .eq('pricing_plan_id', planId),
       'load versions',
     ) as { id: string; version_number: number; published_at: string | null }[];
     expect(versionsAfterCreate).toHaveLength(1);
@@ -103,16 +116,27 @@ describe.skipIf(!config)('pricing editor against Supabase', () => {
     expect(blocked.error?.message).toMatch(/is published and cannot be changed/);
 
     // Draft, save everything, preview the draft.
-    const v2 = must(await admin.rpc('admin_create_pricing_draft', { p_plan_id: planId }), 'create draft') as string;
+    const v2 = must(
+      await admin.rpc('admin_create_pricing_draft', { p_plan_id: planId }),
+      'create draft',
+    ) as string;
     const draft: PricingDraft = {
       notes: 'Integration test',
       regulated_tariff_id: null,
-      base_rates: { ...EMPTY_BASE_RATES, base_fare: 2000, per_km_rate: 600, per_min_rate: 40, loading_fee: 1500 },
+      base_rates: {
+        ...EMPTY_BASE_RATES,
+        base_fare: 2000,
+        per_km_rate: 600,
+        per_min_rate: 40,
+        loading_fee: 1500,
+      },
       distance_tiers: [
         { min_km: 0, max_km: 10, per_km_rate: 700 },
         { min_km: 10, max_km: null, per_km_rate: 500 },
       ],
-      weight_tiers: [{ min_kg: 500, max_kg: null, surcharge_type: 'flat_fee', surcharge_value: 5000 }],
+      weight_tiers: [
+        { min_kg: 500, max_kg: null, surcharge_type: 'flat_fee', surcharge_value: 5000 },
+      ],
       volume_tiers: [],
       cargo_surcharges: [],
       equipment_surcharges: [],
@@ -122,7 +146,13 @@ describe.skipIf(!config)('pricing editor against Supabase', () => {
       vehicle_type_ids: [],
     };
     expect(validateDraft(draft)).toEqual([]);
-    must(await admin.rpc('admin_save_pricing_draft', { p_version_id: v2, p_draft: toSavePayload(draft) }), 'save draft');
+    must(
+      await admin.rpc('admin_save_pricing_draft', {
+        p_version_id: v2,
+        p_draft: toSavePayload(draft),
+      }),
+      'save draft',
+    );
 
     const preview = must(
       await admin.rpc('quote_preview', {
@@ -144,20 +174,33 @@ describe.skipIf(!config)('pricing editor against Supabase', () => {
     expect(Number(preview.time_charge)).toBe(1200);
 
     // Publish now: version 2 becomes active and supersedes version 1.
-    must(await admin.rpc('admin_publish_pricing_draft', { p_version_id: v2, p_effective_from: null }), 'publish');
+    must(
+      await admin.rpc('admin_publish_pricing_draft', { p_version_id: v2, p_effective_from: null }),
+      'publish',
+    );
     const active = must(
-      await admin.rpc('active_pricing_plan_version', { p_pricing_plan_id: planId, p_at_time: new Date().toISOString() }),
+      await admin.rpc('active_pricing_plan_version', {
+        p_pricing_plan_id: planId,
+        p_at_time: new Date().toISOString(),
+      }),
       'active version',
     );
     expect(active).toBe(v2);
 
     // Roll back: draft from version 1 carries its rates, then discard it.
     const v3 = must(
-      await admin.rpc('admin_create_pricing_draft', { p_plan_id: planId, p_source_version_id: v1.id }),
+      await admin.rpc('admin_create_pricing_draft', {
+        p_plan_id: planId,
+        p_source_version_id: v1.id,
+      }),
       'rollback draft',
     ) as string;
     const rates = must(
-      await admin.from('pricing_plan_base_rates').select('base_fare').eq('pricing_plan_version_id', v3).single(),
+      await admin
+        .from('pricing_plan_base_rates')
+        .select('base_fare')
+        .eq('pricing_plan_version_id', v3)
+        .single(),
       'rollback rates',
     ) as { base_fare: number };
     expect(Number(rates.base_fare)).toBe(1000);

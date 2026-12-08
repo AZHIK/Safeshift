@@ -16,7 +16,14 @@ const col = (column_name: string, over: Partial<RecordColumn> = {}): RecordColum
 
 describe('system-filled columns', () => {
   it('leaves out event times, who-did-it, generated keys and what the database reports', () => {
-    for (const name of ['created_at', 'updated_at', 'verified_at', 'completed_at', 'created_by', 'verified_by']) {
+    for (const name of [
+      'created_at',
+      'updated_at',
+      'verified_at',
+      'completed_at',
+      'created_by',
+      'verified_by',
+    ]) {
       expect(isSystemColumn(col(name))).toBe(true);
     }
     expect(isSystemColumn(col('id', { is_primary_key: true, has_default: true }))).toBe(true);
@@ -25,7 +32,14 @@ describe('system-filled columns', () => {
   });
 
   it('keeps planned times, typed keys and ordinary fields', () => {
-    for (const name of ['starts_at', 'expires_at', 'launched_at', 'scheduled_at', 'name', 'status']) {
+    for (const name of [
+      'starts_at',
+      'expires_at',
+      'launched_at',
+      'scheduled_at',
+      'name',
+      'status',
+    ]) {
       expect(isSystemColumn(col(name))).toBe(false);
     }
     expect(isSystemColumn(col('code', { is_primary_key: true }))).toBe(false);
@@ -36,6 +50,8 @@ describe('system-filled columns', () => {
     data.set('f:name', 'Arusha');
     data.set('f:created_at', '2000-01-01');
     data.set('f:verified_by', 'someone');
-    expect(parseRecordForm([col('name'), col('created_at'), col('verified_by')], data, 'create')).toEqual({ name: 'Arusha' });
+    expect(
+      parseRecordForm([col('name'), col('created_at'), col('verified_by')], data, 'create'),
+    ).toEqual({ name: 'Arusha' });
   });
 });

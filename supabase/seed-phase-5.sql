@@ -22,7 +22,7 @@ begin;
 -- ---------------------------------------------------------------------------
 insert into public.payment_providers (
   id, country_id, code, name, provider_type, webhook_secret_reference,
-  supports_refunds, supports_partial_refunds, supports_payouts, config, is_active
+  supports_refunds, supports_partial_refunds, supports_payouts, config, is_active, is_default
 ) values
   (
     '5b000000-0000-4000-8000-000000000001',
@@ -30,7 +30,7 @@ insert into public.payment_providers (
     'selcom', 'Selcom', 'mobile_money_aggregator',
     'selcom_webhook_secret', true, true, true,
     '{"settlement":"T+1","methods":["mpesa","tigopesa","airtelmoney","halopesa"]}'::jsonb,
-    true
+    true, false
   ),
   (
     '5b000000-0000-4000-8000-000000000002',
@@ -38,7 +38,15 @@ insert into public.payment_providers (
     'flutterwave', 'Flutterwave', 'card_processor',
     'flutterwave_webhook_secret', true, true, false,
     '{"settlement":"T+2","methods":["card"]}'::jsonb,
-    true
+    true, false
+  ),
+  (
+    '5b000000-0000-4000-8000-000000000003',
+    '33333333-0000-4000-8000-000000000001',
+    'snippe', 'Snippe', 'mobile_money_aggregator',
+    'SNIPPE_WEBHOOK_SECRET', false, false, true,
+    '{"settlement":"confirm with merchant contract","methods":["mpesa","tigopesa","airtelmoney","halopesa"]}'::jsonb,
+    true, true
   );
 
 -- ---------------------------------------------------------------------------
@@ -270,14 +278,7 @@ begin
      'payment', '5f000000-0000-4000-8000-000000000003', 'Goodwill refund for cancelled job J3',
      now() - interval '10 minutes');
 
-  insert into public.fleet_billing_events (
-    fleet_id, job_id, commission_ledger_id, commission_calculated_at,
-    fleet_commission_rate, fleet_commission_amount, currency_code, accrued_at
-  ) values (
-    '0f1e2d3c-4b5a-4968-8776-655443322110',
-    '4f000000-0000-4000-8000-000000000001',
-    v_ledger, v_calc_at, 8.00, round(v_total1 * 0.0800, 2), 'TZS', v_calc_at
-  );
+  -- The commission-ledger trigger creates the matching fleet billing event.
 
   insert into public.payout_batches (
     id, country_id, period_start, period_end, status, total_amount,

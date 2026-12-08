@@ -31,7 +31,17 @@ const SECRETS: Record<string, string> = {
   flutterwave: 'FLUTTERWAVE_SECRET_KEY, FLUTTERWAVE_WEBHOOK_SECRET',
 };
 
-function ChangeButton({ id, change, label, primary }: { id: string; change: string; label: string; primary?: boolean }) {
+function ChangeButton({
+  id,
+  change,
+  label,
+  primary,
+}: {
+  id: string;
+  change: string;
+  label: string;
+  primary?: boolean;
+}) {
   return (
     <form action={setPaymentProviderAction} className="inline">
       <input name="provider_id" type="hidden" value={id} />
@@ -54,7 +64,9 @@ export default async function PaymentProvidersPage({
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('payment_providers')
-    .select('id, code, name, is_active, is_default, supports_refunds, supports_payouts, countries(name)')
+    .select(
+      'id, code, name, is_active, is_default, supports_refunds, supports_payouts, countries(name)',
+    )
     .order('code');
   const providers = (data ?? []) as unknown as Provider[];
 
@@ -76,10 +88,15 @@ export default async function PaymentProvidersPage({
         empty="No payment providers configured."
         rows={providers.map((p) => [
           <span key="n">
-            <strong>{p.name}</strong> {p.is_default ? <StatusBadge label="Default" value="active" /> : null}
+            <strong>{p.name}</strong>{' '}
+            {p.is_default ? <StatusBadge label="Default" value="active" /> : null}
           </span>,
           p.countries?.name ?? '—',
-          <StatusBadge key="s" label={p.is_active ? 'On' : 'Off'} value={p.is_active ? 'active' : 'inactive'} />,
+          <StatusBadge
+            key="s"
+            label={p.is_active ? 'On' : 'Off'}
+            value={p.is_active ? 'active' : 'inactive'}
+          />,
           p.supports_refunds ? 'Automatic' : 'Manual',
           p.supports_payouts ? 'Yes' : 'No',
           <code key="c" style={{ fontSize: 11 }}>
@@ -88,15 +105,21 @@ export default async function PaymentProvidersPage({
         ])}
         actions={providers.map((p) => (
           <div className="inline" key={p.id} style={{ gap: 6 }}>
-            {!p.is_default ? <ChangeButton change="default" id={p.id} label="Make default" primary /> : null}
-            {p.is_active && !p.is_default ? <ChangeButton change="deactivate" id={p.id} label="Turn off" /> : null}
+            {!p.is_default ? (
+              <ChangeButton change="default" id={p.id} label="Make default" primary />
+            ) : null}
+            {p.is_active && !p.is_default ? (
+              <ChangeButton change="deactivate" id={p.id} label="Turn off" />
+            ) : null}
             {!p.is_active ? <ChangeButton change="activate" id={p.id} label="Turn on" /> : null}
           </div>
         ))}
       />
       <p className="muted" style={{ marginTop: 12 }}>
-        Webhook address for each provider: <code>https://&lt;project&gt;.supabase.co/functions/v1/payment-webhook/&lt;code&gt;</code>{' '}
-        (for example <code>…/payment-webhook/clickpesa</code>). ClickPesa needs checksum turned on for its application.
+        Webhook address for each provider:{' '}
+        <code>https://&lt;project&gt;.supabase.co/functions/v1/payment-webhook/&lt;code&gt;</code>{' '}
+        (for example <code>…/payment-webhook/clickpesa</code>). ClickPesa needs checksum turned on
+        for its application.
       </p>
     </>
   );

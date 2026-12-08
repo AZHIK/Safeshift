@@ -41,7 +41,9 @@ type Attention = {
 function lastWeek(): { from: string; to: string } {
   const today = new Date();
   const day = (today.getUTCDay() + 6) % 7; // Monday = 0
-  const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - day - 1));
+  const end = new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - day - 1),
+  );
   const start = new Date(end);
   start.setUTCDate(end.getUTCDate() - 6);
   const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -57,29 +59,40 @@ export default async function PayoutsPage({
   const params = await searchParams;
   const supabase = await createClient();
 
-  const [{ data: batches, error: batchError }, { data: attention }, { data: countries }] = await Promise.all([
-    supabase
-      .from('payout_batches')
-      .select('id, period_start, period_end, status, total_amount, currency_code, driver_count, created_at, countries(name)')
-      .order('period_end', { ascending: false })
-      .limit(50),
-    supabase
-      .from('payouts')
-      .select('id, batch_id, driver_id, net_amount, currency_code, status, hold_reason, failure_reason')
-      .in('status', ['on_hold', 'failed'])
-      .order('updated_at', { ascending: false })
-      .limit(50),
-    supabase.from('countries').select('id, name').eq('is_active', true).order('name'),
-  ]);
+  const [{ data: batches, error: batchError }, { data: attention }, { data: countries }] =
+    await Promise.all([
+      supabase
+        .from('payout_batches')
+        .select(
+          'id, period_start, period_end, status, total_amount, currency_code, driver_count, created_at, countries(name)',
+        )
+        .order('period_end', { ascending: false })
+        .limit(50),
+      supabase
+        .from('payouts')
+        .select(
+          'id, batch_id, driver_id, net_amount, currency_code, status, hold_reason, failure_reason',
+        )
+        .in('status', ['on_hold', 'failed'])
+        .order('updated_at', { ascending: false })
+        .limit(50),
+      supabase.from('countries').select('id, name').eq('is_active', true).order('name'),
+    ]);
 
   const week = lastWeek();
   const needs = (attention ?? []) as Attention[];
 
   return (
     <>
-      <PageHeader records={['payouts', 'transfers']} title="Payouts" description="Driver settlements. Build a batch for a period, review it, then pay." />
+      <PageHeader
+        records={['payouts', 'transfers']}
+        title="Payouts"
+        description="Driver settlements. Build a batch for a period, review it, then pay."
+      />
       <Notice searchParams={params} />
-      {batchError ? <div className="notice notice-error">{friendlyError(batchError.message)}</div> : null}
+      {batchError ? (
+        <div className="notice notice-error">{friendlyError(batchError.message)}</div>
+      ) : null}
 
       <div className="split">
         <div className="section-stack">
@@ -106,7 +119,11 @@ export default async function PayoutsPage({
                     table="payouts"
                     id={p.id}
                     viewHref={p.batch_id ? `/payouts/${p.batch_id}` : undefined}
-                    items={p.driver_id ? [{ kind: 'link', label: 'Open driver', href: `/drivers/${p.driver_id}` }] : []}
+                    items={
+                      p.driver_id
+                        ? [{ kind: 'link', label: 'Open driver', href: `/drivers/${p.driver_id}` }]
+                        : []
+                    }
                   />
                 ))}
               />
@@ -121,11 +138,17 @@ export default async function PayoutsPage({
               columns={['Period', 'Country', 'Status', 'Drivers', 'Total', 'Created']}
               empty="No payout batches yet."
               actions={((batches ?? []) as unknown as Batch[]).map((b) => (
-                <RecordActions key={b.id} table="payout_batches" id={b.id} viewHref={`/payouts/${b.id}`} />
+                <RecordActions
+                  key={b.id}
+                  table="payout_batches"
+                  id={b.id}
+                  viewHref={`/payouts/${b.id}`}
+                />
               ))}
               rows={((batches ?? []) as unknown as Batch[]).map((b) => [
                 <Link key="p" href={`/payouts/${b.id}`} className="nowrap">
-                  {formatDate(b.period_start)} – {formatDate(new Date(new Date(b.period_end).getTime() - 1).toISOString())}
+                  {formatDate(b.period_start)} –{' '}
+                  {formatDate(new Date(new Date(b.period_end).getTime() - 1).toISOString())}
                 </Link>,
                 b.countries?.name ?? '—',
                 <span key="s" className={`badge badge-${tone(b.status)}`}>
@@ -144,39 +167,51 @@ export default async function PayoutsPage({
         <div className="card card-pad">
           <h2 className="card-title">New batch</h2>
           <p className="card-sub">
-            Collects every driver&apos;s net earnings from completed, unrefunded jobs in the period. Each driver and period
-            can only be paid once.
+            Collects every driver&apos;s net earnings from completed, unrefunded jobs in the period.
+            Each driver and period can only be paid once.
           </p>
           <FormDialog
             description="Collects every driver's net earnings from completed, unrefunded jobs in the period."
             title="Build a payout batch"
             trigger="New batch"
           >
-          <form action={createPayoutBatchAction} className="form">
-            <label className="field">
-              Country
-              <select className="input" name="country_id" required>
-                {(countries ?? []).map((c) => (
-                  <option key={String(c.id)} value={String(c.id)}>
-                    {String(c.name)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="form-grid">
+            <form action={createPayoutBatchAction} className="form">
               <label className="field">
-                From
-                <input className="input" type="date" name="period_start" defaultValue={week.from} required />
+                Country
+                <select className="input" name="country_id" required>
+                  {(countries ?? []).map((c) => (
+                    <option key={String(c.id)} value={String(c.id)}>
+                      {String(c.name)}
+                    </option>
+                  ))}
+                </select>
               </label>
-              <label className="field">
-                To (inclusive)
-                <input className="input" type="date" name="period_end" defaultValue={week.to} required />
-              </label>
-            </div>
-            <button className="btn btn-primary" type="submit">
-              Build batch
-            </button>
-          </form>
+              <div className="form-grid">
+                <label className="field">
+                  From
+                  <input
+                    className="input"
+                    type="date"
+                    name="period_start"
+                    defaultValue={week.from}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  To (inclusive)
+                  <input
+                    className="input"
+                    type="date"
+                    name="period_end"
+                    defaultValue={week.to}
+                    required
+                  />
+                </label>
+              </div>
+              <button className="btn btn-primary" type="submit">
+                Build batch
+              </button>
+            </form>
           </FormDialog>
         </div>
       </div>

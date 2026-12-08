@@ -22,6 +22,8 @@ describe('auditEntryItems', () => {
   });
 
   it('omits the actor link for system entries', () => {
-    expect(auditEntryItems({ ...entry, actor_id: null }).some((i) => i.label === 'View actor')).toBe(false);
+    expect(
+      auditEntryItems({ ...entry, actor_id: null }).some((i) => i.label === 'View actor'),
+    ).toBe(false);
   });
 });

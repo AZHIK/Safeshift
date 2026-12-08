@@ -28,7 +28,10 @@ export default async function MfaPage() {
   if (!role) redirect('/login?error=An active console role is required.');
   if (await secondFactorVerified(client)) redirect('/dashboard');
 
-  const [factors, status] = await Promise.all([client.auth.mfa.listFactors(), client.rpc('admin_second_factor_status')]);
+  const [factors, status] = await Promise.all([
+    client.auth.mfa.listFactors(),
+    client.rpc('admin_second_factor_status'),
+  ]);
   const info = (status.data ?? {}) as { email?: string | null; phone?: string | null };
   const authenticators = (factors.data?.totp ?? [])
     .filter((f) => f.status === 'verified')

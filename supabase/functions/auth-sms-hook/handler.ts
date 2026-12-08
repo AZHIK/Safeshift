@@ -80,8 +80,8 @@ async function verify(req: Request, body: string, secret: string, now: number): 
   return signatures
     .split(' ')
     .map((entry) => entry.split(',', 2))
-    .some(([version, signature]) =>
-      version === 'v1' && constantTimeEqual(signature ?? '', expected)
+    .some(
+      ([version, signature]) => version === 'v1' && constantTimeEqual(signature ?? '', expected),
     );
 }
 
@@ -92,9 +92,8 @@ export function otpMessage(otp: string): string {
 export async function handle(req: Request, deps: AuthSmsHookDeps = {}): Promise<Response> {
   if (req.method !== 'POST') return hookError(405, 'Method not allowed');
 
-  const secret = deps.secret !== undefined
-    ? deps.secret
-    : await readOptionalSecret('SEND_SMS_HOOK_SECRET');
+  const secret =
+    deps.secret !== undefined ? deps.secret : await readOptionalSecret('SEND_SMS_HOOK_SECRET');
   if (!secret) return hookError(500, 'SMS hook secret is not configured');
 
   const body = await req.text();

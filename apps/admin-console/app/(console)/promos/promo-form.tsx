@@ -53,9 +53,18 @@ export function PromoFormClient({
 }) {
   const router = useRouter();
   // Choices added from this form with the "+" buttons, shown with the loaded ones.
-  const [added, setAdded] = useState<PromoLookups>({ countries: [], cities: [], vehicleTypes: [], cargoTypes: [], zones: [] });
+  const [added, setAdded] = useState<PromoLookups>({
+    countries: [],
+    cities: [],
+    vehicleTypes: [],
+    cargoTypes: [],
+    zones: [],
+  });
   const lookups = useMemo(() => {
-    const merge = <T extends Option>(base: T[], extra: T[]) => [...base, ...extra.filter((e) => !base.some((b) => b.id === e.id))];
+    const merge = <T extends Option>(base: T[], extra: T[]) => [
+      ...base,
+      ...extra.filter((e) => !base.some((b) => b.id === e.id)),
+    ];
     return {
       countries: merge(loaded.countries, added.countries),
       cities: merge(loaded.cities, added.cities),
@@ -77,11 +86,17 @@ export function PromoFormClient({
     setForm((f) => ({ ...f, ...patch }));
   };
   const cities = lookups.cities.filter((c) => !form.country_id || c.country_id === form.country_id);
-  const isPercent = form.discount_type === 'percentage' || form.discount_type === 'capped_percentage';
+  const isPercent =
+    form.discount_type === 'percentage' || form.discount_type === 'capped_percentage';
 
-  function toggle(key: 'applicable_vehicle_type_ids' | 'applicable_city_ids' | 'applicable_cargo_type_ids', id: string) {
+  function toggle(
+    key: 'applicable_vehicle_type_ids' | 'applicable_city_ids' | 'applicable_cargo_type_ids',
+    id: string,
+  ) {
     const list = form[key];
-    set({ [key]: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] } as Partial<PromoForm>);
+    set({
+      [key]: list.includes(id) ? list.filter((x) => x !== id) : [...list, id],
+    } as Partial<PromoForm>);
   }
 
   function submit(event: React.FormEvent) {
@@ -92,7 +107,9 @@ export function PromoFormClient({
     startTransition(async () => {
       const result = await savePromoAction(promoId, form);
       if (result.ok) {
-        router.push(`/promos/${result.id}?ok=${encodeURIComponent(promoId ? 'Promo saved.' : 'Promo created.')}`);
+        router.push(
+          `/promos/${result.id}?ok=${encodeURIComponent(promoId ? 'Promo saved.' : 'Promo created.')}`,
+        );
         router.refresh();
       } else {
         setServerErrors(result.errors);
@@ -119,21 +136,30 @@ export function PromoFormClient({
     <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
       <legend>{title}</legend>
       <span className="inline" style={{ justifyContent: 'space-between', gap: 8 }}>
-        <span className="small muted">{form[key].length === 0 ? 'All' : `${form[key].length} selected`}</span>
+        <span className="small muted">
+          {form[key].length === 0 ? 'All' : `${form[key].length} selected`}
+        </span>
         <QuickAddButton
           table={TARGET_TABLES[key]}
           onCreated={(o) => {
             const lookup = TARGET_LOOKUPS[key];
-            if (lookup === 'cities') addChoice('cities', { id: o.value, name: o.label, country_id: form.country_id });
+            if (lookup === 'cities')
+              addChoice('cities', { id: o.value, name: o.label, country_id: form.country_id });
             else addChoice(lookup, { id: o.value, name: o.label });
-            set({ [key]: [...form[key].filter((x) => x !== o.value), o.value] } as Partial<PromoForm>);
+            set({
+              [key]: [...form[key].filter((x) => x !== o.value), o.value],
+            } as Partial<PromoForm>);
           }}
         />
       </span>
       <div style={{ maxHeight: 160, overflow: 'auto' }}>
         {options.map((o) => (
           <label key={o.id} className="field-check">
-            <input type="checkbox" checked={form[key].includes(o.id)} onChange={() => toggle(key, o.id)} />
+            <input
+              type="checkbox"
+              checked={form[key].includes(o.id)}
+              onChange={() => toggle(key, o.id)}
+            />
             {o.name}
           </label>
         ))}
@@ -157,16 +183,27 @@ export function PromoFormClient({
               aria-describedby="code-help"
             />
             <span id="code-help" className="small muted">
-              {codeLocked ? 'Locked: customers have already used this code.' : 'What customers type. Letters, digits, - and _.'}
+              {codeLocked
+                ? 'Locked: customers have already used this code.'
+                : 'What customers type. Letters, digits, - and _.'}
             </span>
           </label>
           <label className="field">
             Name
-            <input className="input" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="Launch week" />
+            <input
+              className="input"
+              value={form.name}
+              onChange={(e) => set({ name: e.target.value })}
+              placeholder="Launch week"
+            />
           </label>
           <label className="field" style={{ gridColumn: 'span 2' }}>
             Description (internal)
-            <input className="input" value={form.description} onChange={(e) => set({ description: e.target.value })} />
+            <input
+              className="input"
+              value={form.description}
+              onChange={(e) => set({ description: e.target.value })}
+            />
           </label>
         </div>
       </section>
@@ -187,7 +224,9 @@ export function PromoFormClient({
                 </option>
               ))}
             </select>
-            <span className="small muted">{DISCOUNT_TYPES.find((t) => t.value === form.discount_type)?.help}</span>
+            <span className="small muted">
+              {DISCOUNT_TYPES.find((t) => t.value === form.discount_type)?.help}
+            </span>
           </label>
           {form.discount_type !== 'free_ride' ? (
             <label className="field">
@@ -287,11 +326,19 @@ export function PromoFormClient({
           </label>
         </div>
         <label className="field-check" style={{ marginTop: 8 }}>
-          <input type="checkbox" checked={form.new_users_only} onChange={(e) => set({ new_users_only: e.target.checked })} />
+          <input
+            type="checkbox"
+            checked={form.new_users_only}
+            onChange={(e) => set({ new_users_only: e.target.checked })}
+          />
           New customers only (joined in the last 30 days, never used a promo)
         </label>
         <label className="field-check">
-          <input type="checkbox" checked={form.is_active} onChange={(e) => set({ is_active: e.target.checked })} />
+          <input
+            type="checkbox"
+            checked={form.is_active}
+            onChange={(e) => set({ is_active: e.target.checked })}
+          />
           Active
         </label>
       </section>
@@ -339,7 +386,11 @@ export function PromoFormClient({
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => set({ rules: [...form.rules, { rule_type: 'first_job', value: '', description: '' }] })}
+            onClick={() =>
+              set({
+                rules: [...form.rules, { rule_type: 'first_job', value: '', description: '' }],
+              })
+            }
           >
             Add rule
           </button>
@@ -350,7 +401,11 @@ export function PromoFormClient({
           const update = (patch: Partial<typeof rule>) =>
             set({ rules: form.rules.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
           return (
-            <div key={i} className="form-row" style={{ alignItems: 'flex-end', gap: 8, marginTop: 8 }}>
+            <div
+              key={i}
+              className="form-row"
+              style={{ alignItems: 'flex-end', gap: 8, marginTop: 8 }}
+            >
               <label className="field" style={{ flex: 2 }}>
                 Rule
                 <select
@@ -368,18 +423,30 @@ export function PromoFormClient({
               {kind?.input === 'number' ? (
                 <label className="field" style={{ flex: 1 }}>
                   N
-                  <input className="input" type="number" min="1" step="1" value={rule.value}
-                    onChange={(e) => update({ value: e.target.value })} />
+                  <input
+                    className="input"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={rule.value}
+                    onChange={(e) => update({ value: e.target.value })}
+                  />
                 </label>
               ) : null}
               {kind?.input === 'zone' ? (
                 <label className="field" style={{ flex: 1 }}>
                   Zone
                   <span className="select-with-add">
-                    <select className="input" value={rule.value} onChange={(e) => update({ value: e.target.value })}>
+                    <select
+                      className="input"
+                      value={rule.value}
+                      onChange={(e) => update({ value: e.target.value })}
+                    >
                       <option value="">Choose…</option>
                       {lookups.zones.map((z) => (
-                        <option key={z.id} value={z.id}>{z.name}</option>
+                        <option key={z.id} value={z.id}>
+                          {z.name}
+                        </option>
                       ))}
                     </select>
                     <QuickAddButton
@@ -395,16 +462,26 @@ export function PromoFormClient({
               {kind?.input === 'day' ? (
                 <label className="field" style={{ flex: 1 }}>
                   Day
-                  <select className="input" value={rule.value} onChange={(e) => update({ value: e.target.value })}>
+                  <select
+                    className="input"
+                    value={rule.value}
+                    onChange={(e) => update({ value: e.target.value })}
+                  >
                     <option value="">Choose…</option>
                     {DAYS.map((d, n) => (
-                      <option key={d} value={String(n)}>{d}</option>
+                      <option key={d} value={String(n)}>
+                        {d}
+                      </option>
                     ))}
                   </select>
                 </label>
               ) : null}
-              <button type="button" className="btn btn-sm" aria-label={`Remove rule ${i + 1}`}
-                onClick={() => set({ rules: form.rules.filter((_, j) => j !== i) })}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                aria-label={`Remove rule ${i + 1}`}
+                onClick={() => set({ rules: form.rules.filter((_, j) => j !== i) })}
+              >
                 Remove
               </button>
             </div>

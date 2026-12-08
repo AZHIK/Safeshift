@@ -14,6 +14,7 @@ apps/*/build/
 apps/*/.dart_tool/
 apps/*/pubspec.lock
 apps/*/assets/
+apps/admin-console/data/admin-areas/
 apps/*/android/
 apps/*/ios/
 apps/*/linux/

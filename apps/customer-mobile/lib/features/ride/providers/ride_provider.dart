@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -8,7 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/errors/error_handler.dart';
 import '../../../core/network/supabase_client.dart';
-import '../../../shared/mock/mock_payment_methods.dart';
+import '../../../shared/payments/payment_methods.dart';
 import '../../../shared/models/ride_place.dart';
 import '../../../shared/providers/places_provider.dart';
 import '../../../shared/utils/polyline.dart';
@@ -59,7 +60,7 @@ class RideState {
     this.parcelValueTzs,
     this.parcelPhotoPaths = const <String>[],
     this.cargoPhotoPaths = const <String>[],
-    MockPaymentMethod? paymentMethod,
+    PaymentMethod? paymentMethod,
     this.quoteId,
     this.jobId,
     this.jobStatus,
@@ -79,6 +80,7 @@ class RideState {
     this.driverLocationUpdatedAt,
     this.isQuoting = false,
     this.isSubmitting = false,
+    this.paymentRequested = false,
     this.isRouting = false,
     this.isUploadingPhotos = false,
     this.routePoints = const <LatLng>[],
@@ -99,7 +101,7 @@ class RideState {
     this.promoCode,
     this.promoError,
     this.quote,
-  }) : paymentMethod = paymentMethod ?? mockPaymentMethods.first;
+  }) : paymentMethod = paymentMethod ?? paymentMethods.first;
 
   final RideStage stage;
   final RidePlace? pickup;
@@ -147,7 +149,7 @@ class RideState {
   /// Object paths inside `job-evidence` after the photos are uploaded.
   final List<String> cargoPhotoPaths;
 
-  final MockPaymentMethod paymentMethod;
+  final PaymentMethod paymentMethod;
 
   // Backend identifiers and live values.
   final String? quoteId;
@@ -175,6 +177,11 @@ class RideState {
 
   final bool isQuoting;
   final bool isSubmitting;
+
+  /// A collection prompt is already outstanding for this app session. This
+  /// prevents a second tap from creating another mobile-money prompt. The
+  /// server remains the authority and also enforces idempotency.
+  final bool paymentRequested;
   final bool isUploadingPhotos;
 
   /// True while a road route is being calculated for the current endpoints.
@@ -296,7 +303,7 @@ class RideState {
     int? parcelValueTzs,
     List<String>? parcelPhotoPaths,
     List<String>? cargoPhotoPaths,
-    MockPaymentMethod? paymentMethod,
+    PaymentMethod? paymentMethod,
     String? quoteId,
     String? jobId,
     String? jobStatus,
@@ -316,6 +323,7 @@ class RideState {
     DateTime? driverLocationUpdatedAt,
     bool? isQuoting,
     bool? isSubmitting,
+    bool? paymentRequested,
     bool? isUploadingPhotos,
     bool? isRouting,
     double? driverLatitude,
@@ -423,6 +431,7 @@ class RideState {
           : (driverLocationUpdatedAt ?? this.driverLocationUpdatedAt),
       isQuoting: isQuoting ?? this.isQuoting,
       isSubmitting: isSubmitting ?? this.isSubmitting,
+      paymentRequested: paymentRequested ?? this.paymentRequested,
       isUploadingPhotos: isUploadingPhotos ?? this.isUploadingPhotos,
       isRouting: isRouting ?? this.isRouting,
       routePoints: routePoints ?? this.routePoints,
@@ -871,7 +880,7 @@ class RideNotifier extends Notifier<RideState> {
 
   /// Payment selection is displayed immediately. Phase 5 settlement remains
   /// server-owned; the client never marks a job paid.
-  void selectPaymentMethod(MockPaymentMethod method) {
+  void selectPaymentMethod(PaymentMethod method) {
     state = state.copyWith(paymentMethod: method);
   }
 
@@ -1735,6 +1744,50 @@ class RideNotifier extends Notifier<RideState> {
     }
   }
 
+  /// Starts the real mobile-money collection after delivery. Cash is never
+  /// marked as paid by the customer: only the assigned driver can record cash
+  /// once it is physically received.
+  Future<PaymentInitiation?> requestPayment(String phone) async {
+    final jobId = state.jobId;
+    if (jobId == null ||
+        state.isSubmitting ||
+        state.paymentRequested ||
+        !<String>{'delivered', 'completed'}.contains(state.jobStatus) ||
+        state.paymentMethod.isCash) {
+      return null;
+    }
+    final normalizedPhone = phone.replaceAll(RegExp(r'[\s-]'), '');
+    if (!RegExp(r'^\+?[0-9]{9,15}$').hasMatch(normalizedPhone)) {
+      state = state.copyWith(
+        errorMessage: tr(
+          'Enter the mobile-money number in international format, for example +255712345678.',
+          'Weka namba ya fedha za simu kwa muundo wa kimataifa, kwa mfano +255712345678.',
+        ),
+      );
+      return null;
+    }
+
+    state = state.copyWith(isSubmitting: true, clearError: true);
+    try {
+      final result = await _repo.initiatePayment(
+        jobId: jobId,
+        phone: normalizedPhone,
+        idempotencyKey:
+            'customer-payment-$jobId-${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32)}',
+      );
+      if (!ref.mounted || state.jobId != jobId) return null;
+      state = state.copyWith(isSubmitting: false, paymentRequested: true);
+      return result;
+    } catch (error, stack) {
+      if (!ref.mounted || state.jobId != jobId) return null;
+      state = state.copyWith(
+        isSubmitting: false,
+        errorMessage: ErrorHandler.map(error, stackTrace: stack).message,
+      );
+      return null;
+    }
+  }
+
   void complete() {
     _cleanup();
     state = state.copyWith(stage: RideStage.done);
@@ -1788,8 +1841,8 @@ class RideNotifier extends Notifier<RideState> {
         for (final c in cargoTypes) {
           if (c.id == cargoId) cargo = c;
         }
-        MockPaymentMethod? payment;
-        for (final m in mockPaymentMethods) {
+        PaymentMethod? payment;
+        for (final m in paymentMethods) {
           if (m.id == paymentId) payment = m;
         }
         state = state.copyWith(

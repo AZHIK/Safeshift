@@ -33,7 +33,8 @@ export async function createPayoutBatchAction(formData: FormData) {
   const from = field(formData, 'period_start');
   const to = field(formData, 'period_end');
   if (!UUID_RE.test(countryId)) go('/payouts', 'error', 'Choose a country.');
-  if (!DATE_RE.test(from) || !DATE_RE.test(to)) go('/payouts', 'error', 'Choose the start and end dates.');
+  if (!DATE_RE.test(from) || !DATE_RE.test(to))
+    go('/payouts', 'error', 'Choose the start and end dates.');
   // The end date is inclusive: the period runs to midnight after it (UTC).
   const start = new Date(`${from}T00:00:00Z`);
   const end = new Date(`${to}T00:00:00Z`);
@@ -121,7 +122,12 @@ export async function payAllPendingAction(formData: FormData) {
   );
 }
 
-async function rpcAction(formData: FormData, name: string, args: Record<string, unknown>, ok: string) {
+async function rpcAction(
+  formData: FormData,
+  name: string,
+  args: Record<string, unknown>,
+  ok: string,
+) {
   await requireArea('payouts');
   const back = backTo(formData);
   const supabase = await createClient();
@@ -137,17 +143,32 @@ export async function holdPayoutAction(formData: FormData) {
   const reason = field(formData, 'reason');
   if (!UUID_RE.test(payoutId)) go(backTo(formData), 'error', 'Missing or invalid payout.');
   if (reason.length < 3) go(backTo(formData), 'error', 'Give a reason for holding this payout.');
-  await rpcAction(formData, 'admin_hold_payout', { p_payout_id: payoutId, p_reason: reason }, 'Payout held.');
+  await rpcAction(
+    formData,
+    'admin_hold_payout',
+    { p_payout_id: payoutId, p_reason: reason },
+    'Payout held.',
+  );
 }
 
 export async function releasePayoutAction(formData: FormData) {
   const payoutId = field(formData, 'payout_id');
   if (!UUID_RE.test(payoutId)) go(backTo(formData), 'error', 'Missing or invalid payout.');
-  await rpcAction(formData, 'admin_release_payout', { p_payout_id: payoutId }, 'Payout released. It can be paid now.');
+  await rpcAction(
+    formData,
+    'admin_release_payout',
+    { p_payout_id: payoutId },
+    'Payout released. It can be paid now.',
+  );
 }
 
 export async function retryPayoutAction(formData: FormData) {
   const payoutId = field(formData, 'payout_id');
   if (!UUID_RE.test(payoutId)) go(backTo(formData), 'error', 'Missing or invalid payout.');
-  await rpcAction(formData, 'admin_retry_payout', { p_payout_id: payoutId }, 'Payout reset to pending. Send it again.');
+  await rpcAction(
+    formData,
+    'admin_retry_payout',
+    { p_payout_id: payoutId },
+    'Payout reset to pending. Send it again.',
+  );
 }

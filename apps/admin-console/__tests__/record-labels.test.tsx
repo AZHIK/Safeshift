@@ -33,7 +33,9 @@ describe('reference helpers', () => {
   });
 
   it('only treats foreign-key columns as references', () => {
-    expect(referenceColumns([column({}), column({ column_name: 'name', references_table: null })])).toHaveLength(1);
+    expect(
+      referenceColumns([column({}), column({ column_name: 'name', references_table: null })]),
+    ).toHaveLength(1);
   });
 
   it('tells apart rows with the same name', () => {
@@ -65,8 +67,18 @@ describe('ReferenceSelect', () => {
   it('shows names and submits the id', () => {
     const search = vi.fn();
     render(
-      <ReferenceSelect {...base} defaultValue="c2" search={search}
-        choices={{ options: [{ value: 'c1', label: 'Arusha' }, { value: 'c2', label: 'Dar es Salaam' }], more: false }} />,
+      <ReferenceSelect
+        {...base}
+        defaultValue="c2"
+        search={search}
+        choices={{
+          options: [
+            { value: 'c1', label: 'Arusha' },
+            { value: 'c2', label: 'Dar es Salaam' },
+          ],
+          more: false,
+        }}
+      />,
     );
     const select = screen.getByRole('combobox') as HTMLSelectElement;
     expect(select.value).toBe('c2');
@@ -76,10 +88,16 @@ describe('ReferenceSelect', () => {
   });
 
   it('searches large tables and keeps the current choice', async () => {
-    const search = vi.fn().mockResolvedValue({ options: [{ value: 'p9', label: 'Zawadi' }], more: false });
+    const search = vi
+      .fn()
+      .mockResolvedValue({ options: [{ value: 'p9', label: 'Zawadi' }], more: false });
     render(
-      <ReferenceSelect {...base} defaultValue="p1" search={search}
-        choices={{ options: [{ value: 'p1', label: 'Asha' }], more: true }} />,
+      <ReferenceSelect
+        {...base}
+        defaultValue="p1"
+        search={search}
+        choices={{ options: [{ value: 'p1', label: 'Asha' }], more: true }}
+      />,
     );
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zaw' } });
     await waitFor(() => expect(screen.getByRole('option', { name: 'Zawadi' })).toBeTruthy());

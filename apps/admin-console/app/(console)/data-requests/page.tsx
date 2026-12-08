@@ -34,13 +34,19 @@ export default async function DataRequestsPage({
 
   return (
     <>
-      <PageHeader records={['data-requests']}
+      <PageHeader
+        records={['data-requests']}
         title="Data requests"
         description="Privacy export, deletion, rectification, and processing-restriction requests. Identity verification is required before delivery."
       />
       <Notice searchParams={params} />
       {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
-      <ListLimitNote count={(data ?? []).length} limit={100} noun="requests" records="data-requests" />
+      <ListLimitNote
+        count={(data ?? []).length}
+        limit={100}
+        noun="requests"
+        records="data-requests"
+      />
       <div className="card">
         <DataTable
           columns={['Request', 'Requester', 'Type', 'Status', 'Requested', 'Assigned']}
@@ -49,7 +55,8 @@ export default async function DataRequestsPage({
               <span className="mono">{request.request_number}</span>
             </div>,
             <span className="small" key="p">
-              {names.profiles[request.requester_profile_id] ?? shortId(request.requester_profile_id)}
+              {names.profiles[request.requester_profile_id] ??
+                shortId(request.requester_profile_id)}
             </span>,
             titleize(request.request_type),
             <StatusBadge key="s" value={request.status} />,
@@ -57,7 +64,9 @@ export default async function DataRequestsPage({
               {formatDate(request.requested_at)}
             </span>,
             <span className="small" key="a">
-              {request.assigned_to ? (names.profiles[request.assigned_to] ?? shortId(request.assigned_to)) : 'Unassigned'}
+              {request.assigned_to
+                ? (names.profiles[request.assigned_to] ?? shortId(request.assigned_to))
+                : 'Unassigned'}
             </span>,
           ])}
           actions={(data ?? []).map((request) => (
@@ -67,7 +76,13 @@ export default async function DataRequestsPage({
               id={request.id}
               items={[
                 ...(request.requester_profile_id
-                  ? [{ kind: 'link' as const, label: 'Open requester', href: `/users/${request.requester_profile_id}` }]
+                  ? [
+                      {
+                        kind: 'link' as const,
+                        label: 'Open requester',
+                        href: `/users/${request.requester_profile_id}`,
+                      },
+                    ]
                   : []),
                 ...['received', 'identity_verifying', 'in_progress', 'completed']
                   .filter((status) => status !== request.status)
@@ -76,7 +91,11 @@ export default async function DataRequestsPage({
                     label: `Mark ${titleize(status).toLowerCase()}`,
                     action: updateDataRequestAction,
                     fields: { request_id: request.id, status },
-                    ...(status === 'completed' ? { confirm: 'Mark this request completed? The requester is told it is done.' } : {}),
+                    ...(status === 'completed'
+                      ? {
+                          confirm: 'Mark this request completed? The requester is told it is done.',
+                        }
+                      : {}),
                   })),
               ]}
             />

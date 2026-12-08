@@ -45,7 +45,13 @@ export async function handle(
   });
   if (error) throw error;
   const row = (Array.isArray(data) ? data[0] : data) as
-    | { topup_id: string; order_reference: string; provider_code: string; currency_code: string; amount: number }
+    | {
+        topup_id: string;
+        order_reference: string;
+        provider_code: string;
+        currency_code: string;
+        amount: number;
+      }
     | undefined;
   if (!row?.topup_id) throw new ValidationError('Top-up could not be created');
 
@@ -83,7 +89,8 @@ export async function handle(
       description: 'SafeShift wallet top-up',
       customer: { name: profile?.full_name ?? null, email: profile?.email ?? null },
     });
-    if (result.status === 'failed') throw new ValidationError('The payment provider declined the top-up');
+    if (result.status === 'failed')
+      throw new ValidationError('The payment provider declined the top-up');
 
     const { error: updateError } = await service
       .from('wallet_topups')

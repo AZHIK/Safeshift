@@ -128,15 +128,23 @@ export function ToolsList({
             </h2>
             {section.id === 'settings' ? (
               <div className="tools-subgroups">
-                {[...new Set(section.items.map((item) =>
-                  tools.find((tool) => tool.href === item.href)?.subgroup ?? 'General settings',
-                ))].map((subgroup) => (
+                {[
+                  ...new Set(
+                    section.items.map(
+                      (item) =>
+                        tools.find((tool) => tool.href === item.href)?.subgroup ??
+                        'General settings',
+                    ),
+                  ),
+                ].map((subgroup) => (
                   <div className="tools-subgroup" key={subgroup}>
                     <h3 className="tools-subgroup-title">{subgroup}</h3>
                     <ul className="tools-links">
                       {section.items
-                        .filter((item) =>
-                          (tools.find((tool) => tool.href === item.href)?.subgroup ?? 'General settings') === subgroup,
+                        .filter(
+                          (item) =>
+                            (tools.find((tool) => tool.href === item.href)?.subgroup ??
+                              'General settings') === subgroup,
                         )
                         .map((item) => (
                           <li key={item.href}>

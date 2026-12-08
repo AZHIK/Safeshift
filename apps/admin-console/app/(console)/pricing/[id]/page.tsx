@@ -33,13 +33,15 @@ type Version = {
   effective_to: string | null;
   published_at: string | null;
   notes: string | null;
-  pricing_plan_base_rates: {
-    base_fare: number;
-    per_km_rate: number;
-    per_min_rate: number;
-    minimum_charge: number;
-    vat_rate: number;
-  }[] | null;
+  pricing_plan_base_rates:
+    | {
+        base_fare: number;
+        per_km_rate: number;
+        per_min_rate: number;
+        minimum_charge: number;
+        vat_rate: number;
+      }[]
+    | null;
 };
 type Plan = {
   id: string;
@@ -87,13 +89,17 @@ export default async function PricingPlanPage({
   const { data: baseRateData, error: baseRateError } = versionIds.length
     ? await supabase
         .from('pricing_plan_base_rates')
-        .select('pricing_plan_version_id, base_fare, per_km_rate, per_min_rate, minimum_charge, vat_rate')
+        .select(
+          'pricing_plan_version_id, base_fare, per_km_rate, per_min_rate, minimum_charge, vat_rate',
+        )
         .in('pricing_plan_version_id', versionIds)
     : { data: [], error: null };
   const baseRatesByVersion = new Map(
-    ((baseRateData ?? []) as unknown as ({ pricing_plan_version_id: string } & NonNullable<Version['pricing_plan_base_rates']>[number])[]).map(
-      (rate) => [rate.pricing_plan_version_id, rate],
-    ),
+    (
+      (baseRateData ?? []) as unknown as ({ pricing_plan_version_id: string } & NonNullable<
+        Version['pricing_plan_base_rates']
+      >[number])[]
+    ).map((rate) => [rate.pricing_plan_version_id, rate]),
   );
   for (const version of plan.pricing_plan_versions ?? []) {
     const rate = baseRatesByVersion.get(version.id);
@@ -132,15 +138,17 @@ export default async function PricingPlanPage({
         }
       />
       <Notice searchParams={query} />
-      {baseRateError ? <div className="notice notice-error">{friendlyError(baseRateError.message)}</div> : null}
+      {baseRateError ? (
+        <div className="notice notice-error">{friendlyError(baseRateError.message)}</div>
+      ) : null}
 
       <div className="split">
         <div className="card">
           <div className="card-pad" style={{ paddingBottom: 0 }}>
             <h2 className="card-title">Versions</h2>
             <p className="card-sub">
-              Published versions never change. Quotes use the active version at booking time; a scheduled
-              version takes over at its start.
+              Published versions never change. Quotes use the active version at booking time; a
+              scheduled version takes over at its start.
             </p>
           </div>
           <DataTable
@@ -154,14 +162,23 @@ export default async function PricingPlanPage({
                 generic="view"
                 label={`Actions for v${v.version_number}`}
                 items={[
-                  { kind: 'link', label: v.status === 'draft' ? 'Edit prices' : 'View prices', href: `/pricing/${plan.id}/versions/${v.id}` },
+                  {
+                    kind: 'link',
+                    label: v.status === 'draft' ? 'Edit prices' : 'View prices',
+                    href: `/pricing/${plan.id}/versions/${v.id}`,
+                  },
                   ...(!draft && v.status !== 'draft'
-                    ? [{
-                        kind: 'form' as const,
-                        label: v.status === 'superseded' ? 'Restore as draft' : 'Change prices (new draft)',
-                        action: createDraftAction,
-                        fields: { plan_id: plan.id, source_version_id: v.id },
-                      }]
+                    ? [
+                        {
+                          kind: 'form' as const,
+                          label:
+                            v.status === 'superseded'
+                              ? 'Restore as draft'
+                              : 'Change prices (new draft)',
+                          action: createDraftAction,
+                          fields: { plan_id: plan.id, source_version_id: v.id },
+                        },
+                      ]
                     : []),
                 ]}
               />
@@ -186,11 +203,13 @@ export default async function PricingPlanPage({
                 rates ? (
                   <div key="r">
                     <div className="nowrap">
-                      {formatMoney(rates.base_fare, v.currency_code)} base · {formatMoney(rates.per_km_rate, v.currency_code)}/km ·{' '}
+                      {formatMoney(rates.base_fare, v.currency_code)} base ·{' '}
+                      {formatMoney(rates.per_km_rate, v.currency_code)}/km ·{' '}
                       {formatMoney(rates.per_min_rate, v.currency_code)}/min
                     </div>
                     <div className="small muted">
-                      Minimum {formatMoney(rates.minimum_charge, v.currency_code)} · VAT {Number(rates.vat_rate ?? 0) * 100}%
+                      Minimum {formatMoney(rates.minimum_charge, v.currency_code)} · VAT{' '}
+                      {Number(rates.vat_rate ?? 0) * 100}%
                     </div>
                   </div>
                 ) : (
@@ -209,41 +228,54 @@ export default async function PricingPlanPage({
             <h2 className="card-title">Plan details</h2>
             <p className="card-sub">
               <strong>{plan.name}</strong> · {plan.is_active ? 'Active' : 'Inactive'}
-              {plan.description ? <><br />{plan.description}</> : null}
+              {plan.description ? (
+                <>
+                  <br />
+                  {plan.description}
+                </>
+              ) : null}
             </p>
             <FormDialog buttonClassName="btn" title="Edit plan details" trigger="Edit plan details">
-            <form action={updatePricingPlanAction} className="form">
-              <input type="hidden" name="plan_id" value={plan.id} />
-              <label className="field">
-                Name
-                <input className="input" name="name" defaultValue={plan.name} required />
-              </label>
-              <label className="field">
-                Description
-                <textarea className="input" name="description" defaultValue={plan.description ?? ''} rows={3} />
-              </label>
-              <label className="field-check">
-                <input type="checkbox" name="is_active" defaultChecked={plan.is_active} />
-                Active — inactive plans are never used to price bookings
-              </label>
-              <div className="small muted">
-                Code <span className="mono">{plan.code}</span> and scope are fixed once created.
-              </div>
-              <button className="btn btn-primary" type="submit">
-                Save details
-              </button>
-            </form>
+              <form action={updatePricingPlanAction} className="form">
+                <input type="hidden" name="plan_id" value={plan.id} />
+                <label className="field">
+                  Name
+                  <input className="input" name="name" defaultValue={plan.name} required />
+                </label>
+                <label className="field">
+                  Description
+                  <textarea
+                    className="input"
+                    name="description"
+                    defaultValue={plan.description ?? ''}
+                    rows={3}
+                  />
+                </label>
+                <label className="field-check">
+                  <input type="checkbox" name="is_active" defaultChecked={plan.is_active} />
+                  Active — inactive plans are never used to price bookings
+                </label>
+                <div className="small muted">
+                  Code <span className="mono">{plan.code}</span> and scope are fixed once created.
+                </div>
+                <button className="btn btn-primary" type="submit">
+                  Save details
+                </button>
+              </form>
             </FormDialog>
           </div>
 
           <div className="card card-pad">
             <h2 className="card-title">Delete plan</h2>
             <p className="small muted">
-              Only plans that have never priced a quote can be deleted. Deactivate the plan otherwise.
+              Only plans that have never priced a quote can be deleted. Deactivate the plan
+              otherwise.
             </p>
             <form action={deletePricingPlanAction}>
               <input type="hidden" name="plan_id" value={plan.id} />
-              <ConfirmSubmit message={`Delete "${plan.name}" and all its versions? This cannot be undone.`}>
+              <ConfirmSubmit
+                message={`Delete "${plan.name}" and all its versions? This cannot be undone.`}
+              >
                 Delete plan
               </ConfirmSubmit>
             </form>

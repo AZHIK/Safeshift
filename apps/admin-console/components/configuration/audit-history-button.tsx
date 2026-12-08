@@ -66,13 +66,26 @@ function copy(text: string) {
 /** The ⋮ menu for one audit entry. Entries are append-only, so these only read. */
 export function auditEntryItems(entry: AuditEntry): MenuItem[] {
   const items: MenuItem[] = [];
-  if (entry.actor_id) items.push({ kind: 'link', label: 'View actor', href: `/users/${entry.actor_id}` });
+  if (entry.actor_id)
+    items.push({ kind: 'link', label: 'View actor', href: `/users/${entry.actor_id}` });
   items.push(
     { kind: 'link', label: 'Open audit log', href: '/audit' },
-    { kind: 'button', label: 'Copy old value', onSelect: () => copy(formatAuditValue(entry.old_value)) },
-    { kind: 'button', label: 'Copy new value', onSelect: () => copy(formatAuditValue(entry.new_value)) },
+    {
+      kind: 'button',
+      label: 'Copy old value',
+      onSelect: () => copy(formatAuditValue(entry.old_value)),
+    },
+    {
+      kind: 'button',
+      label: 'Copy new value',
+      onSelect: () => copy(formatAuditValue(entry.new_value)),
+    },
     { kind: 'button', label: 'Copy entry ID', onSelect: () => copy(entry.entry_id) },
-    { kind: 'disabled', label: 'Edit or delete', note: 'Audit entries are permanent and cannot be changed.' },
+    {
+      kind: 'disabled',
+      label: 'Edit or delete',
+      note: 'Audit entries are permanent and cannot be changed.',
+    },
   );
   return items;
 }
@@ -262,7 +275,10 @@ export function AuditHistoryDrawer({
                         <pre className="audit-value">{formatAuditValue(entry.new_value)}</pre>
                       </td>
                       <td className="col-actions">
-                        <RowMenu label={`Actions for ${entry.action}`} items={auditEntryItems(entry)} />
+                        <RowMenu
+                          label={`Actions for ${entry.action}`}
+                          items={auditEntryItems(entry)}
+                        />
                       </td>
                     </tr>
                   ))}

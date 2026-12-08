@@ -42,5 +42,7 @@ export function statusLabel(value: unknown): string {
 
 export function StatusBadge({ value, label }: { value: unknown; label?: string }) {
   const text = String(value ?? 'unknown');
-  return <span className={`badge badge-${tones[text] ?? 'blue'}`}>{label ?? statusLabel(text)}</span>;
+  return (
+    <span className={`badge badge-${tones[text] ?? 'blue'}`}>{label ?? statusLabel(text)}</span>
+  );
 }

@@ -207,7 +207,7 @@ function AddDriverForm({
           Home city *
           <select
             className="input"
-            defaultValue=""
+            defaultValue={defaultCity ?? ''}
             id="driver-home_city_id"
             name="home_city_id"
             required

@@ -64,11 +64,15 @@ const mobileMoneyPhone = z
   .trim()
   .regex(/^\+?[0-9]{9,15}$/, 'phone must be a mobile money number such as 255712345678');
 
-/** payment-initiate: pay a job through the country's active gateway. */
+/**
+ * payment-initiate: pay a job through the country default gateway.
+ *
+ * The app deliberately cannot nominate a provider. Provider routing and
+ * failover are operational decisions, not a customer-facing choice.
+ */
 export const gatewayPaymentInitiateSchema = z.object({
   job_id: z.string().uuid(),
   phone: mobileMoneyPhone,
-  provider_code: gatewayCode.optional(),
   payment_method_id: optionalUuid,
 });
 
@@ -101,7 +105,10 @@ export const staffCreateSchema = z.object({
     .regex(/^\+[1-9][0-9]{7,14}$/, 'Use the international format, for example +255712345678')
     .optional()
     .or(z.literal('').transform(() => undefined)),
-  role_name: z.string().trim().regex(/^[a-z][a-z0-9_]{1,63}$/),
+  role_name: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9_]{1,63}$/),
   country_id: optionalUuid,
   city_id: optionalUuid,
   expires_at: z
@@ -129,10 +136,10 @@ export const fleetCreateSchema = z.object({
 export const fleetDriverCreateSchema = z.object({
   fleet_id: z.string().uuid(),
   full_name: z.string().trim().min(2).max(120),
-  phone: z.string().trim().regex(
-    /^\+[1-9][0-9]{7,14}$/,
-    'Use the international format, for example +255712345678',
-  ),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+[1-9][0-9]{7,14}$/, 'Use the international format, for example +255712345678'),
   email: z
     .string()
     .trim()
@@ -141,7 +148,7 @@ export const fleetDriverCreateSchema = z.object({
     .max(254)
     .optional()
     .or(z.literal('').transform(() => undefined)),
-  home_city_id: z.string().uuid('Choose the driver\'s home city'),
+  home_city_id: z.string().uuid("Choose the driver's home city"),
   // Required, as in the driver app's own sign-up (one standard, migration 0192).
   licence_number: z.string().trim().min(2, 'Enter the driving licence number').max(64),
   licence_expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the licence expiry date'),

@@ -1,7 +1,6 @@
 import { friendlyError } from '@/lib/errors';
 import Link from 'next/link';
 
-
 import {
   createCargoTypeAction,
   createVehicleTypeAction,
@@ -116,8 +115,12 @@ export default async function CatalogPage({
         description="The vehicle types and cargo types the customer and driver apps read. Select a name to edit it. Nothing is hard-coded in the apps: a row that is missing here is a row the apps never show, and a deactivated row disappears from both."
       />
       <Notice searchParams={params} />
-      {vehicleError ? <div className="notice notice-error">{friendlyError(vehicleError.message)}</div> : null}
-      {cargoError ? <div className="notice notice-error">{friendlyError(cargoError.message)}</div> : null}
+      {vehicleError ? (
+        <div className="notice notice-error">{friendlyError(vehicleError.message)}</div>
+      ) : null}
+      {cargoError ? (
+        <div className="notice notice-error">{friendlyError(cargoError.message)}</div>
+      ) : null}
 
       <div className="section-stack">
         <div className="card" id="vehicle-types">

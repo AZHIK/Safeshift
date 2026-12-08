@@ -18,10 +18,10 @@ class MemoryStore implements IdempotencyStore {
     return this.records.get(`${scope}:${key}`) ?? null;
   }
   async put(key: string, scope: string, response: unknown, requestHash?: string) {
-    this.records.set(
-      `${scope}:${key}`,
-      { response, request_hash: requestHash } as IdempotencyRecord,
-    );
+    this.records.set(`${scope}:${key}`, {
+      response,
+      request_hash: requestHash,
+    } as IdempotencyRecord);
   }
 }
 
@@ -105,15 +105,19 @@ function refundHandler(
           },
         }),
       refundProvider: async () => ({ refund_reference: 'R-1', status: providerStatus }),
-    }));
+    }),
+  );
 }
 
 Deno.test('payment-refund records an accepted, unsettled refund as processing', async () => {
   const updates: Record<string, unknown>[] = [];
   const calls: unknown[] = [];
-  const res = await refundHandler(refundService(updates), 'pending', new MemoryStore(), calls)(
-    refundRequest(),
-  );
+  const res = await refundHandler(
+    refundService(updates),
+    'pending',
+    new MemoryStore(),
+    calls,
+  )(refundRequest());
   const body = await res.json();
   assertEquals(res.status, 201);
   assertEquals(body.data.status, 'processing');
@@ -141,10 +145,12 @@ Deno.test('payment-refund completes a settled refund in the database', async () 
   const res = await refundHandler(service, 'succeeded')(refundRequest());
   assertEquals(res.status, 201);
   assertEquals((await res.json()).data.status, 'succeeded');
-  assertEquals(rpcs, [{
-    name: 'complete_refund',
-    args: { p_refund_id: refundId, p_provider_reference: 'R-1' },
-  }]);
+  assertEquals(rpcs, [
+    {
+      name: 'complete_refund',
+      args: { p_refund_id: refundId, p_provider_reference: 'R-1' },
+    },
+  ]);
 });
 
 Deno.test('payment-refund never reverses a refund the provider accepted', async () => {
@@ -199,9 +205,10 @@ Deno.test('payment-refund replays the stored response for a repeated key', async
 });
 
 Deno.test('payment-refund refuses anything but a succeeded charge', async () => {
-  const res = await refundHandler(refundService([], { provider_status: 'pending' }), 'succeeded')(
-    refundRequest(),
-  );
+  const res = await refundHandler(
+    refundService([], { provider_status: 'pending' }),
+    'succeeded',
+  )(refundRequest());
   assertEquals(res.status, 422);
 });
 
@@ -271,7 +278,8 @@ function payoutHandler(
         calls.push({ transfer: { amount, currency, phone, reference } });
         return { provider_reference: 'T-1', status };
       },
-    }));
+    }),
+  );
 }
 
 function payoutRequest() {
@@ -304,7 +312,7 @@ Deno.test('payout-execute sends the net amount to the driver and settles the pay
   });
 });
 
-Deno.test('payout-execute sends a fleet payout to the fleet\'s payout phone', async () => {
+Deno.test("payout-execute sends a fleet payout to the fleet's payout phone", async () => {
   const calls: unknown[] = [];
   const service = payoutService([], { fleet_id: 'fleet-1' }, '+255700000003');
   const res = await payoutHandler(service, 'pending', calls)(payoutRequest());
@@ -325,26 +333,27 @@ Deno.test('payout-execute does not pay a completed payout twice', async () => {
     payoutService([], { status: 'completed', provider_reference: 'T-0' }),
     'succeeded',
     calls,
-  )(
-    payoutRequest(),
-  );
+  )(payoutRequest());
   assertEquals(res.status, 200);
   assertEquals((await res.json()).data.status, 'completed');
   assertEquals(calls, []);
 });
 
 Deno.test('payout-execute refuses a cancelled payout', async () => {
-  const res = await payoutHandler(payoutService([], { status: 'cancelled' }), 'succeeded')(
-    payoutRequest(),
-  );
+  const res = await payoutHandler(
+    payoutService([], { status: 'cancelled' }),
+    'succeeded',
+  )(payoutRequest());
   assertEquals(res.status, 422);
 });
 
 Deno.test('payout-execute refuses a held payout before any transfer', async () => {
   const calls: unknown[] = [];
-  const res = await payoutHandler(payoutService([], { status: 'on_hold' }), 'succeeded', calls)(
-    payoutRequest(),
-  );
+  const res = await payoutHandler(
+    payoutService([], { status: 'on_hold' }),
+    'succeeded',
+    calls,
+  )(payoutRequest());
   assertEquals(res.status, 422);
   assertEquals(calls, []);
 });

@@ -45,7 +45,9 @@ export function coerceValue(field: ConfigField, value: unknown): unknown {
       }
     }
     case 'datetime':
-      return typeof value === 'string' && value ? new Date(value.endsWith('Z') ? value : value + 'Z').toISOString() : null;
+      return typeof value === 'string' && value
+        ? new Date(value.endsWith('Z') ? value : value + 'Z').toISOString()
+        : null;
     case 'text':
     case 'textarea':
     case 'select':
@@ -73,10 +75,16 @@ export function rowToValues(resource: FieldSet, row: Record<string, unknown>): C
     } else if (field.type === 'checkbox') {
       values[field.name] = raw === true;
     } else if (field.type === 'datetime' && typeof raw === 'string') {
-      values[field.name] = new Date(raw).toISOString().slice(0,-1);
+      values[field.name] = new Date(raw).toISOString().slice(0, -1);
     } else if (field.type === 'date' && typeof raw === 'string') {
       values[field.name] = raw.slice(0, 10);
-    } else if (field.type === 'number' && field.scale && raw !== null && raw !== undefined && raw !== '') {
+    } else if (
+      field.type === 'number' &&
+      field.scale &&
+      raw !== null &&
+      raw !== undefined &&
+      raw !== ''
+    ) {
       values[field.name] = roundScaled(Number(raw) * field.scale);
     } else {
       values[field.name] = raw ?? null;
@@ -120,7 +128,11 @@ export function validateField(
 
   if (empty) return null;
 
-  if (field.type === 'datetime' && !Number.isFinite(Date.parse(String(value).replace(/Z$/, '') + 'Z'))) return 'Enter a valid UTC date and time.';
+  if (
+    field.type === 'datetime' &&
+    !Number.isFinite(Date.parse(String(value).replace(/Z$/, '') + 'Z'))
+  )
+    return 'Enter a valid UTC date and time.';
   if (field.type === 'number') {
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) return `${field.label} must be a number.`;
@@ -142,11 +154,7 @@ export function validateField(
     }
   }
 
-  if (
-    field.type === 'text' ||
-    field.type === 'textarea' ||
-    field.type === 'select'
-  ) {
+  if (field.type === 'text' || field.type === 'textarea' || field.type === 'select') {
     if (typeof value === 'string' && value.length > 4000) {
       return `${field.label} is too long.`;
     }

@@ -33,8 +33,12 @@ export default async function SupportDetailPage({
   if (!ticket && !error) notFound();
 
   const [agents, replies] = await Promise.all([
-    supabase.rpc('admin_ticket_agents',{p_ticket_id:id}),
-    supabase.from('support_saved_replies').select('id,name,body').eq('is_active',true).order('name'),
+    supabase.rpc('admin_ticket_agents', { p_ticket_id: id }),
+    supabase
+      .from('support_saved_replies')
+      .select('id,name,body')
+      .eq('is_active', true)
+      .order('name'),
   ]);
   const messages = [...(ticket?.support_ticket_messages ?? [])].sort(
     (a, b) => Number(a.id) - Number(b.id),
@@ -48,7 +52,9 @@ export default async function SupportDetailPage({
   const name = (personId: string | null | undefined, fallback: string) => {
     if (!personId) return fallback;
     const person = people.get(personId);
-    return person?.full_name ?? person?.display_name ?? person?.phone ?? `Person ${shortId(personId)}`;
+    return (
+      person?.full_name ?? person?.display_name ?? person?.phone ?? `Person ${shortId(personId)}`
+    );
   };
 
   return (
@@ -77,18 +83,25 @@ export default async function SupportDetailPage({
               <div className="inline" style={{ justifyContent: 'space-between', width: '100%' }}>
                 <div>
                   <div className="small muted">From</div>
-                  <Link href={`/users/${ticket.opened_by}`}>{name(ticket.opened_by, 'Customer')}</Link>
+                  <Link href={`/users/${ticket.opened_by}`}>
+                    {name(ticket.opened_by, 'Customer')}
+                  </Link>
                 </div>
                 <div>
                   <div className="small muted">Assigned to</div>
-                  <span>{ticket.assigned_to ? name(ticket.assigned_to, 'Staff') : 'Unassigned'}</span>
+                  <span>
+                    {ticket.assigned_to ? name(ticket.assigned_to, 'Staff') : 'Unassigned'}
+                  </span>
                 </div>
                 <StatusBadge value={ticket.status} />
                 <StatusBadge value={ticket.priority} />
               </div>
               {ticket.related_job_id ? (
                 <p className="small">
-                  Related job: <Link className="mono" href={`/jobs/${ticket.related_job_id}`}>{shortId(ticket.related_job_id)}</Link>
+                  Related job:{' '}
+                  <Link className="mono" href={`/jobs/${ticket.related_job_id}`}>
+                    {shortId(ticket.related_job_id)}
+                  </Link>
                 </p>
               ) : null}
               {ticket.related_dispute_id ? (
@@ -112,7 +125,8 @@ export default async function SupportDetailPage({
                     >
                       <div className="message-meta">
                         {message.is_internal_note ? 'Staff note, only staff can read this · ' : ''}
-                        {name(message.sender_profile_id, 'Unknown sender')} · {formatDate(message.created_at)}
+                        {name(message.sender_profile_id, 'Unknown sender')} ·{' '}
+                        {formatDate(message.created_at)}
                       </div>
                       {message.message}
                     </div>
@@ -156,11 +170,23 @@ export default async function SupportDetailPage({
                   ))}
                 </select>
               </div>
-              <label className="field">Assigned agent
-                <select name="assigned_to" className="input" defaultValue={ticket.assigned_to ?? ''}>
+              <label className="field">
+                Assigned agent
+                <select
+                  name="assigned_to"
+                  className="input"
+                  defaultValue={ticket.assigned_to ?? ''}
+                >
                   <option value="">Unassigned</option>
-                  {ticket.assigned_to && !(agents.data ?? []).some((a:{id:string})=>a.id===ticket.assigned_to) && <option value={ticket.assigned_to}>Current assignee</option>}
-                  {(agents.data ?? []).map((agent:{id:string;name:string})=><option value={agent.id} key={agent.id}>{agent.name}</option>)}
+                  {ticket.assigned_to &&
+                    !(agents.data ?? []).some(
+                      (a: { id: string }) => a.id === ticket.assigned_to,
+                    ) && <option value={ticket.assigned_to}>Current assignee</option>}
+                  {(agents.data ?? []).map((agent: { id: string; name: string }) => (
+                    <option value={agent.id} key={agent.id}>
+                      {agent.name}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="field">

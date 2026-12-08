@@ -29,9 +29,8 @@ export function mesejiContact(phone: string): string {
 }
 
 function pickId(data: Record<string, unknown>): string | undefined {
-  const nested = data.data && typeof data.data === 'object'
-    ? (data.data as Record<string, unknown>)
-    : {};
+  const nested =
+    data.data && typeof data.data === 'object' ? (data.data as Record<string, unknown>) : {};
   for (const source of [data, nested]) {
     for (const key of ['batch_id', 'batchId', 'message_id', 'id', 'request_id']) {
       const value = source[key];
@@ -86,9 +85,8 @@ export class MesejiClient {
     const payload = data ?? {};
     if (payload.success === false || payload.status === 'error' || payload.status === false) {
       throw new ProviderError('meseji', 'meseji rejected the request', {
-        provider_message: typeof payload.message === 'string'
-          ? payload.message.slice(0, 200)
-          : undefined,
+        provider_message:
+          typeof payload.message === 'string' ? payload.message.slice(0, 200) : undefined,
       });
     }
 
@@ -112,9 +110,8 @@ export class MesejiClient {
       { method: 'GET', headers: this.headers() },
       this.options(),
     );
-    const nested = data?.data && typeof data.data === 'object'
-      ? (data.data as Record<string, unknown>)
-      : {};
+    const nested =
+      data?.data && typeof data.data === 'object' ? (data.data as Record<string, unknown>) : {};
     return Number(data?.balance ?? nested.balance ?? 0);
   }
 }

@@ -31,7 +31,14 @@ export default async function NewRecordPage({ params }: { params: Promise<{ tabl
 
   return (
     <>
-      <PageHeader title={`Add to ${titleize(table)}`} actions={<Link className="btn" href={`/data/${table}`}>Cancel</Link>} />
+      <PageHeader
+        title={`Add to ${titleize(table)}`}
+        actions={
+          <Link className="btn" href={`/data/${table}`}>
+            Cancel
+          </Link>
+        }
+      />
       {cols.error ? <div className="notice notice-error">{cols.error.message}</div> : null}
       {block ? (
         <div className="notice notice-error">{block}</div>
@@ -41,8 +48,12 @@ export default async function NewRecordPage({ params }: { params: Promise<{ tabl
           <ReturnToField />
           <RecordFields columns={columns} mode="create" table={table} references={references} />
           <div className="inline" style={{ gap: 8 }}>
-            <button className="btn btn-primary" type="submit">Create record</button>
-            <Link className="btn" href={`/data/${table}`}>Cancel</Link>
+            <button className="btn btn-primary" type="submit">
+              Create record
+            </button>
+            <Link className="btn" href={`/data/${table}`}>
+              Cancel
+            </Link>
           </div>
         </form>
       )}

@@ -45,9 +45,11 @@ export function maskPhone(phone: string): string {
 }
 
 export function codeEmail(code: string): { subject: string; html: string; text: string } {
-  const text = `Your SafeShift console sign-in code is ${code}.\n\n` +
+  const text =
+    `Your SafeShift console sign-in code is ${code}.\n\n` +
     'It expires in 10 minutes. If you did not try to sign in, change your password and tell your administrator.';
-  const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1f2937">' +
+  const html =
+    '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1f2937">' +
     '<p>Your SafeShift console sign-in code is:</p>' +
     `<p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p>` +
     '<p>It expires in 10 minutes. If you did not try to sign in, change your password and tell your administrator.</p>' +
@@ -94,9 +96,10 @@ export async function handle(
     if ((error as { code?: string }).code === '53400') throw new RateLimitError(60, error.message);
     throw new AppError(422, 'code_refused', error.message);
   }
-  const issued = (Array.isArray(data) ? data[0] : data) as
-    | { code?: string; destination?: string }
-    | null;
+  const issued = (Array.isArray(data) ? data[0] : data) as {
+    code?: string;
+    destination?: string;
+  } | null;
   if (!issued?.code || !issued.destination) {
     throw new AppError(422, 'code_refused', 'No code could be issued');
   }
@@ -119,9 +122,10 @@ export async function handle(
     }
   } catch (sendError) {
     // An unsent code must not stay valid, and the admin may retry at once.
-    await service
-      .rpc('admin_discard_email_challenge', { p_session_id: sessionId })
-      .then(() => undefined, () => undefined);
+    await service.rpc('admin_discard_email_challenge', { p_session_id: sessionId }).then(
+      () => undefined,
+      () => undefined,
+    );
     if (sendError instanceof AppError) throw sendError;
     throw new ProviderError(channel === 'email' ? 'brevo' : 'meseji', 'The code could not be sent');
   }

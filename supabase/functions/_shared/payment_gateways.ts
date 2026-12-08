@@ -72,7 +72,11 @@ export interface GatewayEvent {
 export interface PaymentGateway {
   readonly code: GatewayCode;
   collect(input: CollectInput): Promise<CollectResult>;
-  verifyWebhook(headers: Headers, rawBody: string, payload: Record<string, unknown>): Promise<boolean>;
+  verifyWebhook(
+    headers: Headers,
+    rawBody: string,
+    payload: Record<string, unknown>,
+  ): Promise<boolean>;
   parseWebhook(payload: Record<string, unknown>): GatewayEvent;
   /**
    * Asks the gateway for the transaction's real status. Used before money is
@@ -84,12 +88,16 @@ export interface PaymentGateway {
 }
 
 /** An alphanumeric reference of 20 characters: a 2-letter prefix + 18 hex. */
-export function orderReference(prefix: 'PY' | 'TU' | 'PO', id: string = crypto.randomUUID()): string {
+export function orderReference(
+  prefix: 'PY' | 'TU' | 'PO',
+  id: string = crypto.randomUUID(),
+): string {
   return `${prefix}${id.replace(/-/g, '').slice(0, 18).toUpperCase()}`;
 }
 
 export function webhookUrl(code: GatewayCode): string | undefined {
-  const base = Deno.env.get('PAYMENT_WEBHOOK_BASE_URL') ??
+  const base =
+    Deno.env.get('PAYMENT_WEBHOOK_BASE_URL') ??
     (Deno.env.get('SUPABASE_URL') ? `${Deno.env.get('SUPABASE_URL')}/functions/v1` : undefined);
   return base ? `${base.replace(/\/$/, '')}/payment-webhook/${code}` : undefined;
 }
@@ -191,15 +199,15 @@ export class SnippeGateway implements PaymentGateway {
   parseWebhook(payload: Record<string, unknown>): GatewayEvent {
     // 2026-01-25 envelope { id, type, data }; legacy 2026-01-01 is flat { event, ... }.
     const type = (str(payload.type) ?? str(payload.event) ?? 'unknown').toLowerCase();
-    const data = (payload.data && typeof payload.data === 'object' ? payload.data : payload) as Record<
-      string,
-      unknown
-    >;
+    const data = (
+      payload.data && typeof payload.data === 'object' ? payload.data : payload
+    ) as Record<string, unknown>;
     const ref = str(data.reference);
     const metadata = (data.metadata ?? {}) as Record<string, unknown>;
-    const amountValue = data.amount && typeof data.amount === 'object'
-      ? Number((data.amount as Record<string, unknown>).value)
-      : Number(data.amount);
+    const amountValue =
+      data.amount && typeof data.amount === 'object'
+        ? Number((data.amount as Record<string, unknown>).value)
+        : Number(data.amount);
     const status = mapSnippeStatus(data.status ?? type.split('.')[1]);
     return {
       kind: type.startsWith('payout') ? 'payout' : 'payment',
@@ -209,9 +217,8 @@ export class SnippeGateway implements PaymentGateway {
       orderReference: str(metadata.order_reference),
       status,
       amount: Number.isFinite(amountValue) ? amountValue : null,
-      failureReason: status === 'pending' || status === 'succeeded'
-        ? null
-        : (str(data.failure_reason) ?? type),
+      failureReason:
+        status === 'pending' || status === 'succeeded' ? null : (str(data.failure_reason) ?? type),
     };
   }
 
@@ -220,14 +227,16 @@ export class SnippeGateway implements PaymentGateway {
   }
 
   payout(input: PayoutInput): Promise<PayoutResult> {
-    return this.client.sendMobilePayout({
-      amount: input.amount,
-      phone: input.phone,
-      recipientName: input.recipientName,
-      orderReference: input.orderReference,
-      narration: input.description,
-      webhookUrl: webhookUrl('snippe'),
-    }).then((r) => ({ provider_reference: r.reference, status: r.status }));
+    return this.client
+      .sendMobilePayout({
+        amount: input.amount,
+        phone: input.phone,
+        recipientName: input.recipientName,
+        orderReference: input.orderReference,
+        narration: input.description,
+        webhookUrl: webhookUrl('snippe'),
+      })
+      .then((r) => ({ provider_reference: r.reference, status: r.status }));
   }
 }
 
@@ -358,7 +367,10 @@ export async function paymentGateway(code: string, requestId?: string): Promise<
 
 export function requireRefunds(gateway: PaymentGateway): NonNullable<PaymentGateway['refund']> {
   if (!gateway.refund) {
-    throw new ProviderError(gateway.code, `${gateway.code} has no refund API; complete the refund manually`);
+    throw new ProviderError(
+      gateway.code,
+      `${gateway.code} has no refund API; complete the refund manually`,
+    );
   }
   return gateway.refund.bind(gateway);
 }

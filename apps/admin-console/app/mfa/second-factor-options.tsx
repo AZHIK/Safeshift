@@ -5,7 +5,11 @@ import { useEffect, useState } from 'react';
 import { getBrowserClient } from '@/lib/supabase/client';
 
 type Method = 'authenticator' | 'sms' | 'email';
-const LABELS: Record<Method, string> = { authenticator: 'Authenticator app', sms: 'Text message', email: 'Email' };
+const LABELS: Record<Method, string> = {
+  authenticator: 'Authenticator app',
+  sms: 'Text message',
+  email: 'Email',
+};
 type Authenticator = { id: string; label: string };
 
 const CODE_RE = /^\d{6}$/;
@@ -23,7 +27,15 @@ async function functionError(error: unknown): Promise<string> {
   return e.message ?? 'Something went wrong. Try again.';
 }
 
-function CodeField({ value, onChange, id }: { value: string; onChange: (v: string) => void; id: string }) {
+function CodeField({
+  value,
+  onChange,
+  id,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  id: string;
+}) {
   return (
     <label className="field" htmlFor={id}>
       6-digit code
@@ -61,7 +73,12 @@ export function SecondFactorOptions({
   return (
     <div className="section-stack" style={{ marginTop: 12 }}>
       {methods.length > 1 ? (
-        <div role="tablist" aria-label="Verification method" className="inline" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <div
+          role="tablist"
+          aria-label="Verification method"
+          className="inline"
+          style={{ gap: 8, flexWrap: 'wrap' }}
+        >
           {methods.map((m) => (
             <button
               key={m}
@@ -77,13 +94,16 @@ export function SecondFactorOptions({
         </div>
       ) : null}
       <div role="tabpanel">
-        {method === 'authenticator' ? <AuthenticatorMethod authenticators={authenticators} /> : null}
+        {method === 'authenticator' ? (
+          <AuthenticatorMethod authenticators={authenticators} />
+        ) : null}
         {method === 'sms' ? (
           phone ? (
             <CodeMethod channel="sms" destination={phone} />
           ) : (
             <p className="small muted">
-              No phone number is on your account. Ask an administrator to add one, or use another method.
+              No phone number is on your account. Ask an administrator to add one, or use another
+              method.
             </p>
           )
         ) : null}
@@ -116,7 +136,8 @@ function AuthenticatorMethod({ authenticators }: { authenticators: Authenticator
       // Unfinished earlier setups would block a new one.
       const existing = await mfa.listFactors();
       for (const f of existing.data?.all ?? []) {
-        if (f.factor_type === 'totp' && f.status !== 'verified') await mfa.unenroll({ factorId: f.id });
+        if (f.factor_type === 'totp' && f.status !== 'verified')
+          await mfa.unenroll({ factorId: f.id });
       }
       const result = await mfa.enroll({
         factorType: 'totp',
@@ -155,10 +176,14 @@ function AuthenticatorMethod({ authenticators }: { authenticators: Authenticator
     return (
       <div className="section-stack">
         <p className="small">
-          Use an app such as Google Authenticator, Microsoft Authenticator or Authy. You will scan a QR code once; after
-          that, open the app to get a code each time you sign in.
+          Use an app such as Google Authenticator, Microsoft Authenticator or Authy. You will scan a
+          QR code once; after that, open the app to get a code each time you sign in.
         </p>
-        {error ? <p className="notice notice-error" role="alert">{error}</p> : null}
+        {error ? (
+          <p className="notice notice-error" role="alert">
+            {error}
+          </p>
+        ) : null}
         <button type="button" className="btn btn-primary" onClick={startSetup} disabled={busy}>
           {busy ? 'Preparing…' : 'Set up authenticator app'}
         </button>
@@ -200,10 +225,16 @@ function AuthenticatorMethod({ authenticators }: { authenticators: Authenticator
           </select>
         </label>
       ) : (
-        <p className="small">Open your authenticator app and enter the current code for SafeShift.</p>
+        <p className="small">
+          Open your authenticator app and enter the current code for SafeShift.
+        </p>
       )}
       <CodeField id="totp-code" value={code} onChange={setCode} />
-      {error ? <p className="notice notice-error" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="notice notice-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       <button className="btn btn-primary" disabled={busy || !CODE_RE.test(code)}>
         {busy ? 'Verifying…' : enrolling ? 'Finish setup' : 'Verify'}
       </button>
@@ -247,7 +278,9 @@ function CodeMethod({ channel, destination }: { channel: 'sms' | 'email'; destin
     setBusy(true);
     setError('');
     try {
-      const { data, error: rpcError } = await getBrowserClient().rpc('admin_verify_second_factor', { p_code: code });
+      const { data, error: rpcError } = await getBrowserClient().rpc('admin_verify_second_factor', {
+        p_code: code,
+      });
       if (rpcError) throw new Error(rpcError.message);
       if (data !== true) {
         setError('That code is not right. Check the latest message and try again.');
@@ -275,14 +308,23 @@ function CodeMethod({ channel, destination }: { channel: 'sms' | 'email'; destin
         </p>
       )}
       {sentTo ? <CodeField id={`${channel}-code`} value={code} onChange={setCode} /> : null}
-      {error ? <p className="notice notice-error" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="notice notice-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       <div className="inline" style={{ gap: 8 }}>
         {sentTo ? (
           <button className="btn btn-primary" disabled={busy || !CODE_RE.test(code)}>
             {busy ? 'Verifying…' : 'Verify'}
           </button>
         ) : null}
-        <button type="button" className={`btn${sentTo ? '' : ' btn-primary'}`} onClick={send} disabled={busy || wait > 0}>
+        <button
+          type="button"
+          className={`btn${sentTo ? '' : ' btn-primary'}`}
+          onClick={send}
+          disabled={busy || wait > 0}
+        >
           {wait > 0 ? `Resend in ${wait}s` : sentTo ? 'Send a new code' : 'Send code'}
         </button>
       </div>

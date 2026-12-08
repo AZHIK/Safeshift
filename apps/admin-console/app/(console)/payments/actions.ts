@@ -4,7 +4,12 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 import { requireArea } from '@/lib/guard';
-import { edgeErrorMessage, refundableAmount, validateRefund, type RefundRow } from '@/lib/money/money';
+import {
+  edgeErrorMessage,
+  refundableAmount,
+  validateRefund,
+  type RefundRow,
+} from '@/lib/money/money';
 import { createClient } from '@/lib/supabase/server';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,17 +32,23 @@ export async function refundPaymentAction(formData: FormData) {
 
   // One key per rendered form: a double submit replays instead of refunding twice.
   const idempotencyKey = field(formData, 'idempotency_key');
-  if (!KEY_RE.test(idempotencyKey)) go(back, 'error', 'The form expired. Reload the page and try again.');
+  if (!KEY_RE.test(idempotencyKey))
+    go(back, 'error', 'The form expired. Reload the page and try again.');
 
   const input = {
     amount: Number(field(formData, 'amount')),
     reason: field(formData, 'reason'),
-    refund_type: (field(formData, 'refund_type') === 'full' ? 'full' : 'partial') as 'full' | 'partial',
+    refund_type: (field(formData, 'refund_type') === 'full' ? 'full' : 'partial') as
+      'full' | 'partial',
   };
 
   const supabase = await createClient();
   const [{ data: payment }, { data: refunds, error: refundsError }] = await Promise.all([
-    supabase.from('payments').select('amount, payment_type, provider_status').eq('id', paymentId).maybeSingle(),
+    supabase
+      .from('payments')
+      .select('amount, payment_type, provider_status')
+      .eq('id', paymentId)
+      .maybeSingle(),
     supabase.rpc('admin_payment_refunds', { p_payment_id: paymentId }),
   ]);
   if (refundsError) go(back, 'error', refundsError.message);
@@ -51,7 +62,12 @@ export async function refundPaymentAction(formData: FormData) {
   if (problem) go(back, 'error', problem);
 
   const { data, error } = await supabase.functions.invoke('payment-refund', {
-    body: { payment_id: paymentId, amount: input.amount, reason: input.reason, refund_type: input.refund_type },
+    body: {
+      payment_id: paymentId,
+      amount: input.amount,
+      reason: input.reason,
+      refund_type: input.refund_type,
+    },
     headers: { 'x-idempotency-key': idempotencyKey },
   });
   if (error) go(back, 'error', `Refund not sent: ${await edgeErrorMessage(error)}`);
@@ -83,7 +99,10 @@ export async function completeRefundAction(formData: FormData) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc('admin_complete_refund', { p_refund_id: refundId, p_reference: reference });
+  const { error } = await supabase.rpc('admin_complete_refund', {
+    p_refund_id: refundId,
+    p_reference: reference,
+  });
   if (error) go(back, 'error', error.message);
   revalidatePath('/payments', 'layout');
   revalidatePath('/dashboard');
@@ -101,7 +120,10 @@ export async function failRefundAction(formData: FormData) {
   if (reason.length < 3) go(back, 'error', 'Give a reason of at least 3 characters.');
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc('admin_fail_refund', { p_refund_id: refundId, p_reason: reason });
+  const { error } = await supabase.rpc('admin_fail_refund', {
+    p_refund_id: refundId,
+    p_reason: reason,
+  });
   if (error) go(back, 'error', error.message);
   revalidatePath('/payments', 'layout');
   revalidatePath('/dashboard');

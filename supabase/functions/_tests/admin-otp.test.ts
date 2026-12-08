@@ -81,10 +81,8 @@ Deno.test('parseSender, maskEmail and maskPhone', () => {
 Deno.test('admin-otp issues for the caller session and emails the code', async () => {
   const rpcs: { name: string; args: Record<string, unknown> }[] = [];
   const { client, calls } = recordingBrevo();
-  const handler = createHandler(
-    'admin-otp',
-    (req, ctx) =>
-      handle(req, ctx, { auth: fakeAuthDeps(), service: serviceMock(rpcs), email: client }),
+  const handler = createHandler('admin-otp', (req, ctx) =>
+    handle(req, ctx, { auth: fakeAuthDeps(), service: serviceMock(rpcs), email: client }),
   );
   const res = await handler(request());
   const body = await res.json();
@@ -95,14 +93,16 @@ Deno.test('admin-otp issues for the caller session and emails the code', async (
     to: 'ka••••@example.com',
     expires_in_seconds: 600,
   });
-  assertEquals(rpcs, [{
-    name: 'admin_issue_second_factor_challenge',
-    args: {
-      p_profile_id: '00000000-0000-4000-8000-000000000001',
-      p_session_id: SESSION,
-      p_channel: 'email',
+  assertEquals(rpcs, [
+    {
+      name: 'admin_issue_second_factor_challenge',
+      args: {
+        p_profile_id: '00000000-0000-4000-8000-000000000001',
+        p_session_id: SESSION,
+        p_channel: 'email',
+      },
     },
-  }]);
+  ]);
   const sent = JSON.parse(String(calls[0].init.body));
   assertEquals(sent.to, [{ email: 'kasimu@example.com' }]);
   assertStringIncludes(sent.textContent, '123456');
@@ -113,17 +113,15 @@ Deno.test('admin-otp issues for the caller session and emails the code', async (
 Deno.test('admin-otp discards the code when the email fails', async () => {
   const rpcs: { name: string; args: Record<string, unknown> }[] = [];
   const { client } = recordingBrevo(401);
-  const handler = createHandler(
-    'admin-otp',
-    (req, ctx) =>
-      handle(req, ctx, { auth: fakeAuthDeps(), service: serviceMock(rpcs), email: client }),
+  const handler = createHandler('admin-otp', (req, ctx) =>
+    handle(req, ctx, { auth: fakeAuthDeps(), service: serviceMock(rpcs), email: client }),
   );
   const res = await handler(request());
   assertEquals(res.status, 502);
-  assertEquals(rpcs.map((r) => r.name), [
-    'admin_issue_second_factor_challenge',
-    'admin_discard_email_challenge',
-  ]);
+  assertEquals(
+    rpcs.map((r) => r.name),
+    ['admin_issue_second_factor_challenge', 'admin_discard_email_challenge'],
+  );
 });
 
 Deno.test('admin-otp answers 429 inside the one-minute window', async () => {
@@ -135,20 +133,19 @@ Deno.test('admin-otp answers 429 inside the one-minute window', async () => {
         error: { code: '53400', message: 'a code was sent less than a minute ago' },
       }),
       email: recordingBrevo().client,
-    }));
+    }),
+  );
   const res = await handler(request());
   assertEquals(res.status, 429);
 });
 
 Deno.test('admin-otp needs a session id in the token', async () => {
-  const handler = createHandler(
-    'admin-otp',
-    (req, ctx) =>
-      handle(req, ctx, {
-        auth: fakeAuthDeps(),
-        service: serviceMock([]),
-        email: recordingBrevo().client,
-      }),
+  const handler = createHandler('admin-otp', (req, ctx) =>
+    handle(req, ctx, {
+      auth: fakeAuthDeps(),
+      service: serviceMock([]),
+      email: recordingBrevo().client,
+    }),
   );
   const res = await handler(request(null));
   assertEquals(res.status, 401);
@@ -171,7 +168,8 @@ Deno.test('admin-otp sends an SMS code through Meseji', async () => {
       }),
       email: recordingBrevo().client,
       sms,
-    }));
+    }),
+  );
   const res = await handler(request(SESSION, { channel: 'sms' }));
   const body = await res.json();
   assertEquals(res.status, 200);
@@ -192,14 +190,12 @@ Deno.test('admin-otp sends an SMS code through Meseji', async () => {
 
 Deno.test('admin-otp rejects an unknown channel', async () => {
   const rpcs: { name: string; args: Record<string, unknown> }[] = [];
-  const handler = createHandler(
-    'admin-otp',
-    (req, ctx) =>
-      handle(req, ctx, {
-        auth: fakeAuthDeps(),
-        service: serviceMock(rpcs),
-        email: recordingBrevo().client,
-      }),
+  const handler = createHandler('admin-otp', (req, ctx) =>
+    handle(req, ctx, {
+      auth: fakeAuthDeps(),
+      service: serviceMock(rpcs),
+      email: recordingBrevo().client,
+    }),
   );
   const res = await handler(request(SESSION, { channel: 'pigeon' }));
   assertEquals(res.status, 422);

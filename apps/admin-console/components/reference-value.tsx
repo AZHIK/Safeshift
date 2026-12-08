@@ -25,7 +25,11 @@ export function ReferenceValue({
   return (
     <span>
       {href ? <Link href={href}>{text}</Link> : text}
-      {showId && name ? <span className="mono small muted" style={{ display: 'block' }}>{v}</span> : null}
+      {showId && name ? (
+        <span className="mono small muted" style={{ display: 'block' }}>
+          {v}
+        </span>
+      ) : null}
     </span>
   );
 }

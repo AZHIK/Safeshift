@@ -82,9 +82,9 @@ describe('All tools', () => {
     expect(find('support categories').map((tool) => tool.href)).toEqual([
       '/settings/configuration/support-categories',
     ]);
-    expect(tools.filter((tool) => tool.label.toLowerCase() === 'vehicle types').map((tool) => tool.href)).toEqual(
-      ['/settings/configuration/vehicle-types'],
-    );
+    expect(
+      tools.filter((tool) => tool.label.toLowerCase() === 'vehicle types').map((tool) => tool.href),
+    ).toEqual(['/settings/configuration/vehicle-types']);
     expect(tools.map((tool) => tool.href)).toContain('/catalog');
   });
 
@@ -105,7 +105,8 @@ describe('All tools', () => {
 
 describe('Staff accounts', () => {
   it('is listed only for people who can manage staff', () => {
-    const hrefs = (held: string[]) => toolsFor(new Set(held), 'operations_admin').map((tool) => tool.href);
+    const hrefs = (held: string[]) =>
+      toolsFor(new Set(held), 'operations_admin').map((tool) => tool.href);
     expect(hrefs(['manage_admins'])).toContain('/staff');
     expect(hrefs(['view_all_users'])).not.toContain('/staff');
   });

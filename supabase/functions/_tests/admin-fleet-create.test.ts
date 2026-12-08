@@ -21,11 +21,13 @@ type Calls = {
   audit: Record<string, unknown> | null;
 };
 
-function setup(options: {
-  tables?: Record<string, TableMock>;
-  onboard?: { code: string; message: string } | null;
-  permission?: boolean;
-} = {}) {
+function setup(
+  options: {
+    tables?: Record<string, TableMock>;
+    onboard?: { code: string; message: string } | null;
+    permission?: boolean;
+  } = {},
+) {
   const calls: Calls = {
     created: [],
     deleted: [],
@@ -81,14 +83,18 @@ function setup(options: {
   };
   const handler = createHandler('admin-fleet-create', (req, ctx) =>
     handle(req, ctx, {
-      auth: fakeAuthDeps({ checkPermission: async () => options.permission ?? true }, {
-        primary_role: 'admin',
-      }),
+      auth: fakeAuthDeps(
+        { checkPermission: async () => options.permission ?? true },
+        {
+          primary_role: 'admin',
+        },
+      ),
       service,
       caller: () => caller,
       accounts,
       password: () => 'Temp-Pass_1234xyz',
-    }));
+    }),
+  );
   return { calls, handler };
 }
 
@@ -103,31 +109,34 @@ const body = {
 const request = (b: Record<string, unknown>) =>
   jsonRequest('http://localhost/functions/v1/admin-fleet-create', { body: b });
 
-Deno.test('admin-fleet-create makes the owner account, role and the fleet as the caller', async () => {
-  const { calls, handler } = setup();
-  const response = await handler(request(body));
-  const json = await response.json();
+Deno.test(
+  'admin-fleet-create makes the owner account, role and the fleet as the caller',
+  async () => {
+    const { calls, handler } = setup();
+    const response = await handler(request(body));
+    const json = await response.json();
 
-  assertEquals(response.status, 201);
-  assertEquals(json.data.owner_profile_id, OWNER);
-  assertEquals(json.data.registration_number, 'FLT-2026-00042');
-  assertEquals(json.data.temporary_password, 'Temp-Pass_1234xyz');
-  assertEquals(calls.created, ['owner@fleet.example']);
-  assertEquals(calls.profile?.primary_role, 'fleet_owner');
-  assertEquals(calls.profile?.default_country_id, COUNTRY);
-  assertEquals(calls.grant?.role_name, 'fleet_owner');
-  assertEquals(calls.grant?.country_id, COUNTRY);
-  assertEquals(calls.grant?.granted_by, CALLER);
-  assertEquals(calls.onboard, {
-    p_id: FLEET,
-    p_city: CITY,
-    p_name: 'Mwanza Movers',
-    p_owner: OWNER,
-  });
-  assertEquals(calls.audit?.action, 'created_fleet_owner_account');
-  assertEquals(JSON.stringify(calls.audit).includes('Temp-Pass'), false);
-  assertEquals(calls.deleted, []);
-});
+    assertEquals(response.status, 201);
+    assertEquals(json.data.owner_profile_id, OWNER);
+    assertEquals(json.data.registration_number, 'FLT-2026-00042');
+    assertEquals(json.data.temporary_password, 'Temp-Pass_1234xyz');
+    assertEquals(calls.created, ['owner@fleet.example']);
+    assertEquals(calls.profile?.primary_role, 'fleet_owner');
+    assertEquals(calls.profile?.default_country_id, COUNTRY);
+    assertEquals(calls.grant?.role_name, 'fleet_owner');
+    assertEquals(calls.grant?.country_id, COUNTRY);
+    assertEquals(calls.grant?.granted_by, CALLER);
+    assertEquals(calls.onboard, {
+      p_id: FLEET,
+      p_city: CITY,
+      p_name: 'Mwanza Movers',
+      p_owner: OWNER,
+    });
+    assertEquals(calls.audit?.action, 'created_fleet_owner_account');
+    assertEquals(JSON.stringify(calls.audit).includes('Temp-Pass'), false);
+    assertEquals(calls.deleted, []);
+  },
+);
 
 Deno.test('admin-fleet-create refuses callers without manage_fleets', async () => {
   const { calls, handler } = setup({ permission: false });

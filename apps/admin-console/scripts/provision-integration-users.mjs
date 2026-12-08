@@ -20,7 +20,8 @@ import { dirname, join } from 'node:path';
 const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
 const anonKey = process.env.SUPABASE_ANON_KEY;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const out = process.env.SAFESHIFT_IT_CONFIG ?? join(homedir(), '.config/safeshift/integration-users.json');
+const out =
+  process.env.SAFESHIFT_IT_CONFIG ?? join(homedir(), '.config/safeshift/integration-users.json');
 
 if (!url || !anonKey || !serviceKey) {
   console.error('SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are required.');
@@ -34,10 +35,14 @@ const headers = {
 };
 
 async function call(path, init = {}) {
-  const res = await fetch(`${url}${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+  const res = await fetch(`${url}${path}`, {
+    ...init,
+    headers: { ...headers, ...(init.headers ?? {}) },
+  });
   const text = await res.text();
   const body = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new Error(`${init.method ?? 'GET'} ${path} → ${res.status}: ${text.slice(0, 300)}`);
+  if (!res.ok)
+    throw new Error(`${init.method ?? 'GET'} ${path} → ${res.status}: ${text.slice(0, 300)}`);
   return body;
 }
 
@@ -62,7 +67,12 @@ async function upsertUser(email, fullName) {
       })
     : await call('/auth/v1/admin/users', {
         method: 'POST',
-        body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { full_name: fullName } }),
+        body: JSON.stringify({
+          email,
+          password,
+          email_confirm: true,
+          user_metadata: { full_name: fullName },
+        }),
       });
   return { id: user.id, email, password };
 }
@@ -96,4 +106,6 @@ await grantSuperAdmin(admin.id);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify({ url, anonKey, admin, user }, null, 2), { mode: 0o600 });
 chmodSync(out, 0o600);
-console.log(`Integration users ready (admin ${admin.id}, user ${user.id}). Config written to ${out}.`);
+console.log(
+  `Integration users ready (admin ${admin.id}, user ${user.id}). Config written to ${out}.`,
+);

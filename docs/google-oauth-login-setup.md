@@ -30,13 +30,13 @@ Use one Google Cloud project. Configure the **OAuth consent screen** first
 
 Create these OAuth client IDs under **APIs & Services → Credentials**:
 
-| Client type | Used for | Values |
-| --- | --- | --- |
-| **Web application** | Supabase verifies tokens against it; Android/iOS request tokens for it | Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback` |
-| **Android** (customer) | Credential Manager on Android | Package `com.safeshift.safeshift_customer` + SHA-1 |
-| **Android** (driver) | Credential Manager on Android | Package `com.safeshift.safeshift_driver` + SHA-1 |
-| **iOS** (customer) | Google sheet on iOS | Bundle ID of the customer app |
-| **iOS** (driver) | Google sheet on iOS | Bundle ID of the driver app |
+| Client type            | Used for                                                               | Values                                                                        |
+| ---------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **Web application**    | Supabase verifies tokens against it; Android/iOS request tokens for it | Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback` |
+| **Android** (customer) | Credential Manager on Android                                          | Package `com.safeshift.safeshift_customer` + SHA-1                            |
+| **Android** (driver)   | Credential Manager on Android                                          | Package `com.safeshift.safeshift_driver` + SHA-1                              |
+| **iOS** (customer)     | Google sheet on iOS                                                    | Bundle ID of the customer app                                                 |
+| **iOS** (driver)       | Google sheet on iOS                                                    | Bundle ID of the driver app                                                   |
 
 Android needs a client **for every signing key**: your debug keystore, your
 upload key, and the **Google Play app signing key** (Play Console → Setup →
@@ -92,13 +92,13 @@ Android needs no manifest changes.
 
 ## 4. Behaviour
 
-| Situation | Result |
-| --- | --- |
-| User picks an account | Signed in; profile is created on first sign-in. |
-| User closes the picker | Nothing happens; no error is shown. |
-| No Google account / UI unavailable | Message suggesting phone sign-in. |
-| Client IDs not configured | In-app browser OAuth fallback. |
-| Sign out | Also signs out of Google so the picker shows next time. |
+| Situation                          | Result                                                  |
+| ---------------------------------- | ------------------------------------------------------- |
+| User picks an account              | Signed in; profile is created on first sign-in.         |
+| User closes the picker             | Nothing happens; no error is shown.                     |
+| No Google account / UI unavailable | Message suggesting phone sign-in.                       |
+| Client IDs not configured          | In-app browser OAuth fallback.                          |
+| Sign out                           | Also signs out of Google so the picker shows next time. |
 
 ## 5. Test checklist
 

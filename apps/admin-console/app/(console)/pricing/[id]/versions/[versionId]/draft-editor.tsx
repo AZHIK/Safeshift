@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
 
-
 import { QuickAddButton } from '@/components/quick-create';
 import {
   DEFAULT_TIMEZONE,
@@ -65,9 +64,18 @@ export function DraftEditor({
 }) {
   const router = useRouter();
   // Choices added from this editor with the "+" buttons, shown with the loaded ones.
-  const [added, setAdded] = useState<EditorLookups>({ cargoTypes: [], equipment: [], zones: [], vehicleTypes: [], tariffs: [] });
+  const [added, setAdded] = useState<EditorLookups>({
+    cargoTypes: [],
+    equipment: [],
+    zones: [],
+    vehicleTypes: [],
+    tariffs: [],
+  });
   const lookups = useMemo<EditorLookups>(() => {
-    const merge = (base: Option[], extra: Option[]) => [...base, ...extra.filter((e) => !base.some((b) => b.id === e.id))];
+    const merge = (base: Option[], extra: Option[]) => [
+      ...base,
+      ...extra.filter((e) => !base.some((b) => b.id === e.id)),
+    ];
     return {
       cargoTypes: merge(loaded.cargoTypes, added.cargoTypes),
       equipment: merge(loaded.equipment, added.equipment),
@@ -77,7 +85,10 @@ export function DraftEditor({
     };
   }, [loaded, added]);
   const addChoice = (key: keyof EditorLookups, option: { value: string; label: string }) =>
-    setAdded((current) => ({ ...current, [key]: [...current[key], { id: option.value, name: option.label }] }));
+    setAdded((current) => ({
+      ...current,
+      [key]: [...current[key], { id: option.value, name: option.label }],
+    }));
   const [draft, setDraft] = useState<PricingDraft>(initial);
   const [saved, setSaved] = useState<PricingDraft>(initial);
   const [pending, startTransition] = useTransition();
@@ -138,15 +149,30 @@ export function DraftEditor({
 
   return (
     <div className="section-stack">
-      <Section title="Base rates" sub={`All amounts in ${currency}. VAT is added on top of the subtotal.`}>
+      <Section
+        title="Base rates"
+        sub={`All amounts in ${currency}. VAT is added on top of the subtotal.`}
+      >
         <div className="form-grid">
           {money('base_fare', 'Base fare')}
           {money('per_km_rate', 'Per km', 'Used beyond the last distance tier')}
           {money('per_min_rate', 'Per minute')}
           {money('minimum_charge', 'Minimum charge')}
-          {money('loading_fee', 'Loading fee', 'Charged only when the customer asks for loading help')}
-          {money('unloading_fee', 'Unloading fee', 'Charged only when the customer asks for unloading help')}
-          {money('waiting_per_min_rate', 'Waiting, per minute', 'Billed, plus VAT, for pickup waiting beyond the free minutes')}
+          {money(
+            'loading_fee',
+            'Loading fee',
+            'Charged only when the customer asks for loading help',
+          )}
+          {money(
+            'unloading_fee',
+            'Unloading fee',
+            'Charged only when the customer asks for unloading help',
+          )}
+          {money(
+            'waiting_per_min_rate',
+            'Waiting, per minute',
+            'Billed, plus VAT, for pickup waiting beyond the free minutes',
+          )}
           <label className="field">
             Free waiting minutes
             <input
@@ -169,7 +195,11 @@ export function DraftEditor({
               max="100"
               step="0.01"
               disabled={readOnly}
-              value={show(Number.isNaN(draft.base_rates.vat_rate) ? Number.NaN : round(draft.base_rates.vat_rate * 100))}
+              value={show(
+                Number.isNaN(draft.base_rates.vat_rate)
+                  ? Number.NaN
+                  : round(draft.base_rates.vat_rate * 100),
+              )}
               onChange={(e) => setRate('vat_rate', parseRequired(e.target.value) / 100)}
             />
           </label>
@@ -187,25 +217,55 @@ export function DraftEditor({
                 update({
                   distance_tiers: [
                     ...draft.distance_tiers,
-                    { min_km: last?.max_km ?? 0, max_km: null, per_km_rate: draft.base_rates.per_km_rate },
+                    {
+                      min_km: last?.max_km ?? 0,
+                      max_km: null,
+                      per_km_rate: draft.base_rates.per_km_rate,
+                    },
                   ],
                 });
               }
         }
-        empty={draft.distance_tiers.length === 0 ? 'No tiers: the base per-km rate applies to the whole trip.' : null}
+        empty={
+          draft.distance_tiers.length === 0
+            ? 'No tiers: the base per-km rate applies to the whole trip.'
+            : null
+        }
       >
         {draft.distance_tiers.map((t, i) => (
           <Row
             key={i}
             readOnly={readOnly}
-            onRemove={() => update({ distance_tiers: draft.distance_tiers.filter((_, j) => j !== i) })}
+            onRemove={() =>
+              update({ distance_tiers: draft.distance_tiers.filter((_, j) => j !== i) })
+            }
           >
-            <NumberCell label="From km" value={t.min_km} readOnly={readOnly}
-              onChange={(v) => update({ distance_tiers: replace(draft.distance_tiers, i, { ...t, min_km: v }) })} />
-            <OptionalNumberCell label="To km" value={t.max_km} readOnly={readOnly}
-              onChange={(v) => update({ distance_tiers: replace(draft.distance_tiers, i, { ...t, max_km: v }) })} />
-            <NumberCell label="Per km" value={t.per_km_rate} readOnly={readOnly}
-              onChange={(v) => update({ distance_tiers: replace(draft.distance_tiers, i, { ...t, per_km_rate: v }) })} />
+            <NumberCell
+              label="From km"
+              value={t.min_km}
+              readOnly={readOnly}
+              onChange={(v) =>
+                update({ distance_tiers: replace(draft.distance_tiers, i, { ...t, min_km: v }) })
+              }
+            />
+            <OptionalNumberCell
+              label="To km"
+              value={t.max_km}
+              readOnly={readOnly}
+              onChange={(v) =>
+                update({ distance_tiers: replace(draft.distance_tiers, i, { ...t, max_km: v }) })
+              }
+            />
+            <NumberCell
+              label="Per km"
+              value={t.per_km_rate}
+              readOnly={readOnly}
+              onChange={(v) =>
+                update({
+                  distance_tiers: replace(draft.distance_tiers, i, { ...t, per_km_rate: v }),
+                })
+              }
+            />
           </Row>
         ))}
       </Section>
@@ -216,7 +276,8 @@ export function DraftEditor({
         const minKey = kind === 'weight' ? 'min_kg' : 'min_m3';
         const maxKey = kind === 'weight' ? 'max_kg' : 'max_m3';
         const rows = draft[key] as Record<string, unknown>[];
-        const set = (next: Record<string, unknown>[]) => update({ [key]: next } as Partial<PricingDraft>);
+        const set = (next: Record<string, unknown>[]) =>
+          update({ [key]: next } as Partial<PricingDraft>);
         return (
           <Section
             key={kind}
@@ -229,7 +290,12 @@ export function DraftEditor({
                     const last = rows.at(-1);
                     set([
                       ...rows,
-                      { [minKey]: (last?.[maxKey] as number | null) ?? 0, [maxKey]: null, surcharge_type: 'flat_fee', surcharge_value: 0 },
+                      {
+                        [minKey]: (last?.[maxKey] as number | null) ?? 0,
+                        [maxKey]: null,
+                        surcharge_type: 'flat_fee',
+                        surcharge_value: 0,
+                      },
                     ]);
                   }
             }
@@ -237,14 +303,32 @@ export function DraftEditor({
           >
             {rows.map((t, i) => (
               <Row key={i} readOnly={readOnly} onRemove={() => set(rows.filter((_, j) => j !== i))}>
-                <NumberCell label={`From ${unit}`} value={t[minKey] as number} readOnly={readOnly}
-                  onChange={(v) => set(replace(rows, i, { ...t, [minKey]: v }))} />
-                <OptionalNumberCell label={`To ${unit}`} value={t[maxKey] as number | null} readOnly={readOnly}
-                  onChange={(v) => set(replace(rows, i, { ...t, [maxKey]: v }))} />
-                <SelectCell label="Type" value={t.surcharge_type as string} options={SURCHARGE_TYPES} readOnly={readOnly}
-                  onChange={(v) => set(replace(rows, i, { ...t, surcharge_type: v }))} />
-                <NumberCell label="Amount" value={t.surcharge_value as number} readOnly={readOnly} step="0.0001"
-                  onChange={(v) => set(replace(rows, i, { ...t, surcharge_value: v }))} />
+                <NumberCell
+                  label={`From ${unit}`}
+                  value={t[minKey] as number}
+                  readOnly={readOnly}
+                  onChange={(v) => set(replace(rows, i, { ...t, [minKey]: v }))}
+                />
+                <OptionalNumberCell
+                  label={`To ${unit}`}
+                  value={t[maxKey] as number | null}
+                  readOnly={readOnly}
+                  onChange={(v) => set(replace(rows, i, { ...t, [maxKey]: v }))}
+                />
+                <SelectCell
+                  label="Type"
+                  value={t.surcharge_type as string}
+                  options={SURCHARGE_TYPES}
+                  readOnly={readOnly}
+                  onChange={(v) => set(replace(rows, i, { ...t, surcharge_type: v }))}
+                />
+                <NumberCell
+                  label="Amount"
+                  value={t.surcharge_value as number}
+                  readOnly={readOnly}
+                  step="0.0001"
+                  onChange={(v) => set(replace(rows, i, { ...t, surcharge_value: v }))}
+                />
               </Row>
             ))}
           </Section>
@@ -268,17 +352,55 @@ export function DraftEditor({
         empty={draft.cargo_surcharges.length === 0 ? 'No cargo surcharges.' : null}
       >
         {draft.cargo_surcharges.map((s, i) => (
-          <Row key={i} readOnly={readOnly}
-            onRemove={() => update({ cargo_surcharges: draft.cargo_surcharges.filter((_, j) => j !== i) })}>
-            <SelectCell label="Cargo type" value={s.cargo_type_id} readOnly={readOnly} placeholder="Choose…"
+          <Row
+            key={i}
+            readOnly={readOnly}
+            onRemove={() =>
+              update({ cargo_surcharges: draft.cargo_surcharges.filter((_, j) => j !== i) })
+            }
+          >
+            <SelectCell
+              label="Cargo type"
+              value={s.cargo_type_id}
+              readOnly={readOnly}
+              placeholder="Choose…"
               options={lookups.cargoTypes.map((o) => ({ value: o.id, label: o.name }))}
               addTable="cargo_types"
               onAdded={(o) => addChoice('cargoTypes', o)}
-              onChange={(v) => update({ cargo_surcharges: replace(draft.cargo_surcharges, i, { ...s, cargo_type_id: v }) })} />
-            <SelectCell label="Type" value={s.surcharge_type} options={CARGO_SURCHARGE_TYPES} readOnly={readOnly}
-              onChange={(v) => update({ cargo_surcharges: replace(draft.cargo_surcharges, i, { ...s, surcharge_type: v as CargoSurchargeType }) })} />
-            <NumberCell label="Amount" value={s.surcharge_value} readOnly={readOnly} step="0.0001"
-              onChange={(v) => update({ cargo_surcharges: replace(draft.cargo_surcharges, i, { ...s, surcharge_value: v }) })} />
+              onChange={(v) =>
+                update({
+                  cargo_surcharges: replace(draft.cargo_surcharges, i, { ...s, cargo_type_id: v }),
+                })
+              }
+            />
+            <SelectCell
+              label="Type"
+              value={s.surcharge_type}
+              options={CARGO_SURCHARGE_TYPES}
+              readOnly={readOnly}
+              onChange={(v) =>
+                update({
+                  cargo_surcharges: replace(draft.cargo_surcharges, i, {
+                    ...s,
+                    surcharge_type: v as CargoSurchargeType,
+                  }),
+                })
+              }
+            />
+            <NumberCell
+              label="Amount"
+              value={s.surcharge_value}
+              readOnly={readOnly}
+              step="0.0001"
+              onChange={(v) =>
+                update({
+                  cargo_surcharges: replace(draft.cargo_surcharges, i, {
+                    ...s,
+                    surcharge_value: v,
+                  }),
+                })
+              }
+            />
           </Row>
         ))}
       </Section>
@@ -300,17 +422,58 @@ export function DraftEditor({
         empty={draft.equipment_surcharges.length === 0 ? 'No equipment surcharges.' : null}
       >
         {draft.equipment_surcharges.map((s, i) => (
-          <Row key={i} readOnly={readOnly}
-            onRemove={() => update({ equipment_surcharges: draft.equipment_surcharges.filter((_, j) => j !== i) })}>
-            <SelectCell label="Equipment" value={s.equipment_id} readOnly={readOnly} placeholder="Choose…"
+          <Row
+            key={i}
+            readOnly={readOnly}
+            onRemove={() =>
+              update({ equipment_surcharges: draft.equipment_surcharges.filter((_, j) => j !== i) })
+            }
+          >
+            <SelectCell
+              label="Equipment"
+              value={s.equipment_id}
+              readOnly={readOnly}
+              placeholder="Choose…"
               options={lookups.equipment.map((o) => ({ value: o.id, label: o.name }))}
               addTable="vehicle_equipment_catalog"
               onAdded={(o) => addChoice('equipment', o)}
-              onChange={(v) => update({ equipment_surcharges: replace(draft.equipment_surcharges, i, { ...s, equipment_id: v }) })} />
-            <SelectCell label="Type" value={s.surcharge_type} options={SURCHARGE_TYPES} readOnly={readOnly}
-              onChange={(v) => update({ equipment_surcharges: replace(draft.equipment_surcharges, i, { ...s, surcharge_type: v as SurchargeType }) })} />
-            <NumberCell label="Amount" value={s.surcharge_value} readOnly={readOnly} step="0.0001"
-              onChange={(v) => update({ equipment_surcharges: replace(draft.equipment_surcharges, i, { ...s, surcharge_value: v }) })} />
+              onChange={(v) =>
+                update({
+                  equipment_surcharges: replace(draft.equipment_surcharges, i, {
+                    ...s,
+                    equipment_id: v,
+                  }),
+                })
+              }
+            />
+            <SelectCell
+              label="Type"
+              value={s.surcharge_type}
+              options={SURCHARGE_TYPES}
+              readOnly={readOnly}
+              onChange={(v) =>
+                update({
+                  equipment_surcharges: replace(draft.equipment_surcharges, i, {
+                    ...s,
+                    surcharge_type: v as SurchargeType,
+                  }),
+                })
+              }
+            />
+            <NumberCell
+              label="Amount"
+              value={s.surcharge_value}
+              readOnly={readOnly}
+              step="0.0001"
+              onChange={(v) =>
+                update({
+                  equipment_surcharges: replace(draft.equipment_surcharges, i, {
+                    ...s,
+                    surcharge_value: v,
+                  }),
+                })
+              }
+            />
           </Row>
         ))}
       </Section>
@@ -349,40 +512,79 @@ export function DraftEditor({
               <div className="form-grid">
                 <label className="field">
                   Name
-                  <input className="input" disabled={readOnly} value={m.name} placeholder="Morning peak"
-                    onChange={(e) => set({ name: e.target.value })} />
+                  <input
+                    className="input"
+                    disabled={readOnly}
+                    value={m.name}
+                    placeholder="Morning peak"
+                    onChange={(e) => set({ name: e.target.value })}
+                  />
                 </label>
                 <label className="field">
                   From
-                  <input className="input" type="time" disabled={readOnly} value={m.start_time}
-                    onChange={(e) => set({ start_time: e.target.value })} />
+                  <input
+                    className="input"
+                    type="time"
+                    disabled={readOnly}
+                    value={m.start_time}
+                    onChange={(e) => set({ start_time: e.target.value })}
+                  />
                 </label>
                 <label className="field">
                   To
-                  <input className="input" type="time" disabled={readOnly} value={m.end_time}
-                    onChange={(e) => set({ end_time: e.target.value })} />
+                  <input
+                    className="input"
+                    type="time"
+                    disabled={readOnly}
+                    value={m.end_time}
+                    onChange={(e) => set({ end_time: e.target.value })}
+                  />
                 </label>
                 <label className="field">
                   Multiplier
-                  <input className="input" type="number" min="1" max="5" step="0.01" disabled={readOnly}
-                    value={show(m.multiplier)} onChange={(e) => set({ multiplier: parseRequired(e.target.value) })} />
+                  <input
+                    className="input"
+                    type="number"
+                    min="1"
+                    max="5"
+                    step="0.01"
+                    disabled={readOnly}
+                    value={show(m.multiplier)}
+                    onChange={(e) => set({ multiplier: parseRequired(e.target.value) })}
+                  />
                 </label>
                 <label className="field">
                   Applies to
-                  <select className="input" disabled={readOnly} value={m.applies_to}
-                    onChange={(e) => set({ applies_to: e.target.value as AppliesTo })}>
+                  <select
+                    className="input"
+                    disabled={readOnly}
+                    value={m.applies_to}
+                    onChange={(e) => set({ applies_to: e.target.value as AppliesTo })}
+                  >
                     {APPLIES_TO.map((o) => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
                     ))}
                   </select>
                 </label>
                 <label className="field">
                   Priority
-                  <input className="input" type="number" step="1" disabled={readOnly} value={show(m.priority)}
-                    onChange={(e) => set({ priority: parseRequired(e.target.value) })} />
+                  <input
+                    className="input"
+                    type="number"
+                    step="1"
+                    disabled={readOnly}
+                    value={show(m.priority)}
+                    onChange={(e) => set({ priority: parseRequired(e.target.value) })}
+                  />
                 </label>
               </div>
-              <fieldset className="inline" style={{ border: 0, padding: 0, margin: '8px 0', gap: 12 }} disabled={readOnly}>
+              <fieldset
+                className="inline"
+                style={{ border: 0, padding: 0, margin: '8px 0', gap: 12 }}
+                disabled={readOnly}
+              >
                 <legend className="small muted">Days</legend>
                 {DAYS.map((day, d) => (
                   <label key={day} className="field-check">
@@ -401,13 +603,22 @@ export function DraftEditor({
                   </label>
                 ))}
                 <label className="field-check" style={{ marginLeft: 'auto' }}>
-                  <input type="checkbox" checked={m.stacks} onChange={(e) => set({ stacks: e.target.checked })} />
+                  <input
+                    type="checkbox"
+                    checked={m.stacks}
+                    onChange={(e) => set({ stacks: e.target.checked })}
+                  />
                   Stacks with other windows
                 </label>
               </fieldset>
               {!readOnly ? (
-                <button type="button" className="btn btn-sm"
-                  onClick={() => update({ time_multipliers: draft.time_multipliers.filter((_, j) => j !== i) })}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() =>
+                    update({ time_multipliers: draft.time_multipliers.filter((_, j) => j !== i) })
+                  }
+                >
                   Remove window
                 </button>
               ) : null}
@@ -424,7 +635,10 @@ export function DraftEditor({
             ? undefined
             : () =>
                 update({
-                  zone_multipliers: [...draft.zone_multipliers, { service_zone_id: '', multiplier: 1.1, reason: '' }],
+                  zone_multipliers: [
+                    ...draft.zone_multipliers,
+                    { service_zone_id: '', multiplier: 1.1, reason: '' },
+                  ],
                 })
         }
         empty={
@@ -436,29 +650,71 @@ export function DraftEditor({
         }
       >
         {draft.zone_multipliers.map((z, i) => (
-          <Row key={i} readOnly={readOnly}
-            onRemove={() => update({ zone_multipliers: draft.zone_multipliers.filter((_, j) => j !== i) })}>
-            <SelectCell label="Zone" value={z.service_zone_id} readOnly={readOnly} placeholder="Choose…"
+          <Row
+            key={i}
+            readOnly={readOnly}
+            onRemove={() =>
+              update({ zone_multipliers: draft.zone_multipliers.filter((_, j) => j !== i) })
+            }
+          >
+            <SelectCell
+              label="Zone"
+              value={z.service_zone_id}
+              readOnly={readOnly}
+              placeholder="Choose…"
               options={lookups.zones.map((o) => ({ value: o.id, label: o.name }))}
               addTable="service_zones"
               onAdded={(o) => addChoice('zones', o)}
-              onChange={(v) => update({ zone_multipliers: replace(draft.zone_multipliers, i, { ...z, service_zone_id: v }) })} />
-            <NumberCell label="Multiplier" value={z.multiplier} readOnly={readOnly} step="0.01"
-              onChange={(v) => update({ zone_multipliers: replace(draft.zone_multipliers, i, { ...z, multiplier: v }) })} />
+              onChange={(v) =>
+                update({
+                  zone_multipliers: replace(draft.zone_multipliers, i, {
+                    ...z,
+                    service_zone_id: v,
+                  }),
+                })
+              }
+            />
+            <NumberCell
+              label="Multiplier"
+              value={z.multiplier}
+              readOnly={readOnly}
+              step="0.01"
+              onChange={(v) =>
+                update({
+                  zone_multipliers: replace(draft.zone_multipliers, i, { ...z, multiplier: v }),
+                })
+              }
+            />
             <label className="field" style={{ flex: 2 }}>
               Reason
-              <input className="input" disabled={readOnly} value={z.reason}
-                onChange={(e) => update({ zone_multipliers: replace(draft.zone_multipliers, i, { ...z, reason: e.target.value }) })} />
+              <input
+                className="input"
+                disabled={readOnly}
+                value={z.reason}
+                onChange={(e) =>
+                  update({
+                    zone_multipliers: replace(draft.zone_multipliers, i, {
+                      ...z,
+                      reason: e.target.value,
+                    }),
+                  })
+                }
+              />
             </label>
           </Row>
         ))}
       </Section>
 
-      <Section title="Coverage" sub="Optional: limit this version to service zones and vehicle types.">
+      <Section
+        title="Coverage"
+        sub="Optional: limit this version to service zones and vehicle types."
+      >
         <div className="form-grid">
           <div className="field">
             Service zones
-            {lookups.zones.length === 0 ? <span className="small muted">No zones in this city.</span> : null}
+            {lookups.zones.length === 0 ? (
+              <span className="small muted">No zones in this city.</span>
+            ) : null}
             {lookups.zones.map((zone) => {
               const row = draft.zones.find((z) => z.service_zone_id === zone.id);
               return (
@@ -487,7 +743,10 @@ export function DraftEditor({
                         checked={row.is_primary}
                         onChange={() =>
                           update({
-                            zones: draft.zones.map((z) => ({ ...z, is_primary: z.service_zone_id === zone.id })),
+                            zones: draft.zones.map((z) => ({
+                              ...z,
+                              is_primary: z.service_zone_id === zone.id,
+                            })),
                           })
                         }
                       />
@@ -534,7 +793,9 @@ export function DraftEditor({
               >
                 <option value="">None</option>
                 {lookups.tariffs.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
                 ))}
               </select>
               {readOnly ? null : (
@@ -550,8 +811,13 @@ export function DraftEditor({
           </label>
           <label className="field" style={{ gridColumn: 'span 2' }}>
             Notes (why this change)
-            <input className="input" disabled={readOnly} value={draft.notes}
-              onChange={(e) => update({ notes: e.target.value })} placeholder="e.g. Fuel price increase, Nov 2026" />
+            <input
+              className="input"
+              disabled={readOnly}
+              value={draft.notes}
+              onChange={(e) => update({ notes: e.target.value })}
+              placeholder="e.g. Fuel price increase, Nov 2026"
+            />
           </label>
         </div>
       </Section>
@@ -588,7 +854,12 @@ export function DraftEditor({
                     : 'No changes'}
             </span>
             <div className="inline">
-              <button type="button" className="btn" disabled={!dirty || pending} onClick={() => setDraft(saved)}>
+              <button
+                type="button"
+                className="btn"
+                disabled={!dirty || pending}
+                onClick={() => setDraft(saved)}
+              >
                 Undo changes
               </button>
               <button
@@ -651,7 +922,15 @@ function Section({
   );
 }
 
-function Row({ readOnly, onRemove, children }: { readOnly: boolean; onRemove: () => void; children: ReactNode }) {
+function Row({
+  readOnly,
+  onRemove,
+  children,
+}: {
+  readOnly: boolean;
+  onRemove: () => void;
+  children: ReactNode;
+}) {
   return (
     <div className="form-row" style={{ alignItems: 'flex-end', gap: 8, marginBottom: 8 }}>
       {children}
@@ -680,8 +959,15 @@ function NumberCell({
   return (
     <label className="field" style={{ flex: 1 }}>
       {label}
-      <input className="input" type="number" min="0" step={step} disabled={readOnly} value={show(value)}
-        onChange={(e) => onChange(parseRequired(e.target.value))} />
+      <input
+        className="input"
+        type="number"
+        min="0"
+        step={step}
+        disabled={readOnly}
+        value={show(value)}
+        onChange={(e) => onChange(parseRequired(e.target.value))}
+      />
     </label>
   );
 }
@@ -700,8 +986,16 @@ function OptionalNumberCell({
   return (
     <label className="field" style={{ flex: 1 }}>
       {label}
-      <input className="input" type="number" min="0" step="0.01" disabled={readOnly} value={show(value)}
-        placeholder="and above" onChange={(e) => onChange(parseOptional(e.target.value))} />
+      <input
+        className="input"
+        type="number"
+        min="0"
+        step="0.01"
+        disabled={readOnly}
+        value={show(value)}
+        placeholder="and above"
+        onChange={(e) => onChange(parseOptional(e.target.value))}
+      />
     </label>
   );
 }
@@ -727,7 +1021,12 @@ function SelectCell({
   onAdded?: (option: { value: string; label: string }) => void;
 }) {
   const select = (
-    <select className="input" disabled={readOnly} value={value} onChange={(e) => onChange(e.target.value)}>
+    <select
+      className="input"
+      disabled={readOnly}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
       {placeholder ? <option value="">{placeholder}</option> : null}
       {options.map((o) => (
         <option key={o.value} value={o.value}>

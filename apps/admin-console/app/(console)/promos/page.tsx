@@ -31,7 +31,14 @@ type PromoRow = {
 };
 type Summary = { promo_code_id: string; redemptions: number; total_discount: number };
 
-const STATUS_FILTERS: (PromoStatus | 'all')[] = ['all', 'live', 'scheduled', 'inactive', 'used_up', 'expired'];
+const STATUS_FILTERS: (PromoStatus | 'all')[] = [
+  'all',
+  'live',
+  'scheduled',
+  'inactive',
+  'used_up',
+  'expired',
+];
 
 export default async function PromosPage({
   searchParams,
@@ -42,7 +49,9 @@ export default async function PromosPage({
   const params = await searchParams;
   const query = typeof params.q === 'string' ? params.q.replace(/[,()*%\\]/g, ' ').trim() : '';
   const statusFilter =
-    typeof params.status === 'string' && (STATUS_FILTERS as string[]).includes(params.status) ? params.status : 'all';
+    typeof params.status === 'string' && (STATUS_FILTERS as string[]).includes(params.status)
+      ? params.status
+      : 'all';
   const supabase = await createClient();
 
   let promoQuery = supabase
@@ -73,7 +82,8 @@ export default async function PromosPage({
 
   return (
     <>
-      <PageHeader records={['promos']}
+      <PageHeader
+        records={['promos']}
         title="Promos"
         description="Discount codes customers enter at booking. A promo applies only while live, within its limits and rules."
         actions={
@@ -84,7 +94,9 @@ export default async function PromosPage({
       />
       <Notice searchParams={params} />
       {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
-      {summaryError ? <div className="notice notice-error">{friendlyError(summaryError.message)}</div> : null}
+      {summaryError ? (
+        <div className="notice notice-error">{friendlyError(summaryError.message)}</div>
+      ) : null}
 
       <div className="card">
         <div className="card-pad config-toolbar">
@@ -97,7 +109,12 @@ export default async function PromosPage({
               placeholder="Search by code or name"
               aria-label="Search promos"
             />
-            <select className="input" name="status" defaultValue={statusFilter} aria-label="Filter by status">
+            <select
+              className="input"
+              name="status"
+              defaultValue={statusFilter}
+              aria-label="Filter by status"
+            >
               {STATUS_FILTERS.map((s) => (
                 <option key={s} value={s}>
                   {s === 'all' ? 'All statuses' : PROMO_STATUS[s].label}
@@ -111,7 +128,11 @@ export default async function PromosPage({
         </div>
         <DataTable
           columns={['Code', 'Discount', 'Valid', 'Used', 'Discount given', 'Status']}
-          empty={query || statusFilter !== 'all' ? 'No promos match these filters.' : 'No promo codes yet.'}
+          empty={
+            query || statusFilter !== 'all'
+              ? 'No promos match these filters.'
+              : 'No promo codes yet.'
+          }
           actions={rows.map(({ promo, used }) => (
             <RecordActions
               key={promo.id}
@@ -129,7 +150,11 @@ export default async function PromosPage({
                   fields: { promo_id: promo.id, active: promo.is_active ? 'false' : 'true' },
                 },
                 used > 0
-                  ? { kind: 'disabled', label: 'Delete', note: 'Redeemed promos are kept for the records; pause it instead.' }
+                  ? {
+                      kind: 'disabled',
+                      label: 'Delete',
+                      note: 'Redeemed promos are kept for the records; pause it instead.',
+                    }
                   : {
                       kind: 'form',
                       label: 'Delete',
@@ -152,7 +177,8 @@ export default async function PromosPage({
               {describeDiscount(promo, (v, c) => formatMoney(v, c))}
               {Number(promo.min_purchase_amount) > 0 ? (
                 <div className="small muted">
-                  Fare from {formatMoney(promo.min_purchase_amount, promo.currency_code?.trim() || 'TZS')}
+                  Fare from{' '}
+                  {formatMoney(promo.min_purchase_amount, promo.currency_code?.trim() || 'TZS')}
                 </div>
               ) : null}
             </div>,

@@ -103,22 +103,22 @@ export async function handle(
   try {
     const result = deps.transfer
       ? await deps.transfer(
-        providerCode,
-        Number(payout.net_amount),
-        payout.currency_code,
-        profile.phone,
-        `payout:${payout.id}`,
-      )
+          providerCode,
+          Number(payout.net_amount),
+          payout.currency_code,
+          profile.phone,
+          `payout:${payout.id}`,
+        )
       : await requirePayouts(await paymentGateway(providerCode, ctx.requestId))({
-        amount: Number(payout.net_amount),
-        currency: payout.currency_code,
-        phone: profile.phone,
-        // Alphanumeric, 20 characters, stable per payout so a retry is not
-        // a second transfer.
-        orderReference: orderReference('PO', payout.id),
-        recipientName: profile.name,
-        description: 'SafeShift driver payout',
-      });
+          amount: Number(payout.net_amount),
+          currency: payout.currency_code,
+          phone: profile.phone,
+          // Alphanumeric, 20 characters, stable per payout so a retry is not
+          // a second transfer.
+          orderReference: orderReference('PO', payout.id),
+          recipientName: profile.name,
+          description: 'SafeShift driver payout',
+        });
 
     providerAccepted = result.status !== 'failed';
     const { error: processingError } = await service
@@ -152,9 +152,8 @@ export async function handle(
         .from('payouts')
         .update({
           status: 'failed',
-          failure_reason: error instanceof Error
-            ? error.message.slice(0, 1_000)
-            : 'provider_payout_failed',
+          failure_reason:
+            error instanceof Error ? error.message.slice(0, 1_000) : 'provider_payout_failed',
         })
         .eq('id', payout.id)
         .then(

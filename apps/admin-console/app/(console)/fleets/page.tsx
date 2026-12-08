@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { friendlyError } from '@/lib/errors';
-import { FleetOnboarding,FleetReview } from './operations';
+import { FleetOnboarding, FleetReview } from './operations';
 import { setFleetActiveAction } from '@/app/(console)/users/actions';
 import { ConfirmSubmit } from '@/components/confirm-submit';
 import { Notice } from '@/components/notice';
@@ -19,12 +19,19 @@ import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
-export default async function FleetsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+export default async function FleetsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
   const session = await requireArea('fleets');
   // Owners run their fleet under /fleet; this list is the staff view.
   if (session.role === 'fleet_owner') redirect('/fleet');
   const supabase = await createClient();
-  const [manage,mayBill] = await Promise.all([hasPermission('manage_fleets'),hasPermission('manage_commission')]);
+  const [manage, mayBill] = await Promise.all([
+    hasPermission('manage_fleets'),
+    hasPermission('manage_commission'),
+  ]);
   let fleetQuery = supabase
     .from('fleets')
     .select(
@@ -84,12 +91,13 @@ export default async function FleetsPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader records={['fleets']}
+      <PageHeader
+        records={['fleets']}
         title={session.role === 'fleet_owner' ? 'My fleet' : 'Fleets'}
         description="Fleet owners manage their own vehicles and drivers. Operations staff can see all fleets, verification state, and billing events."
       />
       <Notice searchParams={await searchParams} />
-      {manage && <FleetOnboarding/>}
+      {manage && <FleetOnboarding />}
       {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
       {(fleets ?? []).length === 0 ? (
         <div className="card table-empty">No fleets found.</div>
@@ -121,10 +129,21 @@ export default async function FleetsPage({ searchParams }: { searchParams: Promi
                     <Link className="btn btn-sm" href={`/fleet?fleet=${fleet.id}`}>
                       Operations
                     </Link>
-                    <RecordActions table="fleets" id={fleet.id} label={`Actions for ${fleet.name}`} />
+                    <RecordActions
+                      table="fleets"
+                      id={fleet.id}
+                      label={`Actions for ${fleet.name}`}
+                    />
                   </div>
                 </div>
-                {fleet.is_active && <FleetReview id={fleet.id} mayVerify={manage && !fleet.verified_at} mayBill={mayBill} rate={fleet.commission_rate_override}/>}
+                {fleet.is_active && (
+                  <FleetReview
+                    id={fleet.id}
+                    mayVerify={manage && !fleet.verified_at}
+                    mayBill={mayBill}
+                    rate={fleet.commission_rate_override}
+                  />
+                )}
                 <div className="grid grid-3" style={{ marginTop: 12 }}>
                   <div
                     className="trip-cell"
@@ -171,12 +190,23 @@ export default async function FleetsPage({ searchParams }: { searchParams: Promi
                 <form className="card-pad form" action={setFleetActiveAction}>
                   <input type="hidden" name="fleet_id" value={fleet.id} />
                   <input type="hidden" name="active" value={String(!fleet.is_active)} />
-                  {fleet.deactivation_reason && <p>Suspension reason · {fleet.deactivation_reason}</p>}
+                  {fleet.deactivation_reason && (
+                    <p>Suspension reason · {fleet.deactivation_reason}</p>
+                  )}
                   <label className="field">
                     {fleet.is_active ? 'Reason for suspension' : 'Reactivation note (optional)'}
-                    <input className="input" name="reason" required={fleet.is_active} minLength={fleet.is_active ? 3 : undefined} maxLength={500} />
+                    <input
+                      className="input"
+                      name="reason"
+                      required={fleet.is_active}
+                      minLength={fleet.is_active ? 3 : undefined}
+                      maxLength={500}
+                    />
                   </label>
-                  <ConfirmSubmit message={`${fleet.is_active ? 'Suspend' : 'Reactivate'} ${fleet.name}?`} className={fleet.is_active ? 'btn btn-danger' : 'btn btn-primary'}>
+                  <ConfirmSubmit
+                    message={`${fleet.is_active ? 'Suspend' : 'Reactivate'} ${fleet.name}?`}
+                    className={fleet.is_active ? 'btn btn-danger' : 'btn btn-primary'}
+                  >
                     {fleet.is_active ? 'Suspend fleet' : 'Reactivate fleet'}
                   </ConfirmSubmit>
                 </form>
@@ -209,7 +239,13 @@ export default async function FleetsPage({ searchParams }: { searchParams: Promi
                         key={entry.id}
                         table="fleet_vehicles"
                         id={entry.id}
-                        items={[{ kind: 'link', label: 'Open vehicle', href: recordHref('vehicles', entry.vehicle_id) }]}
+                        items={[
+                          {
+                            kind: 'link',
+                            label: 'Open vehicle',
+                            href: recordHref('vehicles', entry.vehicle_id),
+                          },
+                        ]}
                       />
                     ))}
                     empty="No vehicles assigned."

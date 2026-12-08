@@ -16,7 +16,9 @@ type Config = { url: string; anonKey: string; admin: Account; user: Account };
 
 const configPath = process.env.SAFESHIFT_IT_CONFIG;
 const config: Config | null =
-  configPath && existsSync(configPath) ? (JSON.parse(readFileSync(configPath, 'utf8')) as Config) : null;
+  configPath && existsSync(configPath)
+    ? (JSON.parse(readFileSync(configPath, 'utf8')) as Config)
+    : null;
 
 async function send(client: SupabaseClient, channel: string) {
   const { data, error } = await client.functions.invoke('admin-otp', { body: { channel } });
@@ -36,8 +38,13 @@ describe.skipIf(!config)('email and SMS second factor (deployed)', () => {
   let admin: SupabaseClient;
 
   beforeAll(async () => {
-    admin = createClient(config!.url, config!.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { error } = await admin.auth.signInWithPassword({ email: config!.admin.email, password: config!.admin.password });
+    admin = createClient(config!.url, config!.anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { error } = await admin.auth.signInWithPassword({
+      email: config!.admin.email,
+      password: config!.admin.password,
+    });
     if (error) throw error;
   }, 30_000);
 

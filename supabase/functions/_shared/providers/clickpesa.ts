@@ -15,7 +15,13 @@
  * - There is no sandbox and no refund API.
  */
 import { ProviderError } from '../errors.ts';
-import { constantTimeEqual, type FetchLike, hmacSha256Hex, requestJson, type SleepLike } from './base.ts';
+import {
+  constantTimeEqual,
+  type FetchLike,
+  hmacSha256Hex,
+  requestJson,
+  type SleepLike,
+} from './base.ts';
 
 export interface ClickPesaConfig {
   clientId: string;
@@ -30,14 +36,7 @@ export interface ClickPesaConfig {
 }
 
 export type ClickPesaPaymentStatus =
-  | 'SUCCESS'
-  | 'SETTLED'
-  | 'PROCESSING'
-  | 'PENDING'
-  | 'FAILED'
-  | 'ON-HOLD'
-  | 'REFUNDED'
-  | 'REVERSED';
+  'SUCCESS' | 'SETTLED' | 'PROCESSING' | 'PENDING' | 'FAILED' | 'ON-HOLD' | 'REFUNDED' | 'REVERSED';
 
 export const CLICKPESA_DEFAULT_BASE_URL = 'https://api.clickpesa.com/third-parties';
 
@@ -76,7 +75,10 @@ export function clickPesaPhone(phone: string): string {
 /** An alphanumeric reference of at most 20 characters. */
 export function assertOrderReference(reference: string): void {
   if (!/^[A-Za-z0-9]{1,20}$/.test(reference)) {
-    throw new ProviderError('clickpesa', 'orderReference must be alphanumeric, at most 20 characters');
+    throw new ProviderError(
+      'clickpesa',
+      'orderReference must be alphanumeric, at most 20 characters',
+    );
   }
 }
 
@@ -162,7 +164,12 @@ export class ClickPesaClient {
     currency: string;
     phone: string;
     orderReference: string;
-  }): Promise<{ id: string; status: ClickPesaPaymentStatus; orderReference: string; channel?: string }> {
+  }): Promise<{
+    id: string;
+    status: ClickPesaPaymentStatus;
+    orderReference: string;
+    channel?: string;
+  }> {
     assertOrderReference(input.orderReference);
     if (input.currency !== 'TZS') {
       throw new ProviderError('clickpesa', 'ClickPesa mobile money collects TZS only');
@@ -184,7 +191,10 @@ export class ClickPesaClient {
   /** The payment's current status, straight from ClickPesa. */
   async queryPayment(
     orderReference: string,
-  ): Promise<{ status: 'pending' | 'succeeded' | 'failed' | 'cancelled'; amount: number | null } | null> {
+  ): Promise<{
+    status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+    amount: number | null;
+  } | null> {
     const { data } = await requestJson<unknown>(
       'clickpesa',
       `${this.baseUrl}/payments/${encodeURIComponent(orderReference)}`,
@@ -204,7 +214,8 @@ export class ClickPesaClient {
         amount: Number(r.collectedAmount ?? NaN),
       };
     });
-    const winner = mapped.find((m) => m.status === 'succeeded') ??
+    const winner =
+      mapped.find((m) => m.status === 'succeeded') ??
       mapped.find((m) => m.status === 'pending') ??
       mapped[0];
     return { status: winner.status, amount: Number.isFinite(winner.amount) ? winner.amount : null };

@@ -70,7 +70,9 @@ describe('SecondFactorOptions', () => {
   });
 
   it('shows only the authenticator, with no method tabs, by default', () => {
-    render(<SecondFactorOptions authenticators={[]} email="ka••••@example.com" phone="+255 •••• 678" />);
+    render(
+      <SecondFactorOptions authenticators={[]} email="ka••••@example.com" phone="+255 •••• 678" />,
+    );
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(screen.queryByText('Text message')).not.toBeInTheDocument();
     expect(screen.queryByText('Email')).not.toBeInTheDocument();
@@ -78,7 +80,14 @@ describe('SecondFactorOptions', () => {
   });
 
   it('offers all three methods and explains a missing phone number', () => {
-    render(<SecondFactorOptions methods={ALL} authenticators={[]} email="ka••••@example.com" phone={null} />);
+    render(
+      <SecondFactorOptions
+        methods={ALL}
+        authenticators={[]}
+        email="ka••••@example.com"
+        phone={null}
+      />,
+    );
     expect(screen.getByRole('tab', { name: 'Authenticator app' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Text message' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Email' })).toBeInTheDocument();
@@ -87,10 +96,15 @@ describe('SecondFactorOptions', () => {
   });
 
   it('shows a scannable QR code when setting up an authenticator', async () => {
-    mfa.listFactors.mockResolvedValue({ data: { all: [{ id: 'old', factor_type: 'totp', status: 'unverified' }] } });
+    mfa.listFactors.mockResolvedValue({
+      data: { all: [{ id: 'old', factor_type: 'totp', status: 'unverified' }] },
+    });
     mfa.unenroll.mockResolvedValue({ error: null });
     mfa.enroll.mockResolvedValue({
-      data: { id: 'f1', totp: { qr_code: 'data:image/svg+xml;utf-8,<svg/>', secret: 'JBSWY3DPEHPK3PXP' } },
+      data: {
+        id: 'f1',
+        totp: { qr_code: 'data:image/svg+xml;utf-8,<svg/>', secret: 'JBSWY3DPEHPK3PXP' },
+      },
       error: null,
     });
     render(<SecondFactorOptions authenticators={[]} email={null} phone={null} />);
@@ -101,22 +115,42 @@ describe('SecondFactorOptions', () => {
     expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument();
     // The stale unfinished setup was removed before enrolling again.
     expect(mfa.unenroll).toHaveBeenCalledWith({ factorId: 'old' });
-    expect(mfa.enroll).toHaveBeenCalledWith(expect.objectContaining({ factorType: 'totp', issuer: 'SafeShift' }));
+    expect(mfa.enroll).toHaveBeenCalledWith(
+      expect.objectContaining({ factorType: 'totp', issuer: 'SafeShift' }),
+    );
   });
 
   it('asks only for a code when an authenticator is already set up', () => {
-    render(<SecondFactorOptions authenticators={[{ id: 'f1', label: 'Phone' }]} email={null} phone={null} />);
-    expect(screen.queryByRole('button', { name: 'Set up authenticator app' })).not.toBeInTheDocument();
+    render(
+      <SecondFactorOptions
+        authenticators={[{ id: 'f1', label: 'Phone' }]}
+        email={null}
+        phone={null}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Set up authenticator app' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByLabelText('6-digit code')).toBeInTheDocument();
   });
 
   it('sends an email code, then verifies it with the database', async () => {
-    invoke.mockResolvedValue({ data: { data: { sent: true, to: 'ka••••@example.com' } }, error: null });
+    invoke.mockResolvedValue({
+      data: { data: { sent: true, to: 'ka••••@example.com' } },
+      error: null,
+    });
     rpc.mockResolvedValue({ data: true, error: null });
     const replace = vi.fn();
     Object.defineProperty(window, 'location', { value: { replace }, writable: true });
 
-    render(<SecondFactorOptions methods={ALL} authenticators={[]} email="ka••••@example.com" phone="+255 •••• 678" />);
+    render(
+      <SecondFactorOptions
+        methods={ALL}
+        authenticators={[]}
+        email="ka••••@example.com"
+        phone="+255 •••• 678"
+      />,
+    );
     fireEvent.click(screen.getByRole('tab', { name: 'Email' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
 
@@ -126,7 +160,9 @@ describe('SecondFactorOptions', () => {
 
     fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '12 34 56' } });
     fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith('admin_verify_second_factor', { p_code: '123456' }));
+    await waitFor(() =>
+      expect(rpc).toHaveBeenCalledWith('admin_verify_second_factor', { p_code: '123456' }),
+    );
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
   });
 
@@ -135,13 +171,19 @@ describe('SecondFactorOptions', () => {
       data: null,
       error: {
         message: 'Edge Function returned a non-2xx status code',
-        context: { json: async () => ({ error: { message: 'a code was sent less than a minute ago' } }) },
+        context: {
+          json: async () => ({ error: { message: 'a code was sent less than a minute ago' } }),
+        },
       },
     });
-    render(<SecondFactorOptions methods={ALL} authenticators={[]} email={null} phone="+255 •••• 678" />);
+    render(
+      <SecondFactorOptions methods={ALL} authenticators={[]} email={null} phone="+255 •••• 678" />,
+    );
     fireEvent.click(screen.getByRole('tab', { name: 'Text message' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('a code was sent less than a minute ago');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'a code was sent less than a minute ago',
+    );
     expect(invoke).toHaveBeenCalledWith('admin-otp', { body: { channel: 'sms' } });
   });
 });

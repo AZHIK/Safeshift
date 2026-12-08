@@ -33,7 +33,8 @@ export default async function AuditPage() {
 
   return (
     <>
-      <PageHeader records={['audit']}
+      <PageHeader
+        records={['audit']}
         title="Change history"
         description="Every staff action, newest first. Entries cannot be changed. Verification decisions, pricing changes, refunds, and account interventions are recorded here."
       />
@@ -65,8 +66,13 @@ export default async function AuditPage() {
                 ) : null}
               </div>,
               <span className="small" key="e">
-                {entityName(entry.entity_type, entry.entity_id) ?? titleize(entry.entity_type ?? '—')}
-                <div className={entityName(entry.entity_type, entry.entity_id) ? 'muted' : 'mono muted'}>
+                {entityName(entry.entity_type, entry.entity_id) ??
+                  titleize(entry.entity_type ?? '—')}
+                <div
+                  className={
+                    entityName(entry.entity_type, entry.entity_id) ? 'muted' : 'mono muted'
+                  }
+                >
                   {entityName(entry.entity_type, entry.entity_id)
                     ? titleize(entry.entity_type ?? '')
                     : shortId(entry.entity_id)}
@@ -89,7 +95,15 @@ export default async function AuditPage() {
                 id={entry.id}
                 items={[
                   ...(href ? [{ kind: 'link' as const, label: 'Open changed record', href }] : []),
-                  ...(entry.admin_profile_id ? [{ kind: 'link' as const, label: 'Open admin', href: `/users/${entry.admin_profile_id}` }] : []),
+                  ...(entry.admin_profile_id
+                    ? [
+                        {
+                          kind: 'link' as const,
+                          label: 'Open admin',
+                          href: `/users/${entry.admin_profile_id}`,
+                        },
+                      ]
+                    : []),
                 ]}
               />
             );

@@ -109,7 +109,11 @@ export default async function StuckJobsPage({
                 <form action={releaseDriverAction}>
                   <input type="hidden" name="job_id" value={job.job_id} />
                   <input type="hidden" name="return_to" value="/jobs/stuck" />
-                  <input type="hidden" name="reason" value={`Released by operations: ${job.issue}`} />
+                  <input
+                    type="hidden"
+                    name="reason"
+                    value={`Released by operations: ${job.issue}`}
+                  />
                   <ConfirmSubmit
                     className="btn btn-sm btn-primary"
                     message="Release the driver? The job goes back to dispatch to find someone else."
@@ -135,7 +139,8 @@ export default async function StuckJobsPage({
                     action: cancelJobAsOpsAction,
                     fields: { job_id: job.job_id, return_to: '/jobs/stuck' },
                     reason: 'Why are you cancelling this job?',
-                    confirm: 'The customer and driver are told the job was cancelled by operations.',
+                    confirm:
+                      'The customer and driver are told the job was cancelled by operations.',
                     danger: true,
                   },
                 ]}

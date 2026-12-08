@@ -65,17 +65,27 @@ on conflict (code) do nothing;
 -- ----------------------------------------------------------------------------
 insert into public.countries (
   id, iso_code, name, default_currency_id, default_timezone, default_language_id,
-  regulatory_framework, tax_registration_required, is_active, launched_at, config
+  regulatory_framework, tax_registration_required, is_active, launched_at
 )
 values (
   '9c000000-0000-4000-8000-000000000003', 'NG', 'Nigeria',
   (select id from public.currencies where code = 'NGN'),
   'Africa/Lagos',
   (select id from public.languages where code = 'en'),
-  'FRSC', false, false, null,
-  '{"mobile_money_providers": ["palm_pay"], "pdpc_registration_required": false, "example_country": true}'::jsonb
+  'FRSC', false, false, null
 )
 on conflict (iso_code) do nothing;
+
+insert into public.country_configurations (country_id, config_key, config_value, description)
+select c.id, v.config_key, v.config_value::jsonb, 'Example country configuration'
+from public.countries c
+join (values
+  ('mobile_money_providers', '["palm_pay"]'),
+  ('pdpc_registration_required', 'false'),
+  ('example_country', 'true')
+) as v(config_key, config_value) on true
+where c.iso_code = 'NG'
+on conflict (country_id, config_key) do nothing;
 
 -- ----------------------------------------------------------------------------
 -- 4. Region

@@ -50,7 +50,8 @@ export function temporaryPassword(length = 16): string {
 function randomIndex(size: number): number {
   const buffer = new Uint32Array(1);
   const limit = Math.floor(0x1_0000_0000 / size) * size;
-  do crypto.getRandomValues(buffer); while (buffer[0] >= limit);
+  do crypto.getRandomValues(buffer);
+  while (buffer[0] >= limit);
   return buffer[0] % size;
 }
 
@@ -89,8 +90,9 @@ type Grant = {
 };
 
 function live(grant: Grant, now: Date): boolean {
-  return grant.is_active && !grant.revoked_at &&
-    (!grant.expires_at || new Date(grant.expires_at) > now);
+  return (
+    grant.is_active && !grant.revoked_at && (!grant.expires_at || new Date(grant.expires_at) > now)
+  );
 }
 
 /**

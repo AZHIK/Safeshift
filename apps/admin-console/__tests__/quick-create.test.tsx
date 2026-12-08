@@ -5,7 +5,11 @@ const { rpc, canQuickCreate, revalidatePath, actions } = vi.hoisted(() => ({
   rpc: vi.fn(),
   canQuickCreate: vi.fn(),
   revalidatePath: vi.fn(),
-  actions: { loadQuickCreateForm: vi.fn(), quickCreateRecord: vi.fn(), quickCreatableTables: vi.fn() },
+  actions: {
+    loadQuickCreateForm: vi.fn(),
+    quickCreateRecord: vi.fn(),
+    quickCreatableTables: vi.fn(),
+  },
 }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ rpc }) }));
 vi.mock('next/cache', () => ({ revalidatePath }));
@@ -16,9 +20,36 @@ vi.mock('@/lib/data-records', async (orig) => ({
 
 const id = '00000000-0000-4000-8000-000000000001';
 const columns = [
-  { column_name: 'id', data_type: 'uuid', is_nullable: false, has_default: true, is_primary_key: true, is_generated: false, references_table: null, enum_values: null },
-  { column_name: 'name', data_type: 'text', is_nullable: false, has_default: false, is_primary_key: false, is_generated: false, references_table: null, enum_values: null },
-  { column_name: 'notes', data_type: 'text', is_nullable: true, has_default: false, is_primary_key: false, is_generated: false, references_table: null, enum_values: null },
+  {
+    column_name: 'id',
+    data_type: 'uuid',
+    is_nullable: false,
+    has_default: true,
+    is_primary_key: true,
+    is_generated: false,
+    references_table: null,
+    enum_values: null,
+  },
+  {
+    column_name: 'name',
+    data_type: 'text',
+    is_nullable: false,
+    has_default: false,
+    is_primary_key: false,
+    is_generated: false,
+    references_table: null,
+    enum_values: null,
+  },
+  {
+    column_name: 'notes',
+    data_type: 'text',
+    is_nullable: true,
+    has_default: false,
+    is_primary_key: false,
+    is_generated: false,
+    references_table: null,
+    enum_values: null,
+  },
 ];
 const form = (values: Record<string, string>) => {
   const data = new FormData();
@@ -40,16 +71,22 @@ describe('quick-create actions', () => {
 
   it('adds the row and returns it as a choice', async () => {
     const { quickCreateRecord } = await import('@/app/(console)/data/quick-create');
-    await expect(quickCreateRecord('cities', form({ 'f:name': 'Arusha', 'f:notes': '' }))).resolves.toEqual({
+    await expect(
+      quickCreateRecord('cities', form({ 'f:name': 'Arusha', 'f:notes': '' })),
+    ).resolves.toEqual({
       ok: true,
       option: { value: id, label: 'Arusha' },
     });
-    expect(rpc).toHaveBeenCalledWith('admin_record_insert', { p_table: 'cities', p_values: { name: 'Arusha' } });
+    expect(rpc).toHaveBeenCalledWith('admin_record_insert', {
+      p_table: 'cities',
+      p_values: { name: 'Arusha' },
+    });
   });
 
   it('refuses tables the caller may not add to before touching the database', async () => {
     canQuickCreate.mockResolvedValue(false);
-    const { quickCreateRecord, loadQuickCreateForm } = await import('@/app/(console)/data/quick-create');
+    const { quickCreateRecord, loadQuickCreateForm } =
+      await import('@/app/(console)/data/quick-create');
     await expect(quickCreateRecord('profiles', form({}))).resolves.toMatchObject({ ok: false });
     await expect(loadQuickCreateForm('profiles')).resolves.toMatchObject({ ok: false });
     expect(rpc).not.toHaveBeenCalled();
@@ -57,14 +94,22 @@ describe('quick-create actions', () => {
 
   it('returns the database error instead of throwing', async () => {
     rpc.mockImplementation(async (name: string) =>
-      name === 'admin_record_columns' ? { data: columns, error: null } : { data: null, error: { message: 'duplicate name' } });
+      name === 'admin_record_columns'
+        ? { data: columns, error: null }
+        : { data: null, error: { message: 'duplicate name' } },
+    );
     const { quickCreateRecord } = await import('@/app/(console)/data/quick-create');
-    await expect(quickCreateRecord('cities', form({ 'f:name': 'Dar' }))).resolves.toEqual({ ok: false, error: 'duplicate name' });
+    await expect(quickCreateRecord('cities', form({ 'f:name': 'Dar' }))).resolves.toEqual({
+      ok: false,
+      error: 'duplicate name',
+    });
   });
 
   it('only answers for table names', async () => {
     const { quickCreatableTables } = await import('@/app/(console)/data/quick-create');
-    await expect(quickCreatableTables(['cities', 'bad name!', 'cities'])).resolves.toEqual(['cities']);
+    await expect(quickCreatableTables(['cities', 'bad name!', 'cities'])).resolves.toEqual([
+      'cities',
+    ]);
     expect(canQuickCreate).toHaveBeenCalledTimes(1);
   });
 });
@@ -75,7 +120,10 @@ describe('QuickCreateButton', () => {
     vi.doMock('@/app/(console)/data/quick-create', () => actions);
     vi.doMock('@/app/(console)/data/actions', () => ({ searchReferenceAction: vi.fn() }));
     actions.loadQuickCreateForm.mockResolvedValue({ ok: true, columns, references: {} });
-    actions.quickCreateRecord.mockResolvedValue({ ok: true, option: { value: id, label: 'Arusha' } });
+    actions.quickCreateRecord.mockResolvedValue({
+      ok: true,
+      option: { value: id, label: 'Arusha' },
+    });
   });
 
   it('names the record in singular', async () => {
@@ -141,7 +189,9 @@ describe('QuickCreateButton', () => {
   });
 
   it('shows the + only when the server says the table may be added to', async () => {
-    actions.quickCreatableTables.mockImplementation(async (tables: string[]) => tables.filter((t) => t === 'cities'));
+    actions.quickCreatableTables.mockImplementation(async (tables: string[]) =>
+      tables.filter((t) => t === 'cities'),
+    );
     const { QuickAddButton } = await import('@/components/quick-create');
     render(
       <>
@@ -159,7 +209,10 @@ describe('ReferenceSelect with a +', () => {
     vi.resetModules();
     vi.doMock('@/app/(console)/data/quick-create', () => actions);
     actions.loadQuickCreateForm.mockResolvedValue({ ok: true, columns, references: {} });
-    actions.quickCreateRecord.mockResolvedValue({ ok: true, option: { value: id, label: 'Arusha' } });
+    actions.quickCreateRecord.mockResolvedValue({
+      ok: true,
+      option: { value: id, label: 'Arusha' },
+    });
   });
 
   it('adds the new row to its choices and selects it', async () => {

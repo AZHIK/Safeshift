@@ -16,7 +16,10 @@ function go(path: string, kind: 'ok' | 'error', message: string): never {
 export type SavePromoResult = { ok: true; id: string } | { ok: false; errors: string[] };
 
 /** Creates (promoId null) or updates a promo with its eligibility rules. */
-export async function savePromoAction(promoId: string | null, form: PromoForm): Promise<SavePromoResult> {
+export async function savePromoAction(
+  promoId: string | null,
+  form: PromoForm,
+): Promise<SavePromoResult> {
   await requireArea('promos');
   if (promoId !== null && !UUID_RE.test(promoId)) return { ok: false, errors: ['Invalid promo.'] };
 
@@ -44,7 +47,10 @@ export async function setPromoActiveAction(formData: FormData) {
   const active = formData.get('active') === 'true';
 
   const supabase = await createClient();
-  const { error } = await supabase.from('promo_codes').update({ is_active: active }).eq('id', promoId);
+  const { error } = await supabase
+    .from('promo_codes')
+    .update({ is_active: active })
+    .eq('id', promoId);
   if (error) go(back, 'error', error.message);
   revalidatePath('/promos', 'layout');
   go(back, 'ok', active ? 'Promo resumed.' : 'Promo paused. Customers can no longer apply it.');

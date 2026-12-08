@@ -17,11 +17,18 @@ type Config = { url: string; anonKey: string; admin: Account; user: Account };
 
 const configPath = process.env.SAFESHIFT_IT_CONFIG;
 const config: Config | null =
-  configPath && existsSync(configPath) ? (JSON.parse(readFileSync(configPath, 'utf8')) as Config) : null;
+  configPath && existsSync(configPath)
+    ? (JSON.parse(readFileSync(configPath, 'utf8')) as Config)
+    : null;
 
 async function signIn(account: Account): Promise<SupabaseClient> {
-  const client = createClient(config!.url, config!.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { error } = await client.auth.signInWithPassword({ email: account.email, password: account.password });
+  const client = createClient(config!.url, config!.anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await client.auth.signInWithPassword({
+    email: account.email,
+    password: account.password,
+  });
   if (error) throw new Error(`sign-in failed for ${account.email}: ${error.message}`);
   return client;
 }
@@ -80,39 +87,72 @@ describe.skipIf(!config)('promo management against Supabase', () => {
     expect(error).toBeNull();
     promoId = String(data);
 
-    const edited = toSaveArgs(form({ name: 'Integration promo (edited)', rules: [{ rule_type: 'min_jobs_completed', value: '2', description: '' }] }));
-    const update = await admin.rpc('admin_save_promo', { p_promo_id: promoId, p_promo: edited.promo, p_rules: edited.rules });
+    const edited = toSaveArgs(
+      form({
+        name: 'Integration promo (edited)',
+        rules: [{ rule_type: 'min_jobs_completed', value: '2', description: '' }],
+      }),
+    );
+    const update = await admin.rpc('admin_save_promo', {
+      p_promo_id: promoId,
+      p_promo: edited.promo,
+      p_rules: edited.rules,
+    });
     expect(update.error).toBeNull();
 
     const { data: row } = await admin
       .from('promo_codes')
-      .select('code, name, max_discount_amount, promo_code_eligibility_rules(rule_type, rule_value)')
+      .select(
+        'code, name, max_discount_amount, promo_code_eligibility_rules(rule_type, rule_value)',
+      )
       .eq('id', promoId)
       .single();
-    expect(row).toMatchObject({ code, name: 'Integration promo (edited)', max_discount_amount: 5000 });
-    expect(row?.promo_code_eligibility_rules).toEqual([{ rule_type: 'min_jobs_completed', rule_value: { min_jobs: 2 } }]);
+    expect(row).toMatchObject({
+      code,
+      name: 'Integration promo (edited)',
+      max_discount_amount: 5000,
+    });
+    expect(row?.promo_code_eligibility_rules).toEqual([
+      { rule_type: 'min_jobs_completed', rule_value: { min_jobs: 2 } },
+    ]);
 
     const summaries = await admin.rpc('admin_promo_summaries');
     expect(summaries.error).toBeNull();
-    const history = await admin.rpc('admin_promo_redemptions', { p_promo_id: promoId, p_limit: 10, p_offset: 0 });
+    const history = await admin.rpc('admin_promo_redemptions', {
+      p_promo_id: promoId,
+      p_limit: 10,
+      p_offset: 0,
+    });
     expect(history.error).toBeNull();
     expect(history.data).toEqual([]);
   }, 60_000);
 
   it('rejects a duplicate code with a clear message', async () => {
     const dup = toSaveArgs(form());
-    const { error } = await admin.rpc('admin_save_promo', { p_promo_id: null, p_promo: dup.promo, p_rules: [] });
+    const { error } = await admin.rpc('admin_save_promo', {
+      p_promo_id: null,
+      p_promo: dup.promo,
+      p_rules: [],
+    });
     expect(error?.message).toBe(`promo code ${code} already exists`);
   }, 30_000);
 
   it('refuses a signed-in user without promotion permissions', async () => {
     const attempt = toSaveArgs(form({ code: `${code}X` }));
-    const save = await user.rpc('admin_save_promo', { p_promo_id: null, p_promo: attempt.promo, p_rules: [] });
+    const save = await user.rpc('admin_save_promo', {
+      p_promo_id: null,
+      p_promo: attempt.promo,
+      p_rules: [],
+    });
     expect(save.error?.message).toMatch(/manage_promotions permission required/);
     const summaries = await user.rpc('admin_promo_summaries');
     expect(summaries.error?.message).toMatch(/view_promotions permission required/);
     // RLS: a direct table write is refused too.
-    const direct = await user.from('promo_codes').update({ is_active: false }).eq('id', promoId!).select('id');
+    const direct = await user
+      .from('promo_codes')
+      .update({ is_active: false })
+      .eq('id', promoId!)
+      .select('id');
     expect(direct.data ?? []).toEqual([]);
   }, 30_000);
 

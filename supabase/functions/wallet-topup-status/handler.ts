@@ -31,7 +31,9 @@ export async function handle(
 
   const { data: topup, error } = await service
     .from('wallet_topups')
-    .select('id, profile_id, created_by, status, amount, currency_code, provider_reference, order_reference, failure_reason, created_at, payment_providers(code)')
+    .select(
+      'id, profile_id, created_by, status, amount, currency_code, provider_reference, order_reference, failure_reason, created_at, payment_providers(code)',
+    )
     .eq('id', body.topup_id)
     .maybeSingle();
   if (error) throw error;
@@ -52,12 +54,15 @@ export async function handle(
     if (gateway.confirm) {
       const confirmed = await gateway.confirm(reference);
       if (confirmed !== 'pending') {
-        const { data: finished, error: completeError } = await service.rpc('wallet_topup_complete', {
-          p_topup_id: topup.id,
-          p_provider_reference: topup.provider_reference ?? '',
-          p_status: confirmed,
-          p_failure_reason: confirmed === 'succeeded' ? null : `provider reported ${confirmed}`,
-        });
+        const { data: finished, error: completeError } = await service.rpc(
+          'wallet_topup_complete',
+          {
+            p_topup_id: topup.id,
+            p_provider_reference: topup.provider_reference ?? '',
+            p_status: confirmed,
+            p_failure_reason: confirmed === 'succeeded' ? null : `provider reported ${confirmed}`,
+          },
+        );
         if (completeError) throw completeError;
         status = String(finished ?? confirmed);
       }

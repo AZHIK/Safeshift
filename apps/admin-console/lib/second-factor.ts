@@ -14,8 +14,7 @@ export async function secondFactorVerified(
   supabase: SupabaseClient,
   aal?: string | null,
 ): Promise<boolean> {
-  const level =
-    aal !== undefined ? aal : (await supabase.auth.getClaims()).data?.claims?.aal;
+  const level = aal !== undefined ? aal : (await supabase.auth.getClaims()).data?.claims?.aal;
   if (level === 'aal2') return true;
   const { data, error } = await supabase.rpc('admin_second_factor_status');
   if (error) return false;
@@ -30,7 +29,9 @@ export type SecondFactorMethod = 'authenticator' | 'sms' | 'email';
  * message and email need MESEJI_API_KEY / BREVO_API_KEY on the project.
  * The authenticator app is always offered so staff can never be locked out.
  */
-export function enabledSecondFactorMethods(raw = process.env.CONSOLE_2FA_METHODS): SecondFactorMethod[] {
+export function enabledSecondFactorMethods(
+  raw = process.env.CONSOLE_2FA_METHODS,
+): SecondFactorMethod[] {
   const wanted = new Set((raw ?? '').split(',').map((m) => m.trim().toLowerCase()));
   const methods: SecondFactorMethod[] = ['authenticator'];
   if (wanted.has('sms')) methods.push('sms');

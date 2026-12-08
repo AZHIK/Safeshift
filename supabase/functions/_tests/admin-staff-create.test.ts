@@ -18,11 +18,13 @@ type Calls = {
   audit: Record<string, unknown> | null;
 };
 
-function setup(options: {
-  tables?: Record<string, TableMock>;
-  accounts?: Partial<AccountStore>;
-  permission?: boolean;
-} = {}) {
+function setup(
+  options: {
+    tables?: Record<string, TableMock>;
+    accounts?: Partial<AccountStore>;
+    permission?: boolean;
+  } = {},
+) {
   const calls: Calls = { created: [], deleted: [], profile: null, grant: null, audit: null };
   const service = createSupabaseMock({
     tables: {
@@ -80,7 +82,8 @@ function setup(options: {
       service,
       accounts,
       password: () => 'Temp-Pass_1234xyz',
-    }));
+    }),
+  );
   return { calls, handler };
 }
 

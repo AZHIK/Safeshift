@@ -57,7 +57,9 @@ export default async function PayoutBatchPage({
   const [{ data: batch, error }, { data: payoutRows, error: payoutError }] = await Promise.all([
     supabase
       .from('payout_batches')
-      .select('id, period_start, period_end, status, total_amount, currency_code, driver_count, failure_reason, countries(name)')
+      .select(
+        'id, period_start, period_end, status, total_amount, currency_code, driver_count, failure_reason, countries(name)',
+      )
       .eq('id', batchId)
       .maybeSingle(),
     supabase
@@ -79,18 +81,30 @@ export default async function PayoutBatchPage({
   if (!batch) notFound();
 
   const payouts = (payoutRows ?? []) as Payout[];
-  const fleetIds = [...new Set(payouts.map((p) => p.fleet_id).filter((id): id is string => Boolean(id)))];
-  const fleetNames = fleetIds.length ? ((await loadEntityNames({ fleets: fleetIds })).fleets ?? {}) : {};
+  const fleetIds = [
+    ...new Set(payouts.map((p) => p.fleet_id).filter((id): id is string => Boolean(id))),
+  ];
+  const fleetNames = fleetIds.length
+    ? ((await loadEntityNames({ fleets: fleetIds })).fleets ?? {})
+    : {};
   const driverIds = [...new Set(payouts.map((p) => p.driver_id))];
   // Read through the logged profile function: a plain profiles query fails
   // because its access log cannot be written in a read-only query.
   const people = await loadProfileSummaries(supabase, driverIds);
   const names = new Map(
-    [...people.values()].map((p) => [p.profile_id, { name: p.full_name || p.display_name || 'Driver', phone: p.phone }]),
+    [...people.values()].map((p) => [
+      p.profile_id,
+      { name: p.full_name || p.display_name || 'Driver', phone: p.phone },
+    ]),
   );
 
-  const counts = payouts.reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.status]: (acc[p.status] ?? 0) + 1 }), {});
-  const pendingTotal = payouts.filter((p) => p.status === 'pending').reduce((s, p) => s + Number(p.net_amount), 0);
+  const counts = payouts.reduce<Record<string, number>>(
+    (acc, p) => ({ ...acc, [p.status]: (acc[p.status] ?? 0) + 1 }),
+    {},
+  );
+  const pendingTotal = payouts
+    .filter((p) => p.status === 'pending')
+    .reduce((s, p) => s + Number(p.net_amount), 0);
   const country = (batch.countries as unknown as { name?: string } | null)?.name ?? '';
   const lastDay = new Date(new Date(batch.period_end).getTime() - 1).toISOString();
 
@@ -121,8 +135,12 @@ export default async function PayoutBatchPage({
         }
       />
       <Notice searchParams={query} />
-      {payoutError ? <div className="notice notice-error">{friendlyError(payoutError.message)}</div> : null}
-      {batch.failure_reason ? <div className="notice notice-error">{batch.failure_reason}</div> : null}
+      {payoutError ? (
+        <div className="notice notice-error">{friendlyError(payoutError.message)}</div>
+      ) : null}
+      {batch.failure_reason ? (
+        <div className="notice notice-error">{batch.failure_reason}</div>
+      ) : null}
 
       <div className="chip-list" style={{ marginBottom: 12 }}>
         <span className={`badge badge-${tone(batch.status)}`}>Batch {titleize(batch.status)}</span>
@@ -156,11 +174,28 @@ export default async function PayoutBatchPage({
                           fields: { ...fields, idempotency_key: `payout-${randomUUID()}` },
                           confirm: `Send ${formatMoney(p.net_amount, p.currency_code)} to ${who?.name ?? 'this driver'}?`,
                         },
-                        { kind: 'form' as const, label: 'Hold', action: holdPayoutAction, fields, reason: 'Reason to hold' },
+                        {
+                          kind: 'form' as const,
+                          label: 'Hold',
+                          action: holdPayoutAction,
+                          fields,
+                          reason: 'Reason to hold',
+                        },
                       ]
                     : []),
-                  ...(p.status === 'on_hold' ? [{ kind: 'form' as const, label: 'Release', action: releasePayoutAction, fields }] : []),
-                  ...(p.status === 'failed' ? [{ kind: 'form' as const, label: 'Retry', action: retryPayoutAction, fields }] : []),
+                  ...(p.status === 'on_hold'
+                    ? [
+                        {
+                          kind: 'form' as const,
+                          label: 'Release',
+                          action: releasePayoutAction,
+                          fields,
+                        },
+                      ]
+                    : []),
+                  ...(p.status === 'failed'
+                    ? [{ kind: 'form' as const, label: 'Retry', action: retryPayoutAction, fields }]
+                    : []),
                   { kind: 'link' as const, label: 'Open driver', href: `/drivers/${p.driver_id}` },
                 ]}
               />
@@ -185,7 +220,9 @@ export default async function PayoutBatchPage({
                 <span className={`badge badge-${tone(p.status)}`}>{titleize(p.status)}</span>
                 {p.hold_reason ? <div className="small muted">{p.hold_reason}</div> : null}
                 {p.failure_reason ? <div className="small muted">{p.failure_reason}</div> : null}
-                {p.provider_reference ? <div className="small muted mono">{p.provider_reference}</div> : null}
+                {p.provider_reference ? (
+                  <div className="small muted mono">{p.provider_reference}</div>
+                ) : null}
               </div>,
             ];
           })}

@@ -67,11 +67,7 @@ export default async function VehicleTypePage({
             The name, capacity and icon are what the customer sees. The code is what the pricing
             rules and the apps key on.
           </p>
-          <form
-            action={updateVehicleTypeAction}
-            className="form"
-            style={{ marginTop: 14 }}
-          >
+          <form action={updateVehicleTypeAction} className="form" style={{ marginTop: 14 }}>
             <VehicleTypeFields
               defaults={{
                 id: type.id as string,

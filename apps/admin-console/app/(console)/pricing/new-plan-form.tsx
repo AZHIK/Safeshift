@@ -23,11 +23,15 @@ export function NewPlanForm({
   // Countries and cities added from this form with the "+" buttons.
   const [addedCountries, setAddedCountries] = useState<Option[]>([]);
   const [addedCities, setAddedCities] = useState<CityOption[]>([]);
-  const countryOptions = [...countries, ...addedCountries.filter((a) => !countries.some((c) => c.id === a.id))];
+  const countryOptions = [
+    ...countries,
+    ...addedCountries.filter((a) => !countries.some((c) => c.id === a.id)),
+  ];
   const [countryId, setCountryId] = useState(countries[0]?.id ?? '');
-  const cityOptions = [...cities, ...addedCities.filter((a) => !cities.some((c) => c.id === a.id))].filter(
-    (c) => c.country_id === countryId,
-  );
+  const cityOptions = [
+    ...cities,
+    ...addedCities.filter((a) => !cities.some((c) => c.id === a.id)),
+  ].filter((c) => c.country_id === countryId);
 
   if (!open) {
     return (
@@ -86,7 +90,13 @@ export function NewPlanForm({
               <label className="field">
                 City
                 <span className="select-with-add">
-                  <select className="input" id="new-plan-city" name="city_id" required key={countryId}>
+                  <select
+                    className="input"
+                    id="new-plan-city"
+                    name="city_id"
+                    required
+                    key={countryId}
+                  >
                     {cityOptions.length === 0 ? <option value="">No active cities</option> : null}
                     {cityOptions.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -98,9 +108,14 @@ export function NewPlanForm({
                     table="cities"
                     onCreated={(o) => {
                       // Added in the country chosen above; shown and selected there.
-                      setAddedCities((list) => [...list, { id: o.value, name: o.label, country_id: countryId }]);
+                      setAddedCities((list) => [
+                        ...list,
+                        { id: o.value, name: o.label, country_id: countryId },
+                      ]);
                       requestAnimationFrame(() => {
-                        const select = document.getElementById('new-plan-city') as HTMLSelectElement | null;
+                        const select = document.getElementById(
+                          'new-plan-city',
+                        ) as HTMLSelectElement | null;
                         if (select) select.value = o.value;
                       });
                     }}
@@ -110,7 +125,12 @@ export function NewPlanForm({
               <label className="field">
                 Vehicle type
                 <span className="select-with-add">
-                  <select className="input" id="new-plan-vehicle-type" name="vehicle_type_id" required>
+                  <select
+                    className="input"
+                    id="new-plan-vehicle-type"
+                    name="vehicle_type_id"
+                    required
+                  >
                     {vehicleTypes.map((v) => (
                       <option key={v.id} value={v.id}>
                         {v.name}
@@ -122,11 +142,22 @@ export function NewPlanForm({
               </label>
               <label className="field">
                 Currency
-                <input className="input" name="currency_code" defaultValue="TZS" maxLength={3} required />
+                <input
+                  className="input"
+                  name="currency_code"
+                  defaultValue="TZS"
+                  maxLength={3}
+                  required
+                />
               </label>
               <label className="field">
                 Name
-                <input className="input" name="name" required placeholder="Dar es Salaam · Pickup" />
+                <input
+                  className="input"
+                  name="name"
+                  required
+                  placeholder="Dar es Salaam · Pickup"
+                />
               </label>
               <label className="field">
                 Code
@@ -147,19 +178,47 @@ export function NewPlanForm({
             <div className="form-grid">
               <label className="field">
                 Base fare
-                <input className="input" name="base_fare" type="number" min="0" step="0.01" required />
+                <input
+                  className="input"
+                  name="base_fare"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                />
               </label>
               <label className="field">
                 Per km
-                <input className="input" name="per_km_rate" type="number" min="0" step="0.01" required />
+                <input
+                  className="input"
+                  name="per_km_rate"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                />
               </label>
               <label className="field">
                 Per minute
-                <input className="input" name="per_min_rate" type="number" min="0" step="0.01" required />
+                <input
+                  className="input"
+                  name="per_min_rate"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                />
               </label>
               <label className="field">
                 Minimum charge
-                <input className="input" name="minimum_charge" type="number" min="0" step="0.01" defaultValue="0" />
+                <input
+                  className="input"
+                  name="minimum_charge"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  defaultValue="0"
+                />
               </label>
               <label className="field">
                 VAT %

@@ -51,13 +51,13 @@ can sign in.
 
 **Where things are in the console**
 
-| You need to | Go to |
-|---|---|
+| You need to                                                       | Go to                                           |
+| ----------------------------------------------------------------- | ----------------------------------------------- |
 | Most setup lists (countries, cities, vehicle types, documents, …) | **All tools → Settings**, then the page by name |
-| Pricing plans and regulated tariffs | **All tools → Pricing and tariffs** |
-| Tables with no page of their own (payment providers) | **All tools → All data**, then the table |
-| Staff accounts | **All tools → Staff** |
-| Fleets | **All tools → Fleets** |
+| Pricing plans and regulated tariffs                               | **All tools → Pricing and tariffs**             |
+| Tables with no page of their own (payment providers)              | **All tools → All data**, then the table        |
+| Staff accounts                                                    | **All tools → Staff**                           |
+| Fleets                                                            | **All tools → Fleets**                          |
 
 **Rules for this runbook**
 
@@ -68,7 +68,7 @@ can sign in.
    environment.
 3. **Use the same values everywhere.** Production should be set up exactly like the rehearsal
    environment. Copy the values from the setup record, not from memory.
-4. **Check after each step.** Every step ends with a *Check* line. Do not continue until it passes.
+4. **Check after each step.** Every step ends with a _Check_ line. Do not continue until it passes.
 5. **Deactivate, don't delete.** Once a record is in use, turn **Active** off instead of deleting it.
    History (jobs, payments, audit) keeps pointing at it.
 
@@ -147,18 +147,18 @@ currency and language as active.
 
 **Settings → Countries → Add**
 
-| Field | What to do | Example |
-|---|---|---|
-| Country | **Pick from the list** (ISO 3166). This fills the fields below. It cannot be changed later. | 🇹🇿 Tanzania |
-| Country name | Filled in; the standard English name. | `Tanzania` |
-| Default currency | Filled in with the country's currency. Change only if the market settles in another currency. | `TZS — Tanzanian Shilling` |
-| Default language | Filled in with the country's first official language. Pick the one the apps should start in. | `Swahili (Kiswahili)` |
-| Phone code | Filled in. | `+255` |
-| Time zone | Filled in with the country's own zone. Countries with several zones: pick the operating one. | `Africa/Dar_es_Salaam` |
-| Regulatory framework | Type the regulator's name; shown on regulatory reports. | `LATRA` |
-| Tax registration required | Per legal advice. | |
-| Launched on | Leave empty until go-live; set it on go-live day (step 15). | |
-| Active | On. | |
+| Field                     | What to do                                                                                    | Example                    |
+| ------------------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
+| Country                   | **Pick from the list** (ISO 3166). This fills the fields below. It cannot be changed later.   | 🇹🇿 Tanzania                |
+| Country name              | Filled in; the standard English name.                                                         | `Tanzania`                 |
+| Default currency          | Filled in with the country's currency. Change only if the market settles in another currency. | `TZS — Tanzanian Shilling` |
+| Default language          | Filled in with the country's first official language. Pick the one the apps should start in.  | `Swahili (Kiswahili)`      |
+| Phone code                | Filled in.                                                                                    | `+255`                     |
+| Time zone                 | Filled in with the country's own zone. Countries with several zones: pick the operating one.  | `Africa/Dar_es_Salaam`     |
+| Regulatory framework      | Type the regulator's name; shown on regulatory reports.                                       | `LATRA`                    |
+| Tax registration required | Per legal advice.                                                                             |                            |
+| Launched on               | Leave empty until go-live; set it on go-live day (step 15).                                   |                            |
+| Active                    | On.                                                                                           |                            |
 
 On save, the server re-checks the country, currency, language and time zone against the standards,
 replaces anything that does not match, and adds the currency and language if the platform does not have
@@ -186,17 +186,17 @@ region can be added once per country.
 
 **Settings → Cities → Add**
 
-| Field | What to do | Example |
-|---|---|---|
-| Country, Region | Choose. The region list shows only the country's regions. | `Tanzania`, `Mwanza` |
-| Districts | **Tick every official district the city covers.** The list shows only the region's districts. | `Nyamagana`, `Ilemela` |
-| City name | Type the name customers know. | `Mwanza` |
-| Time zone | Leave empty to use the country's. | |
-| Latitude, Longitude, Boundary | **Leave them.** They are made from the districts when you save. | |
-| Launched on | Empty until go-live. | |
-| Active | On. | |
+| Field                         | What to do                                                                                    | Example                |
+| ----------------------------- | --------------------------------------------------------------------------------------------- | ---------------------- |
+| Country, Region               | Choose. The region list shows only the country's regions.                                     | `Tanzania`, `Mwanza`   |
+| Districts                     | **Tick every official district the city covers.** The list shows only the region's districts. | `Nyamagana`, `Ilemela` |
+| City name                     | Type the name customers know.                                                                 | `Mwanza`               |
+| Time zone                     | Leave empty to use the country's.                                                             |                        |
+| Latitude, Longitude, Boundary | **Leave them.** They are made from the districts when you save.                               |                        |
+| Launched on                   | Empty until go-live.                                                                          |                        |
+| Active                        | On.                                                                                           |                        |
 
-> **The boundary decides where SafeShift operates.** A customer can book only when pickup *and*
+> **The boundary decides where SafeShift operates.** A customer can book only when pickup _and_
 > destination are inside an active city's boundary. Choosing the districts sets it. Choose only the
 > districts you serve; the outline is official and administrative, not your service area.
 >
@@ -234,19 +234,19 @@ dolly, tail-lift). Code and name.
 
 **Settings → Vehicle types → Add.** These are the classes customers choose from in the app.
 
-| Field | Example | Notes |
-|---|---|---|
-| Applies to (country) | `Tanzania`, or empty for all countries | |
-| Code | `pickup_1t` | Permanent. |
-| Name | `Pickup (1 tonne)` | Shown in the apps. |
-| Minimum / maximum capacity (kg) | `100` / `1000` | A booking heavier than the maximum is refused. |
-| Minimum / maximum capacity (m³) | `0.5` / `4` | Optional; used if customers enter volume. |
-| Number of wheels | `4` | |
-| Requires a special licence | off | Turn on for heavy goods vehicles. |
-| Required equipment | from 5a | |
-| Display order | `10`, `20`, `30` … | Order in the apps, smallest first. |
-| Icon | upload | Shown in the apps. |
-| Active | on | |
+| Field                           | Example                                | Notes                                          |
+| ------------------------------- | -------------------------------------- | ---------------------------------------------- |
+| Applies to (country)            | `Tanzania`, or empty for all countries |                                                |
+| Code                            | `pickup_1t`                            | Permanent.                                     |
+| Name                            | `Pickup (1 tonne)`                     | Shown in the apps.                             |
+| Minimum / maximum capacity (kg) | `100` / `1000`                         | A booking heavier than the maximum is refused. |
+| Minimum / maximum capacity (m³) | `0.5` / `4`                            | Optional; used if customers enter volume.      |
+| Number of wheels                | `4`                                    |                                                |
+| Requires a special licence      | off                                    | Turn on for heavy goods vehicles.              |
+| Required equipment              | from 5a                                |                                                |
+| Display order                   | `10`, `20`, `30` …                     | Order in the apps, smallest first.             |
+| Icon                            | upload                                 | Shown in the apps.                             |
+| Active                          | on                                     |                                                |
 
 Add every class you will price in step 9.
 
@@ -285,25 +285,25 @@ cannot be approved while a **required** document is missing, rejected or expired
 
 **Settings → Document types → Add**
 
-| Field | Example | Notes |
-|---|---|---|
-| Applies to (country) | empty, or one country | Empty means every country. |
-| Code | `driving_licence` | Permanent. **Use the codes below** where they apply. |
-| Name | `Driving licence` | Shown to drivers and owners. |
-| Applies to | `driver` / `vehicle` / `business` | |
-| Required | on/off | Required documents block approval when missing. |
-| The document expires | on/off | When on, an expiry date must be entered. |
-| Validity (days), Verification SLA (hours) | `1825`, `48` | |
-| Active | on | |
+| Field                                     | Example                           | Notes                                                |
+| ----------------------------------------- | --------------------------------- | ---------------------------------------------------- |
+| Applies to (country)                      | empty, or one country             | Empty means every country.                           |
+| Code                                      | `driving_licence`                 | Permanent. **Use the codes below** where they apply. |
+| Name                                      | `Driving licence`                 | Shown to drivers and owners.                         |
+| Applies to                                | `driver` / `vehicle` / `business` |                                                      |
+| Required                                  | on/off                            | Required documents block approval when missing.      |
+| The document expires                      | on/off                            | When on, an expiry date must be entered.             |
+| Validity (days), Verification SLA (hours) | `1825`, `48`                      |                                                      |
+| Active                                    | on                                |                                                      |
 
 Codes the platform treats specially — use exactly these:
 
-| Code | Applies to | Why |
-|---|---|---|
-| `driving_licence` | driver | Its number and expiry become the driver's licence on record. |
-| `national_id` | driver | |
-| `vehicle_registration` | vehicle | |
-| `insurance_certificate` | vehicle | Forms also ask for the insurance company. |
+| Code                    | Applies to | Why                                                          |
+| ----------------------- | ---------- | ------------------------------------------------------------ |
+| `driving_licence`       | driver     | Its number and expiry become the driver's licence on record. |
+| `national_id`           | driver     |                                                              |
+| `vehicle_registration`  | vehicle    |                                                              |
+| `insurance_certificate` | vehicle    | Forms also ask for the insurance company.                    |
 
 Add any others the regulator requires (e.g. `road_service_licence`, `vehicle_inspection`,
 `police_clearance`, `latra_permit`). Mark them **Required** only if a driver or vehicle must not work
@@ -325,15 +325,15 @@ checks team must look at. Use it as the checks team's reference.
 
 **All data → payment_providers → Add record.** One per provider and country.
 
-| Field | Example | Notes |
-|---|---|---|
-| Country | `Tanzania` | |
-| Code | `selcom` or `flutterwave` | Must be one of these two: they are the providers the platform can talk to. |
-| Name | `Selcom` | |
-| Provider type | `mobile_money_aggregator` | |
-| Supports refunds / partial refunds | on | |
-| Supports payouts | on for the provider that pays drivers and fleets | |
-| Active | on | |
+| Field                              | Example                                          | Notes                                                                      |
+| ---------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------- |
+| Country                            | `Tanzania`                                       |                                                                            |
+| Code                               | `selcom` or `flutterwave`                        | Must be one of these two: they are the providers the platform can talk to. |
+| Name                               | `Selcom`                                         |                                                                            |
+| Provider type                      | `mobile_money_aggregator`                        |                                                                            |
+| Supports refunds / partial refunds | on                                               |                                                                            |
+| Supports payouts                   | on for the provider that pays drivers and fleets |                                                                            |
+| Active                             | on                                               |                                                                            |
 
 The provider's credentials are set during deployment, not here.
 
@@ -367,17 +367,17 @@ pickup city and the chosen vehicle type. Create one plan per **city × vehicle t
 
 **Pricing and tariffs → New plan**
 
-| Field | Example | Notes |
-|---|---|---|
-| Country, City, Vehicle type | `Tanzania`, `Dar es Salaam`, `Pickup (1 tonne)` | |
-| Currency | `TZS` | |
-| Name | `Dar es Salaam · Pickup 1t` | |
-| Code | `dsm_pickup_1t` | Permanent. |
-| Base fare | `5000` | |
-| Per km | `1200` | |
-| Per minute | `100` | |
-| Minimum charge | `15000` | |
-| VAT % | `18` | |
+| Field                       | Example                                         | Notes      |
+| --------------------------- | ----------------------------------------------- | ---------- |
+| Country, City, Vehicle type | `Tanzania`, `Dar es Salaam`, `Pickup (1 tonne)` |            |
+| Currency                    | `TZS`                                           |            |
+| Name                        | `Dar es Salaam · Pickup 1t`                     |            |
+| Code                        | `dsm_pickup_1t`                                 | Permanent. |
+| Base fare                   | `5000`                                          |            |
+| Per km                      | `1200`                                          |            |
+| Per minute                  | `100`                                           |            |
+| Minimum charge              | `15000`                                         |            |
+| VAT %                       | `18`                                            |            |
 
 Saving publishes **version 1** straight away. To add distance or weight tiers, surcharges, time-of-day
 multipliers or zone multipliers, open the plan and **create a draft**, edit it, then **publish**.
@@ -401,26 +401,26 @@ vehicle type you priced.
 **Settings → Dispatch rules → Add** one country-wide rule (vehicle type empty), then narrower ones if
 needed. The most specific active rule wins.
 
-| Field | Example |
-|---|---|
-| Maximum search radius (km) | `10` |
-| Offer timeout (seconds) | `30` |
-| Maximum concurrent offers | `3` |
-| Reassign after (seconds) | `120` |
-| Minimum acceptance rate | `0` at launch |
-| Minimum driver rating | `0` at launch |
+| Field                      | Example       |
+| -------------------------- | ------------- |
+| Maximum search radius (km) | `10`          |
+| Offer timeout (seconds)    | `30`          |
+| Maximum concurrent offers  | `3`           |
+| Reassign after (seconds)   | `120`         |
+| Minimum acceptance rate    | `0` at launch |
+| Minimum driver rating      | `0` at launch |
 
 ### 10b. Cancellation policies
 
 **Settings → Cancellation policies → Add** — at least one for customers and one for drivers.
 
-| Field | Example |
-|---|---|
-| Country | `Tanzania` |
-| Name | `Customer — standard` |
-| Applies to | `customer` or `driver` |
-| Free cancellation window (minutes) | `5` |
-| Fee type, Fee value | `flat` `2000`, `percentage_of_quote` `10`, or `tiered` |
+| Field                              | Example                                                |
+| ---------------------------------- | ------------------------------------------------------ |
+| Country                            | `Tanzania`                                             |
+| Name                               | `Customer — standard`                                  |
+| Applies to                         | `customer` or `driver`                                 |
+| Free cancellation window (minutes) | `5`                                                    |
+| Fee type, Fee value                | `flat` `2000`, `percentage_of_quote` `10`, or `tiered` |
 
 **Check:** both lists show active rules for the country.
 
@@ -432,12 +432,12 @@ needed. The most specific active rule wins.
 
 Codes the platform sends today:
 
-| Code | When |
-|---|---|
-| `job_offer` | A driver is offered a job. |
-| `job_status` | A job changes status (accepted, arriving, delivered, …). |
+| Code                    | When                                                       |
+| ----------------------- | ---------------------------------------------------------- |
+| `job_offer`             | A driver is offered a job.                                 |
+| `job_status`            | A job changes status (accepted, arriving, delivered, …).   |
 | `sos_emergency_contact` | A rider triggers SOS: message to their emergency contacts. |
-| `sos_admin_alert` | A rider triggers SOS: alert to the safety team. |
+| `sos_admin_alert`       | A rider triggers SOS: alert to the safety team.            |
 
 For each: language, channel (`push`, `sms`, `email`, `in_app`), title, body and the variables it uses.
 Keep SMS bodies short (one SMS is 160 characters).
@@ -464,21 +464,21 @@ Keep SMS bodies short (one SMS is 160 characters).
 
 **All tools → Staff → Add staff member** for every person who works in the console.
 
-| Field | Notes |
-|---|---|
-| Full name, work email, phone | The email is their sign-in. |
-| Role | Least access that lets them work (see table). |
-| Country, City | Limits what they see and do. Empty = all. |
-| Access ends | For contractors and temporary staff. |
+| Field                        | Notes                                         |
+| ---------------------------- | --------------------------------------------- |
+| Full name, work email, phone | The email is their sign-in.                   |
+| Role                         | Least access that lets them work (see table). |
+| Country, City                | Limits what they see and do. Empty = all.     |
+| Access ends                  | For contractors and temporary staff.          |
 
-| Role | Typical person |
-|---|---|
-| Super admin | 1–2 people. Can manage staff and every setting. |
-| Operations admin | Operations lead. |
-| Verification admin | Checks driver and vehicle documents. |
-| Support agent | Answers tickets. |
-| Finance admin | Payments, refunds, payouts, invoices. |
-| Analyst | Reports only. |
+| Role               | Typical person                                  |
+| ------------------ | ----------------------------------------------- |
+| Super admin        | 1–2 people. Can manage staff and every setting. |
+| Operations admin   | Operations lead.                                |
+| Verification admin | Checks driver and vehicle documents.            |
+| Support agent      | Answers tickets.                                |
+| Finance admin      | Payments, refunds, payouts, invoices.           |
+| Analyst            | Reports only.                                   |
 
 The console shows a **temporary password once**. Give it to the person directly (not by email or chat).
 They set their own password and second sign-in step at first sign-in.
@@ -508,18 +508,18 @@ payout number under **Fleet details**. Their drivers' earnings are paid to the f
 Run this full journey on the environment before any real customer uses it. Use real phones and the
 apps as customers and drivers will.
 
-| # | Do | Expect |
-|---|---|---|
-| 1 | Register a driver in the driver app with all documents and photos. | It appears in **Document checks**. |
-| 2 | Approve the driver and the vehicle. | Approve works; the driver can go online. |
-| 3 | As a customer, ask for a quote inside the city. | A price for each priced vehicle type. |
-| 4 | Book and pay with the real provider (smallest amount). | Payment shows in **Payments**. |
-| 5 | Driver accepts, picks up, delivers, completes. | Job **completed**; no stuck job. |
-| 6 | Customer and driver rate each other. | Ratings recorded. |
-| 7 | Open a support ticket from the app. | It reaches **Support** with the right category. |
-| 8 | Trigger SOS on a test job. | The safety team gets the alert. |
-| 9 | **Payouts → New batch** for the period. | The driver's earnings, after commission. Pay it. |
-| 10 | Refund the test payment. | The refund reaches the test phone. |
+| #   | Do                                                                 | Expect                                           |
+| --- | ------------------------------------------------------------------ | ------------------------------------------------ |
+| 1   | Register a driver in the driver app with all documents and photos. | It appears in **Document checks**.               |
+| 2   | Approve the driver and the vehicle.                                | Approve works; the driver can go online.         |
+| 3   | As a customer, ask for a quote inside the city.                    | A price for each priced vehicle type.            |
+| 4   | Book and pay with the real provider (smallest amount).             | Payment shows in **Payments**.                   |
+| 5   | Driver accepts, picks up, delivers, completes.                     | Job **completed**; no stuck job.                 |
+| 6   | Customer and driver rate each other.                               | Ratings recorded.                                |
+| 7   | Open a support ticket from the app.                                | It reaches **Support** with the right category.  |
+| 8   | Trigger SOS on a test job.                                         | The safety team gets the alert.                  |
+| 9   | **Payouts → New batch** for the period.                            | The driver's earnings, after commission. Pay it. |
+| 10  | Refund the test payment.                                           | The refund reaches the test phone.               |
 
 When everything passes:
 
@@ -532,31 +532,31 @@ When everything passes:
 
 ### Daily
 
-| Task | Where |
-|---|---|
-| Open safety alerts and incidents first | **Home**, **Incidents** |
-| Jobs that need help (no driver, stalled) | **Jobs → Stuck jobs** |
-| Driver and vehicle document checks (oldest first) | **Document checks** |
-| Support tickets past their reply time | **Support** |
-| Failed payments and refunds | **Payments** |
+| Task                                              | Where                   |
+| ------------------------------------------------- | ----------------------- |
+| Open safety alerts and incidents first            | **Home**, **Incidents** |
+| Jobs that need help (no driver, stalled)          | **Jobs → Stuck jobs**   |
+| Driver and vehicle document checks (oldest first) | **Document checks**     |
+| Support tickets past their reply time             | **Support**             |
+| Failed payments and refunds                       | **Payments**            |
 
 ### Weekly
 
-| Task | Where |
-|---|---|
-| Build, review and pay the payout batch | **Payouts** |
-| Business invoices for the period | **Business invoices** |
+| Task                                   | Where                                           |
+| -------------------------------------- | ----------------------------------------------- |
+| Build, review and pay the payout batch | **Payouts**                                     |
+| Business invoices for the period       | **Business invoices**                           |
 | Documents expiring in the next 30 days | **Drivers**, **Vehicles** (verification status) |
-| Disputes | **Disputes** |
+| Disputes                               | **Disputes**                                    |
 
 ### Monthly
 
-| Task | Where |
-|---|---|
-| Review prices, commission and promos | **Pricing and tariffs**, **Settings → Commission rules**, **Promos** |
-| Staff access: remove leavers, check scopes | **Staff** |
-| Unusual changes | **Change history** |
-| Regulatory report | **Regulatory reporting** |
+| Task                                       | Where                                                                |
+| ------------------------------------------ | -------------------------------------------------------------------- |
+| Review prices, commission and promos       | **Pricing and tariffs**, **Settings → Commission rules**, **Promos** |
+| Staff access: remove leavers, check scopes | **Staff**                                                            |
+| Unusual changes                            | **Change history**                                                   |
+| Regulatory report                          | **Regulatory reporting**                                             |
 
 ### Changing settings safely
 
@@ -581,16 +581,16 @@ its language, support categories, staff.
 
 ## When something fails
 
-| Message | Cause | Fix |
-|---|---|---|
-| "pickup point is outside every active service city" | No active city boundary covers the address. | Step 4b: add or widen the city boundary. |
-| "vehicle type … is not available in …" | The vehicle type is for another country or inactive. | Step 5b. |
-| "no active pricing plan for city …, vehicle type …" | No plan for that city and vehicle type. | Step 9. |
-| "no active published version for pricing plan …" | The plan's draft was never published. | Pricing → open plan → publish. |
-| "no commission rule configured for job …" | No commission rule applies. | Step 8b: add the platform default. |
-| "Cannot approve yet. Missing or expired required documents: …" | The driver or vehicle lacks a required document or photo. | The driver (app) or fleet owner uploads it. |
-| A staff member sees no pages | No role, wrong country scope, or no second sign-in step. | Step 13: check their role and scope. |
-| Payout has "no payout phone number" | The driver has no phone, or the fleet has no payout number. | Fix the profile, or the fleet's **Fleet details**. |
+| Message                                                        | Cause                                                       | Fix                                                |
+| -------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------- |
+| "pickup point is outside every active service city"            | No active city boundary covers the address.                 | Step 4b: add or widen the city boundary.           |
+| "vehicle type … is not available in …"                         | The vehicle type is for another country or inactive.        | Step 5b.                                           |
+| "no active pricing plan for city …, vehicle type …"            | No plan for that city and vehicle type.                     | Step 9.                                            |
+| "no active published version for pricing plan …"               | The plan's draft was never published.                       | Pricing → open plan → publish.                     |
+| "no commission rule configured for job …"                      | No commission rule applies.                                 | Step 8b: add the platform default.                 |
+| "Cannot approve yet. Missing or expired required documents: …" | The driver or vehicle lacks a required document or photo.   | The driver (app) or fleet owner uploads it.        |
+| A staff member sees no pages                                   | No role, wrong country scope, or no second sign-in step.    | Step 13: check their role and scope.               |
+| Payout has "no payout phone number"                            | The driver has no phone, or the fleet has no payout number. | Fix the profile, or the fleet's **Fleet details**. |
 
 ---
 
@@ -601,28 +601,28 @@ engineer rebuilds the same setup.
 
 **Environment:** ________ **Console address:** ________ **Set up by:** ________ **Date:** ________
 
-| Step | Item | Values entered | Done by / date |
-|---|---|---|---|
-| 1 | Super admin account | | |
-| 2a | Currencies (code, symbol, decimals) | | |
-| 2b | Languages (code, name) | | |
-| 3 | Country (ISO, currency, language, time zone) | | |
-| 4a | Regions | | |
-| 4b | Cities (name, region, **districts chosen**) | | |
-| 4c | Service zones (name, type, boundary) | | |
-| 5b | Vehicle types (code, name, kg range, order) | | |
-| 5c | Makes and models | | |
-| 6 | Cargo categories and types (code, allowed vehicles) | | |
-| 7 | Document types (code, applies to, required, expires) | | |
-| 8a | Payment providers (code, payouts on/off) | | |
-| 8b | Commission rules (scope, %, start date) | | |
-| 8c | Tax rates (type, applies to, %, start date) | | |
-| 9 | Pricing plans (code, city, vehicle, base, per km, per min, minimum, VAT) | | |
-| 9 | Regulated tariffs (reference, effective dates) | | |
-| 10a | Dispatch rules | | |
-| 10b | Cancellation policies (applies to, free minutes, fee) | | |
-| 11 | Notification templates (code × channel × language) | | |
-| 12 | Support categories, saved replies, rating categories, retention | | |
-| 13 | Staff (name, role, scope) | | |
-| 14 | Fleets (name, city, owner, commission) | | |
-| 15 | Rehearsal passed; Launched on set for country and city | | |
+| Step | Item                                                                     | Values entered | Done by / date |
+| ---- | ------------------------------------------------------------------------ | -------------- | -------------- |
+| 1    | Super admin account                                                      |                |                |
+| 2a   | Currencies (code, symbol, decimals)                                      |                |                |
+| 2b   | Languages (code, name)                                                   |                |                |
+| 3    | Country (ISO, currency, language, time zone)                             |                |                |
+| 4a   | Regions                                                                  |                |                |
+| 4b   | Cities (name, region, **districts chosen**)                              |                |                |
+| 4c   | Service zones (name, type, boundary)                                     |                |                |
+| 5b   | Vehicle types (code, name, kg range, order)                              |                |                |
+| 5c   | Makes and models                                                         |                |                |
+| 6    | Cargo categories and types (code, allowed vehicles)                      |                |                |
+| 7    | Document types (code, applies to, required, expires)                     |                |                |
+| 8a   | Payment providers (code, payouts on/off)                                 |                |                |
+| 8b   | Commission rules (scope, %, start date)                                  |                |                |
+| 8c   | Tax rates (type, applies to, %, start date)                              |                |                |
+| 9    | Pricing plans (code, city, vehicle, base, per km, per min, minimum, VAT) |                |                |
+| 9    | Regulated tariffs (reference, effective dates)                           |                |                |
+| 10a  | Dispatch rules                                                           |                |                |
+| 10b  | Cancellation policies (applies to, free minutes, fee)                    |                |                |
+| 11   | Notification templates (code × channel × language)                       |                |                |
+| 12   | Support categories, saved replies, rating categories, retention          |                |                |
+| 13   | Staff (name, role, scope)                                                |                |                |
+| 14   | Fleets (name, city, owner, commission)                                   |                |                |
+| 15   | Rehearsal passed; Launched on set for country and city                   |                |                |

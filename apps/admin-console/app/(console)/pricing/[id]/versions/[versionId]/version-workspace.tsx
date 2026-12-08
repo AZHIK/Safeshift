@@ -105,30 +105,66 @@ function PreviewPanel({
   }
 
   const format = (value: unknown) =>
-    new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(Number(value ?? 0));
+    new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    }).format(Number(value ?? 0));
 
   return (
     <section className="card card-pad" aria-label="Fare preview">
       <h2 className="card-title">Fare preview</h2>
-      <p className="card-sub">Prices a sample trip with this version{dirty ? ' as last saved' : ''}.</p>
-      {dirty ? <div className="notice notice-info">Save the draft to preview your latest changes.</div> : null}
+      <p className="card-sub">
+        Prices a sample trip with this version{dirty ? ' as last saved' : ''}.
+      </p>
+      {dirty ? (
+        <div className="notice notice-info">Save the draft to preview your latest changes.</div>
+      ) : null}
       <form action={run} className="form" style={{ marginTop: 8 }}>
         <div className="form-grid">
           <label className="field">
             Distance km
-            <input className="input" name="distance_km" type="number" min="0" step="0.1" defaultValue="12" />
+            <input
+              className="input"
+              name="distance_km"
+              type="number"
+              min="0"
+              step="0.1"
+              defaultValue="12"
+            />
           </label>
           <label className="field">
             Duration min
-            <input className="input" name="duration_min" type="number" min="0" step="1" defaultValue="35" />
+            <input
+              className="input"
+              name="duration_min"
+              type="number"
+              min="0"
+              step="1"
+              defaultValue="35"
+            />
           </label>
           <label className="field">
             Weight kg
-            <input className="input" name="weight_kg" type="number" min="0" step="1" defaultValue="300" />
+            <input
+              className="input"
+              name="weight_kg"
+              type="number"
+              min="0"
+              step="1"
+              defaultValue="300"
+            />
           </label>
           <label className="field">
             Volume m³
-            <input className="input" name="volume_m3" type="number" min="0" step="0.1" defaultValue="2" />
+            <input
+              className="input"
+              name="volume_m3"
+              type="number"
+              min="0"
+              step="0.1"
+              defaultValue="2"
+            />
           </label>
         </div>
         <label className="field">
@@ -136,7 +172,9 @@ function PreviewPanel({
           <select className="input" name="cargo_type_id" defaultValue="">
             <option value="">General</option>
             {lookups.cargoTypes.map((o) => (
-              <option key={o.id} value={o.id}>{o.name}</option>
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
             ))}
           </select>
         </label>
@@ -146,36 +184,53 @@ function PreviewPanel({
             <select className="input" name="zone_id" defaultValue="">
               <option value="">Any</option>
               {lookups.zones.map((o) => (
-                <option key={o.id} value={o.id}>{o.name}</option>
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
               ))}
             </select>
           </label>
         ) : null}
         <label className="field">
           Trip time
-          <input className="input" name="at" type="datetime-local" defaultValue={localInputValue(new Date())} />
+          <input
+            className="input"
+            name="at"
+            type="datetime-local"
+            defaultValue={localInputValue(new Date())}
+          />
         </label>
         <button className="btn" type="submit" disabled={pending}>
           {pending ? 'Pricing…' : 'Preview fare'}
         </button>
       </form>
-      {error ? <div className="notice notice-error" role="alert">{error}</div> : null}
+      {error ? (
+        <div className="notice notice-error" role="alert">
+          {error}
+        </div>
+      ) : null}
       {result ? (
-        <table className="audit-table" style={{ marginTop: 12, width: '100%' }} aria-label="Fare breakdown">
+        <table
+          className="audit-table"
+          style={{ marginTop: 12, width: '100%' }}
+          aria-label="Fare breakdown"
+        >
           <tbody>
-            {LINES.filter(([key]) => key === 'total' || key === 'subtotal' || Number(result[key] ?? 0) !== 0).map(
-              ([key, label]) => (
-                <tr key={key} style={key === 'total' ? { fontWeight: 700 } : undefined}>
-                  <td>{label}</td>
-                  <td style={{ textAlign: 'right' }}>{format(result[key])}</td>
-                </tr>
-              ),
-            )}
-            {Number(result.time_multiplier ?? 1) !== 1 || Number(result.zone_multiplier ?? 1) !== 1 ? (
+            {LINES.filter(
+              ([key]) => key === 'total' || key === 'subtotal' || Number(result[key] ?? 0) !== 0,
+            ).map(([key, label]) => (
+              <tr key={key} style={key === 'total' ? { fontWeight: 700 } : undefined}>
+                <td>{label}</td>
+                <td style={{ textAlign: 'right' }}>{format(result[key])}</td>
+              </tr>
+            ))}
+            {Number(result.time_multiplier ?? 1) !== 1 ||
+            Number(result.zone_multiplier ?? 1) !== 1 ? (
               <tr>
                 <td>Multipliers</td>
                 <td style={{ textAlign: 'right' }}>
-                  time ×{Number(result.time_multiplier ?? 1)} · zone ×{Number(result.zone_multiplier ?? 1)}
+                  time ×{Number(result.time_multiplier ?? 1)} · zone ×
+                  {Number(result.zone_multiplier ?? 1)}
                 </td>
               </tr>
             ) : null}
@@ -193,7 +248,15 @@ function PreviewPanel({
   );
 }
 
-function PublishPanel({ planId, versionId, dirty }: { planId: string; versionId: string; dirty: boolean }) {
+function PublishPanel({
+  planId,
+  versionId,
+  dirty,
+}: {
+  planId: string;
+  versionId: string;
+  dirty: boolean;
+}) {
   const [mode, setMode] = useState<'now' | 'later'>('now');
   const [when, setWhen] = useState(() => localInputValue(new Date(Date.now() + 24 * 3600 * 1000)));
   const iso = mode === 'later' && when ? new Date(when).toISOString() : '';
@@ -201,25 +264,44 @@ function PublishPanel({ planId, versionId, dirty }: { planId: string; versionId:
   return (
     <section className="card card-pad" aria-label="Publish">
       <h2 className="card-title">Publish</h2>
-      <p className="card-sub">Once published, this version cannot be edited. The current version stays in force until it starts.</p>
+      <p className="card-sub">
+        Once published, this version cannot be edited. The current version stays in force until it
+        starts.
+      </p>
       {dirty ? <div className="notice notice-info">Save the draft before publishing.</div> : null}
       <form action={publishDraftAction} className="form" style={{ marginTop: 8 }}>
         <input type="hidden" name="plan_id" value={planId} />
         <input type="hidden" name="version_id" value={versionId} />
         <input type="hidden" name="effective_from" value={iso} />
         <label className="field-check">
-          <input type="radio" name="mode" checked={mode === 'now'} onChange={() => setMode('now')} />
+          <input
+            type="radio"
+            name="mode"
+            checked={mode === 'now'}
+            onChange={() => setMode('now')}
+          />
           Start now
         </label>
         <label className="field-check">
-          <input type="radio" name="mode" checked={mode === 'later'} onChange={() => setMode('later')} />
+          <input
+            type="radio"
+            name="mode"
+            checked={mode === 'later'}
+            onChange={() => setMode('later')}
+          />
           Schedule
         </label>
         {mode === 'later' ? (
           <label className="field">
             Starts at (your local time)
-            <input className="input" type="datetime-local" value={when} min={localInputValue(new Date())}
-              onChange={(e) => setWhen(e.target.value)} required />
+            <input
+              className="input"
+              type="datetime-local"
+              value={when}
+              min={localInputValue(new Date())}
+              onChange={(e) => setWhen(e.target.value)}
+              required
+            />
           </label>
         ) : null}
         <ConfirmSubmit
@@ -237,7 +319,10 @@ function PublishPanel({ planId, versionId, dirty }: { planId: string; versionId:
       <form action={discardDraftAction} style={{ marginTop: 12 }}>
         <input type="hidden" name="plan_id" value={planId} />
         <input type="hidden" name="version_id" value={versionId} />
-        <ConfirmSubmit className="btn btn-sm" message="Discard this draft? Its changes will be lost.">
+        <ConfirmSubmit
+          className="btn btn-sm"
+          message="Discard this draft? Its changes will be lost."
+        >
           Discard draft
         </ConfirmSubmit>
       </form>

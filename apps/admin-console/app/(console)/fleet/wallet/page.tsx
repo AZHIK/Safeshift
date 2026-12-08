@@ -54,14 +54,18 @@ export default async function FleetWalletPage({
     summary
       ? ctx.supabase
           .from('wallet_transactions')
-          .select('id, transaction_type, amount, description, created_at, wallets!inner(profile_id)')
+          .select(
+            'id, transaction_type, amount, description, created_at, wallets!inner(profile_id)',
+          )
           .eq('wallets.profile_id', summary.profile_id)
           .order('created_at', { ascending: false })
           .limit(50)
       : Promise.resolve({ data: [] }),
     ctx.supabase
       .from('wallet_topups')
-      .select('id, amount, currency_code, status, phone, created_at, failure_reason, payment_providers(name)')
+      .select(
+        'id, amount, currency_code, status, phone, created_at, failure_reason, payment_providers(name)',
+      )
       .eq('fleet_id', ctx.fleetId)
       .order('created_at', { ascending: false })
       .limit(20),
@@ -77,7 +81,12 @@ export default async function FleetWalletPage({
         title="Wallet"
         description="When your drivers are paid in cash, SafeShift’s commission is taken from this wallet. Top it up with mobile money to keep it above zero."
       />
-      <FleetTabs current="/fleet/wallet" fleetId={ctx.fleetId} owned={ctx.owned} query={ctx.query} />
+      <FleetTabs
+        current="/fleet/wallet"
+        fleetId={ctx.fleetId}
+        owned={ctx.owned}
+        query={ctx.query}
+      />
       {error ? (
         <div className="notice notice-error">{friendlyError(error.message)}</div>
       ) : (
@@ -90,7 +99,9 @@ export default async function FleetWalletPage({
             />
           </div>
           {summary?.is_frozen ? (
-            <div className="notice notice-error">This wallet is frozen. Contact SafeShift support.</div>
+            <div className="notice notice-error">
+              This wallet is frozen. Contact SafeShift support.
+            </div>
           ) : null}
 
           <form action={topUpFleetWalletAction} className="card card-pad form-row">
@@ -99,7 +110,15 @@ export default async function FleetWalletPage({
             <input name="idempotency_key" type="hidden" value={randomUUID()} />
             <label className="field">
               Amount ({currency})
-              <input className="input" inputMode="numeric" min={1000} name="amount" required step={1} type="number" />
+              <input
+                className="input"
+                inputMode="numeric"
+                min={1000}
+                name="amount"
+                required
+                step={1}
+                type="number"
+              />
             </label>
             <label className="field">
               Mobile money number

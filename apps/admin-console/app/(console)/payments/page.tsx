@@ -107,8 +107,9 @@ export default async function PaymentsPage({
           <div className="card-pad" style={{ paddingBottom: 0 }}>
             <h2 className="card-title">Refunds waiting for payment ({open.length})</h2>
             <p className="card-sub">
-              Processing refunds the provider has not confirmed, including refunds started by cancellations. Mark them
-              paid with the transfer reference, or cancel them to return the clawbacks.
+              Processing refunds the provider has not confirmed, including refunds started by
+              cancellations. Mark them paid with the transfer reference, or cancel them to return
+              the clawbacks.
             </p>
           </div>
           <DataTable
@@ -122,7 +123,10 @@ export default async function PaymentsPage({
             ])}
             actions={open.map((r) => (
               <div className="row-actions" key={r.id}>
-                <Link className="btn btn-sm btn-primary" href={`/payments/${r.payment_id}?refund=${r.id}#refund-${r.id}`}>
+                <Link
+                  className="btn btn-sm btn-primary"
+                  href={`/payments/${r.payment_id}?refund=${r.id}#refund-${r.id}`}
+                >
                   Open refund
                 </Link>
                 <RecordActions generic="view" table="refunds" id={r.id} />
@@ -135,8 +139,14 @@ export default async function PaymentsPage({
       <div className="card">
         <div className="card-pad config-toolbar">
           <form className="inline" role="search">
-            <input className="input" type="search" name="q" defaultValue={reference} placeholder="Provider reference"
-              aria-label="Search by provider reference" />
+            <input
+              className="input"
+              type="search"
+              name="q"
+              defaultValue={reference}
+              placeholder="Provider reference"
+              aria-label="Search by provider reference"
+            />
             <select className="input" name="type" defaultValue={type} aria-label="Payment type">
               {TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -170,7 +180,10 @@ export default async function PaymentsPage({
           ))}
           rows={rows.map((p) => [
             <div key="id">
-              <Link href={`/payments/${p.payment_type === 'charge' ? p.id : (p.refund_of_payment_id ?? p.id)}`} className="mono">
+              <Link
+                href={`/payments/${p.payment_type === 'charge' ? p.id : (p.refund_of_payment_id ?? p.id)}`}
+                className="mono"
+              >
                 {shortId(p.id)}
               </Link>
               <div className="small muted mono">{p.provider_reference ?? '—'}</div>
@@ -188,11 +201,23 @@ export default async function PaymentsPage({
         />
         {pages > 1 ? (
           <div className="card-pad inline pagination" style={{ justifyContent: 'space-between' }}>
-            {page > 1 ? <Link className="btn btn-sm" href={link(page - 1)}>Newer</Link> : <span />}
+            {page > 1 ? (
+              <Link className="btn btn-sm" href={link(page - 1)}>
+                Newer
+              </Link>
+            ) : (
+              <span />
+            )}
             <span className="small muted">
               Page {page} of {pages} · {count} payments
             </span>
-            {page < pages ? <Link className="btn btn-sm" href={link(page + 1)}>Older</Link> : <span />}
+            {page < pages ? (
+              <Link className="btn btn-sm" href={link(page + 1)}>
+                Older
+              </Link>
+            ) : (
+              <span />
+            )}
           </div>
         ) : null}
       </div>

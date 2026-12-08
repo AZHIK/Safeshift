@@ -72,7 +72,10 @@ export default async function PaymentDetailPage({
   const refunds = (refundRows ?? []) as Refund[];
   const refundable = refundableAmount(payment.amount, refunds);
   const canRefund =
-    payment.payment_type === 'charge' && payment.provider_status === 'succeeded' && provider?.supports_refunds && refundable > 0;
+    payment.payment_type === 'charge' &&
+    payment.provider_status === 'succeeded' &&
+    provider?.supports_refunds &&
+    refundable > 0;
   const currency = payment.currency_code;
   const people = await loadProfileSummaries(supabase, [payment.customer_id]);
   const person = people.get(payment.customer_id);
@@ -98,15 +101,21 @@ export default async function PaymentDetailPage({
         }
       />
       <Notice searchParams={notice} />
-      {refundError ? <div className="notice notice-error">{friendlyError(refundError.message)}</div> : null}
+      {refundError ? (
+        <div className="notice notice-error">{friendlyError(refundError.message)}</div>
+      ) : null}
 
       <div className="grid grid-4" style={{ marginBottom: 16 }}>
         <div className="metric">
           <div className="metric-label">Status</div>
           <div className="metric-value">
-            <span className={`badge badge-${tone(payment.provider_status)}`}>{titleize(payment.provider_status)}</span>
+            <span className={`badge badge-${tone(payment.provider_status)}`}>
+              {titleize(payment.provider_status)}
+            </span>
           </div>
-          <div className="metric-note">{formatDate(payment.completed_at ?? payment.initiated_at)}</div>
+          <div className="metric-note">
+            {formatDate(payment.completed_at ?? payment.initiated_at)}
+          </div>
         </div>
         <div className="metric">
           <div className="metric-label">Charged</div>
@@ -116,7 +125,9 @@ export default async function PaymentDetailPage({
         <div className="metric">
           <div className="metric-label">Refundable</div>
           <div className="metric-value">{formatMoney(refundable, currency)}</div>
-          <div className="metric-note">{refunds.filter((r) => r.status !== 'failed').length} refunds so far</div>
+          <div className="metric-note">
+            {refunds.filter((r) => r.status !== 'failed').length} refunds so far
+          </div>
         </div>
         <div className="metric">
           <div className="metric-label">Customer and job</div>
@@ -124,7 +135,10 @@ export default async function PaymentDetailPage({
             <Link href={`/users/${payment.customer_id}`}>{customerName}</Link>
           </div>
           <div className="metric-note">
-            Job <Link className="mono" href={`/jobs/${payment.job_id}`}>{shortId(payment.job_id)}</Link>
+            Job{' '}
+            <Link className="mono" href={`/jobs/${payment.job_id}`}>
+              {shortId(payment.job_id)}
+            </Link>
           </div>
         </div>
       </div>
@@ -133,14 +147,18 @@ export default async function PaymentDetailPage({
         <div className="card">
           <div className="card-pad" style={{ paddingBottom: 0 }}>
             <h2 className="card-title">Refunds</h2>
-            <p className="card-sub">A processing refund is reserved against the charge until it completes or is cancelled.</p>
+            <p className="card-sub">
+              A processing refund is reserved against the charge until it completes or is cancelled.
+            </p>
           </div>
           <DataTable
             columns={['When', 'Amount', 'Status', 'Reason', 'By', '']}
             empty="No refunds."
             rowIds={refunds.map((r) => `refund-${r.id}`)}
             selectedId={selectedRefund ? `refund-${selectedRefund}` : undefined}
-            actions={refunds.map((r) => <RecordActions generic="view" key={r.id} table="refunds" id={r.id} />)}
+            actions={refunds.map((r) => (
+              <RecordActions generic="view" key={r.id} table="refunds" id={r.id} />
+            ))}
             rows={refunds.map((r) => [
               <span key="w" className="small nowrap">
                 {formatDate(r.created_at)}
@@ -151,7 +169,9 @@ export default async function PaymentDetailPage({
               </span>,
               <span key="s">
                 <span className={`badge badge-${tone(r.status)}`}>{titleize(r.status)}</span>
-                {r.provider_reference ? <div className="small muted mono">{r.provider_reference}</div> : null}
+                {r.provider_reference ? (
+                  <div className="small muted mono">{r.provider_reference}</div>
+                ) : null}
                 {r.failure_reason ? <div className="small muted">{r.failure_reason}</div> : null}
               </span>,
               <span key="r" className="small">
@@ -167,7 +187,11 @@ export default async function PaymentDetailPage({
                       Transfer reference
                     </label>
                     <input
-                      aria-describedby={referenceError && selectedRefund === r.id ? `reference-${r.id}-error` : undefined}
+                      aria-describedby={
+                        referenceError && selectedRefund === r.id
+                          ? `reference-${r.id}-error`
+                          : undefined
+                      }
                       aria-invalid={referenceError && selectedRefund === r.id ? true : undefined}
                       autoFocus={selectedRefund === r.id}
                       className="input input-sm"
@@ -189,9 +213,18 @@ export default async function PaymentDetailPage({
                   <form action={failRefundAction} className="inline">
                     <input type="hidden" name="payment_id" value={payment.id} />
                     <input type="hidden" name="refund_id" value={r.id} />
-                    <input className="input input-sm" name="reason" placeholder="Why it failed" required minLength={3}
-                      aria-label="Reason the refund failed" />
-                    <ConfirmSubmit className="btn btn-sm" message="Cancel this refund? Clawbacks are returned to the driver and platform.">
+                    <input
+                      className="input input-sm"
+                      name="reason"
+                      placeholder="Why it failed"
+                      required
+                      minLength={3}
+                      aria-label="Reason the refund failed"
+                    />
+                    <ConfirmSubmit
+                      className="btn btn-sm"
+                      message="Cancel this refund? Clawbacks are returned to the driver and platform."
+                    >
                       Cancel refund
                     </ConfirmSubmit>
                   </form>
@@ -212,8 +245,16 @@ export default async function PaymentDetailPage({
               <input type="hidden" name="idempotency_key" value={`refund-${randomUUID()}`} />
               <label className="field">
                 Amount ({currency})
-                <input className="input" name="amount" type="number" min="0.01" max={refundable} step="0.01"
-                  defaultValue={refundable} required />
+                <input
+                  className="input"
+                  name="amount"
+                  type="number"
+                  min="0.01"
+                  max={refundable}
+                  step="0.01"
+                  defaultValue={refundable}
+                  required
+                />
                 <span className="small muted">Up to {formatMoney(refundable, currency)}.</span>
               </label>
               <label className="field">
@@ -228,12 +269,19 @@ export default async function PaymentDetailPage({
               ) : null}
               <label className="field">
                 Reason
-                <textarea className="input" name="reason" rows={3} minLength={3} maxLength={1000} required
-                  placeholder="e.g. Item damaged in transit (ticket #123)" />
+                <textarea
+                  className="input"
+                  name="reason"
+                  rows={3}
+                  minLength={3}
+                  maxLength={1000}
+                  required
+                  placeholder="e.g. Item damaged in transit (ticket #123)"
+                />
               </label>
               <p className="small muted">
-                The driver&apos;s share and the platform commission are clawed back in proportion. If the provider rejects the
-                refund, both are returned automatically.
+                The driver&apos;s share and the platform commission are clawed back in proportion.
+                If the provider rejects the refund, both are returned automatically.
               </p>
               <p className="small">
                 Refunding <strong>{customerName}</strong> in <strong>{currency}</strong>.

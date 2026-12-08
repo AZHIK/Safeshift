@@ -105,7 +105,8 @@ const num = (value: unknown, fallback = 0): number => {
 };
 const numOrNull = (value: unknown): number | null =>
   value === null || value === undefined || value === '' ? null : num(value);
-const str = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
+const str = (value: unknown): string =>
+  value === null || value === undefined ? '' : String(value);
 /** Postgres returns "22:00:00"; the editor uses "22:00". */
 const hhmm = (value: unknown): string => str(value).slice(0, 5);
 
@@ -226,11 +227,20 @@ function checkRanges(
     }
   });
   if (overlaps(ranges)) {
-    issues.push({ section, message: 'Ranges overlap. Each distance or size may match only one row.' });
+    issues.push({
+      section,
+      message: 'Ranges overlap. Each distance or size may match only one row.',
+    });
   }
 }
 
-function checkSurcharge(issues: DraftIssue[], section: string, row: number, type: string, value: number) {
+function checkSurcharge(
+  issues: DraftIssue[],
+  section: string,
+  row: number,
+  type: string,
+  value: number,
+) {
   if (!isFiniteNumber(value) || value < 0) {
     issues.push({ section, message: `Row ${row}: the amount must be 0 or more.` });
   } else if (type === 'multiplier' && value < 1) {
@@ -270,7 +280,10 @@ export function validateDraft(draft: PricingDraft): DraftIssue[] {
     }
   }
   if (!Number.isInteger(r.waiting_free_minutes) || r.waiting_free_minutes < 0) {
-    issues.push({ section: 'Base rates', message: 'Free waiting minutes must be a whole number, 0 or more.' });
+    issues.push({
+      section: 'Base rates',
+      message: 'Free waiting minutes must be a whole number, 0 or more.',
+    });
   }
   if (!isFiniteNumber(r.vat_rate) || r.vat_rate < 0 || r.vat_rate > 1) {
     issues.push({ section: 'Base rates', message: 'VAT must be between 0 % and 100 %.' });
@@ -284,54 +297,97 @@ export function validateDraft(draft: PricingDraft): DraftIssue[] {
   );
   draft.distance_tiers.forEach((t, i) => {
     if (!isFiniteNumber(t.per_km_rate) || t.per_km_rate < 0) {
-      issues.push({ section: 'Distance tiers', message: `Row ${i + 1}: the per-km rate must be 0 or more.` });
+      issues.push({
+        section: 'Distance tiers',
+        message: `Row ${i + 1}: the per-km rate must be 0 or more.`,
+      });
     }
   });
 
-  checkRanges(issues, 'Weight tiers', 'kg', draft.weight_tiers.map((t) => ({ min: t.min_kg, max: t.max_kg })));
+  checkRanges(
+    issues,
+    'Weight tiers',
+    'kg',
+    draft.weight_tiers.map((t) => ({ min: t.min_kg, max: t.max_kg })),
+  );
   draft.weight_tiers.forEach((t, i) =>
     checkSurcharge(issues, 'Weight tiers', i + 1, t.surcharge_type, t.surcharge_value),
   );
 
-  checkRanges(issues, 'Volume tiers', 'm³', draft.volume_tiers.map((t) => ({ min: t.min_m3, max: t.max_m3 })));
+  checkRanges(
+    issues,
+    'Volume tiers',
+    'm³',
+    draft.volume_tiers.map((t) => ({ min: t.min_m3, max: t.max_m3 })),
+  );
   draft.volume_tiers.forEach((t, i) =>
     checkSurcharge(issues, 'Volume tiers', i + 1, t.surcharge_type, t.surcharge_value),
   );
 
-  checkUnique(issues, 'Cargo surcharges', draft.cargo_surcharges.map((s) => s.cargo_type_id), 'a cargo type');
+  checkUnique(
+    issues,
+    'Cargo surcharges',
+    draft.cargo_surcharges.map((s) => s.cargo_type_id),
+    'a cargo type',
+  );
   draft.cargo_surcharges.forEach((s, i) =>
     checkSurcharge(issues, 'Cargo surcharges', i + 1, s.surcharge_type, s.surcharge_value),
   );
 
-  checkUnique(issues, 'Equipment surcharges', draft.equipment_surcharges.map((s) => s.equipment_id), 'an equipment item');
+  checkUnique(
+    issues,
+    'Equipment surcharges',
+    draft.equipment_surcharges.map((s) => s.equipment_id),
+    'an equipment item',
+  );
   draft.equipment_surcharges.forEach((s, i) =>
     checkSurcharge(issues, 'Equipment surcharges', i + 1, s.surcharge_type, s.surcharge_value),
   );
 
   draft.time_multipliers.forEach((m, i) => {
     const row = `Row ${i + 1}`;
-    if (!m.name.trim()) issues.push({ section: 'Time multipliers', message: `${row}: give it a name.` });
+    if (!m.name.trim())
+      issues.push({ section: 'Time multipliers', message: `${row}: give it a name.` });
     if (m.days_of_week.length === 0) {
       issues.push({ section: 'Time multipliers', message: `${row}: choose at least one day.` });
     }
     if (!TIME_RE.test(m.start_time) || !TIME_RE.test(m.end_time)) {
       issues.push({ section: 'Time multipliers', message: `${row}: enter start and end times.` });
     } else if (m.start_time === m.end_time) {
-      issues.push({ section: 'Time multipliers', message: `${row}: start and end cannot be the same.` });
+      issues.push({
+        section: 'Time multipliers',
+        message: `${row}: start and end cannot be the same.`,
+      });
     }
     if (!isFiniteNumber(m.multiplier) || m.multiplier < 1 || m.multiplier > 5) {
-      issues.push({ section: 'Time multipliers', message: `${row}: the multiplier must be between 1 and 5.` });
+      issues.push({
+        section: 'Time multipliers',
+        message: `${row}: the multiplier must be between 1 and 5.`,
+      });
     }
   });
 
-  checkUnique(issues, 'Zone multipliers', draft.zone_multipliers.map((z) => z.service_zone_id), 'a zone');
+  checkUnique(
+    issues,
+    'Zone multipliers',
+    draft.zone_multipliers.map((z) => z.service_zone_id),
+    'a zone',
+  );
   draft.zone_multipliers.forEach((z, i) => {
     if (!isFiniteNumber(z.multiplier) || z.multiplier < 1 || z.multiplier > 5) {
-      issues.push({ section: 'Zone multipliers', message: `Row ${i + 1}: the multiplier must be between 1 and 5.` });
+      issues.push({
+        section: 'Zone multipliers',
+        message: `Row ${i + 1}: the multiplier must be between 1 and 5.`,
+      });
     }
   });
 
-  checkUnique(issues, 'Service zones', draft.zones.map((z) => z.service_zone_id), 'a zone');
+  checkUnique(
+    issues,
+    'Service zones',
+    draft.zones.map((z) => z.service_zone_id),
+    'a zone',
+  );
   if (draft.zones.filter((z) => z.is_primary).length > 1) {
     issues.push({ section: 'Service zones', message: 'Only one zone can be primary.' });
   }

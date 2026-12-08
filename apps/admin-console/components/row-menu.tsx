@@ -56,7 +56,9 @@ export function RowMenu({
     document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
+    menu.current
+      ?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')
+      ?.focus();
     return () => {
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', onKey);
@@ -67,7 +69,8 @@ export function RowMenu({
 
   function toggle() {
     const rect = button.current?.getBoundingClientRect();
-    if (rect) setPosition({ top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) });
+    if (rect)
+      setPosition({ top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) });
     setOpen((o) => !o);
   }
 
@@ -104,7 +107,9 @@ export function RowMenu({
               style={{ top: position.top, right: position.right }}
               onKeyDown={onMenuKey}
             >
-              {items.length === 0 ? <div className="row-menu-note">No actions available</div> : null}
+              {items.length === 0 ? (
+                <div className="row-menu-note">No actions available</div>
+              ) : null}
               {items.map((item) => {
                 if (item.kind === 'link') {
                   return (
@@ -138,7 +143,14 @@ export function RowMenu({
                 }
                 if (item.kind === 'disabled') {
                   return (
-                    <div key={item.label} role="menuitem" aria-disabled="true" tabIndex={-1} className="row-menu-item" title={item.note}>
+                    <div
+                      key={item.label}
+                      role="menuitem"
+                      aria-disabled="true"
+                      tabIndex={-1}
+                      className="row-menu-item"
+                      title={item.note}
+                    >
                       {item.label}
                       <div className="row-menu-note">{item.note}</div>
                     </div>
@@ -165,7 +177,11 @@ export function RowMenu({
                     {Object.entries(item.fields ?? {}).map(([name, value]) => (
                       <input key={name} type="hidden" name={name} value={value} />
                     ))}
-                    <button type="submit" role="menuitem" className={`row-menu-item${item.danger ? ' row-menu-danger' : ''}`}>
+                    <button
+                      type="submit"
+                      role="menuitem"
+                      className={`row-menu-item${item.danger ? ' row-menu-danger' : ''}`}
+                    >
                       {item.label}
                     </button>
                   </form>
@@ -177,8 +193,16 @@ export function RowMenu({
         : null}
       {pending && typeof document !== 'undefined'
         ? createPortal(
-            <div className="row-dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setPending(null)}>
-              <div role="dialog" aria-modal="true" aria-labelledby={`${menuId}-title`} className="row-dialog card card-pad">
+            <div
+              className="row-dialog-backdrop"
+              onMouseDown={(e) => e.target === e.currentTarget && setPending(null)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={`${menuId}-title`}
+                className="row-dialog card card-pad"
+              >
                 <h2 className="card-title" id={`${menuId}-title`}>
                   {pending.label}
                 </h2>
@@ -190,14 +214,26 @@ export function RowMenu({
                   {pending.reason ? (
                     <label className="field">
                       {pending.reason}
-                      <textarea className="input" name="reason" rows={3} required minLength={3} maxLength={500} autoFocus />
+                      <textarea
+                        className="input"
+                        name="reason"
+                        rows={3}
+                        required
+                        minLength={3}
+                        maxLength={500}
+                        autoFocus
+                      />
                     </label>
                   ) : null}
                   <div className="inline" style={{ gap: 8, justifyContent: 'flex-end' }}>
                     <button type="button" className="btn" onClick={() => setPending(null)}>
                       Cancel
                     </button>
-                    <button type="submit" className={`btn ${pending.danger ? 'btn-danger' : 'btn-primary'}`} autoFocus={!pending.reason}>
+                    <button
+                      type="submit"
+                      className={`btn ${pending.danger ? 'btn-danger' : 'btn-primary'}`}
+                      autoFocus={!pending.reason}
+                    >
                       {pending.label}
                     </button>
                   </div>

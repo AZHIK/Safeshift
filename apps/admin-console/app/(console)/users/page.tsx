@@ -27,8 +27,9 @@ export default async function UsersPage({
 
   return (
     <>
-      <PageHeader records={['users','blocked-users','rating-reports']}
-        title="People"
+      <PageHeader
+        records={['users', 'blocked-users', 'rating-reports']}
+        title="Users"
         description="Search customers, drivers, business contacts, and staff. Leave the search blank for the most recent accounts."
         actions={
           canAddStaff ? (
@@ -91,7 +92,10 @@ export default async function UsersPage({
               id={row.profile_id}
               viewHref={`/users/${String(row.profile_id)}`}
               label={`Actions for ${String(row.full_name ?? row.display_name ?? 'user')}`}
-              items={accountItems({ profileId: String(row.profile_id), isActive: row.is_active !== false })}
+              items={accountItems({
+                profileId: String(row.profile_id),
+                isActive: row.is_active !== false,
+              })}
             />
           ))}
           empty={query ? 'No matching users.' : 'No users found.'}

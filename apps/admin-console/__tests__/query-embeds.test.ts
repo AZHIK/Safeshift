@@ -30,10 +30,14 @@ function foreignKeys(): Map<string, Set<string>> {
     .map((f) => readFileSync(join(MIGRATIONS, f), 'utf8'))
     .join('\n')
     .replace(/--[^\n]*/g, '');
-  for (const m of sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?public\.(\w+)\s*\(([\s\S]*?)\n\s*\)\s*;/g)) {
+  for (const m of sql.matchAll(
+    /create\s+table\s+(?:if\s+not\s+exists\s+)?public\.(\w+)\s*\(([\s\S]*?)\n\s*\)\s*;/g,
+  )) {
     for (const part of m[2].split(/,\s*\n/)) {
       const line = part.trim();
-      const fk = line.match(/^(?:constraint\s+\S+\s+)?foreign\s+key\s*\(([^)]*)\)\s*references\s+public\.(\w+)/);
+      const fk = line.match(
+        /^(?:constraint\s+\S+\s+)?foreign\s+key\s*\(([^)]*)\)\s*references\s+public\.(\w+)/,
+      );
       if (fk) add(m[1], fk[2], fk[1]);
       else if (!/^(constraint|primary|unique|check|exclude)\b/.test(line)) {
         const col = line.match(/^(\w+)\s+[a-z][\s\S]*?references\s+public\.(\w+)/);
@@ -66,20 +70,27 @@ function queries(): Query[] {
   const found: Query[] = [];
   for (const file of ['app', 'lib', 'components'].flatMap((d) => sourceFiles(join(ROOT, d)))) {
     const text = readFileSync(file, 'utf8');
-    const consts = new Map([...text.matchAll(/const\s+(\w+)\s*=\s*['`]([^'`]*)['`]/g)].map((m) => [m[1], m[2]]));
+    const consts = new Map(
+      [...text.matchAll(/const\s+(\w+)\s*=\s*['`]([^'`]*)['`]/g)].map((m) => [m[1], m[2]]),
+    );
     const rel = file.slice(ROOT.length + 1);
-    for (const m of text.matchAll(/from\(\s*'(\w+)'\s*\)\s*\.select\(\s*(?:(['`])([\s\S]*?)\2|(\w+)\s*[,)])/g)) {
+    for (const m of text.matchAll(
+      /from\(\s*'(\w+)'\s*\)\s*\.select\(\s*(?:(['`])([\s\S]*?)\2|(\w+)\s*[,)])/g,
+    )) {
       const select = m[3] ?? consts.get(m[4]);
       if (select) found.push({ file: rel, table: m[1], select });
     }
-    for (const m of text.matchAll(/rows\(\s*\w+\s*,\s*'(\w+)'\s*,\s*'([^']*)'/g)) found.push({ file: rel, table: m[1], select: m[2] });
+    for (const m of text.matchAll(/rows\(\s*\w+\s*,\s*'(\w+)'\s*,\s*'([^']*)'/g))
+      found.push({ file: rel, table: m[1], select: m[2] });
     // A configuration resource: its selectSpec reads its own table.
     for (const m of text.matchAll(/selectSpec:\s*'([^']*)'/g)) {
       const start = m.index ?? 0;
       const before = [...text.slice(0, start).matchAll(/table:\s*'(\w+)'/g)].pop();
       const after = text.slice(start).match(/table:\s*'(\w+)'/);
       const table =
-        before && (!after || start - (before.index ?? 0) <= (after.index ?? Infinity)) ? before[1] : after?.[1];
+        before && (!after || start - (before.index ?? 0) <= (after.index ?? Infinity))
+          ? before[1]
+          : after?.[1];
       if (table) found.push({ file: rel, table, select: m[1] });
     }
   }
@@ -96,7 +107,8 @@ function embeds(select: string, table: string): { from: string; to: string; hint
       if (m.index > 0 && /\w/.test(text[m.index - 1])) continue;
       let depth = 1;
       let end = re.lastIndex;
-      while (end < text.length && depth) depth += text[end++] === '(' ? 1 : text[end - 1] === ')' ? -1 : 0;
+      while (end < text.length && depth)
+        depth += text[end++] === '(' ? 1 : text[end - 1] === ')' ? -1 : 0;
       out.push({ from, to: m[2], hinted: Boolean(m[3]) });
       walk(text.slice(re.lastIndex, end - 1), m[2]);
       re.lastIndex = end;
@@ -140,7 +152,9 @@ describe('query embeds', () => {
 
   it('never reads tables whose reads are access-logged with a plain query', () => {
     const problems = all.flatMap((q) => [
-      ...(LOGGED.includes(q.table) && !OWN_ROW_ONLY.has(q.file) ? [`${q.file}: reads ${q.table} directly`] : []),
+      ...(LOGGED.includes(q.table) && !OWN_ROW_ONLY.has(q.file)
+        ? [`${q.file}: reads ${q.table} directly`]
+        : []),
       ...embeds(q.select, q.table)
         .filter((e) => LOGGED.includes(e.to))
         .map((e) => `${q.file}: embeds ${e.to} in ${q.table}`),

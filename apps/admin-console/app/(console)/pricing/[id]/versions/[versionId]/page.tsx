@@ -17,7 +17,10 @@ type Plan = { id: string; name: string; country_id: string; city_id: string };
 type Option = { id: string; name: string };
 
 const toOptions = (rows: unknown[] | null): Option[] =>
-  ((rows ?? []) as { id: string; name: string }[]).map((r) => ({ id: String(r.id), name: String(r.name) }));
+  ((rows ?? []) as { id: string; name: string }[]).map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+  }));
 
 export default async function PricingVersionPage({
   params,
@@ -31,10 +34,16 @@ export default async function PricingVersionPage({
   const supabase = await createClient();
 
   const [{ data: planData }, { data: versionData, error }] = await Promise.all([
-    supabase.from('pricing_plans').select('id, name, country_id, city_id').eq('id', planId).maybeSingle(),
+    supabase
+      .from('pricing_plans')
+      .select('id, name, country_id, city_id')
+      .eq('id', planId)
+      .maybeSingle(),
     supabase
       .from('pricing_plan_versions')
-      .select('id, pricing_plan_id, version_number, currency_code, effective_from, effective_to, published_at, published_by, superseded_by_version_id, regulated_tariff_id, notes, created_at')
+      .select(
+        'id, pricing_plan_id, version_number, currency_code, effective_from, effective_to, published_at, published_by, superseded_by_version_id, regulated_tariff_id, notes, created_at',
+      )
       .eq('id', versionId)
       .eq('pricing_plan_id', planId)
       .maybeSingle(),
@@ -100,8 +109,17 @@ export default async function PricingVersionPage({
       .eq('is_active', true)
       .or(`country_id.is.null,country_id.eq.${plan.country_id}`)
       .order('display_order'),
-    supabase.from('vehicle_equipment_catalog').select('id, name').eq('is_active', true).order('name'),
-    supabase.from('service_zones').select('id, name').eq('city_id', plan.city_id).eq('is_active', true).order('name'),
+    supabase
+      .from('vehicle_equipment_catalog')
+      .select('id, name')
+      .eq('is_active', true)
+      .order('name'),
+    supabase
+      .from('service_zones')
+      .select('id, name')
+      .eq('city_id', plan.city_id)
+      .eq('is_active', true)
+      .order('name'),
     supabase
       .from('vehicle_types')
       .select('id, name')

@@ -844,7 +844,7 @@ insert into public.dispatch_rules (
 -- ---------------------------------------------------------------------------
 insert into public.payment_providers (
   id, country_id, code, name, provider_type, webhook_secret_reference,
-  supports_refunds, supports_partial_refunds, supports_payouts, config, is_active
+  supports_refunds, supports_partial_refunds, supports_payouts, config, is_active, is_default
 ) values
   (
     '5b000000-0000-4000-8000-000000000001',
@@ -852,7 +852,7 @@ insert into public.payment_providers (
     'selcom', 'Selcom', 'mobile_money_aggregator',
     'selcom_webhook_secret', true, true, true,
     '{"settlement":"T+1","methods":["mpesa","tigopesa","airtelmoney","halopesa"]}'::jsonb,
-    true
+    true, false
   ),
   (
     '5b000000-0000-4000-8000-000000000002',
@@ -860,7 +860,15 @@ insert into public.payment_providers (
     'flutterwave', 'Flutterwave', 'card_processor',
     'flutterwave_webhook_secret', true, true, false,
     '{"settlement":"T+2","methods":["card"]}'::jsonb,
-    true
+    true, false
+  ),
+  (
+    '5b000000-0000-4000-8000-000000000003',
+    '33333333-0000-4000-8000-000000000001',
+    'snippe', 'Snippe', 'mobile_money_aggregator',
+    'SNIPPE_WEBHOOK_SECRET', false, false, true,
+    '{"settlement":"confirm with merchant contract","methods":["mpesa","tigopesa","airtelmoney","halopesa"]}'::jsonb,
+    true, true
   ) on conflict do nothing;
 
 -- ---------------------------------------------------------------------------

@@ -11,9 +11,18 @@ import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
-type TableRow = { table_name: string; approx_rows: number; writable: boolean; write_block: string | null };
+type TableRow = {
+  table_name: string;
+  approx_rows: number;
+  writable: boolean;
+  write_block: string | null;
+};
 
-export default async function DataPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function DataPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   await requireArea('data');
   const q = ((await searchParams).q ?? '').trim().toLowerCase();
   const { data, error } = await (await createClient()).rpc('admin_record_tables');
@@ -30,9 +39,17 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
       <form className="card card-pad form-row" method="get" style={{ marginBottom: 16 }}>
         <div className="field" style={{ flex: 1 }}>
           <label htmlFor="q">Find a table</label>
-          <input className="input" id="q" name="q" defaultValue={q} placeholder="e.g. vehicle, zone, ticket" />
+          <input
+            className="input"
+            id="q"
+            name="q"
+            defaultValue={q}
+            placeholder="e.g. vehicle, zone, ticket"
+          />
         </div>
-        <button className="btn btn-primary" type="submit">Search</button>
+        <button className="btn btn-primary" type="submit">
+          Search
+        </button>
       </form>
       {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
       <div className="card">
@@ -60,7 +77,11 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
                 { kind: 'link', label: 'Browse records', href: `/data/${t.table_name}` },
                 t.writable
                   ? { kind: 'link', label: 'Add a record', href: `/data/${t.table_name}/new` }
-                  : { kind: 'disabled', label: 'Add a record', note: t.write_block ?? 'Append-only' },
+                  : {
+                      kind: 'disabled',
+                      label: 'Add a record',
+                      note: t.write_block ?? 'Append-only',
+                    },
               ]}
             />
           ))}

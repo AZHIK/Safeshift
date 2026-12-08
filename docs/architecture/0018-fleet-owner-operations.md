@@ -11,14 +11,14 @@
 
 ## What an owner does
 
-| Page | Operations |
-|---|---|
-| `/fleet` | Fleet status, counts, this month's earnings, and a to-do list (unverified drivers or vehicles, unassigned pairs, missing payout account). |
-| `/fleet/drivers`, `/fleet/drivers/[id]` | Add a driver (new account, signs in to the driver app by SMS code), upload their documents for verification, give them a vehicle, remove them from the fleet. |
-| `/fleet/vehicles`, `/fleet/vehicles/[id]` | Add a vehicle owned by the fleet, upload its documents, assign or unassign a driver, retire or return it to service. |
-| `/fleet/jobs` | Jobs in progress (refreshing every 30 s, with the driver's last position), completed, cancelled, by period. |
-| `/fleet/earnings` | Fares, SafeShift commission, earnings per driver, payouts to the fleet; CSV statement. |
-| `/fleet/settings` | Trading name, TIN, contacts, main city, payout mobile-money number and provider. |
+| Page                                      | Operations                                                                                                                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/fleet`                                  | Fleet status, counts, this month's earnings, and a to-do list (unverified drivers or vehicles, unassigned pairs, missing payout account).                     |
+| `/fleet/drivers`, `/fleet/drivers/[id]`   | Add a driver (new account, signs in to the driver app by SMS code), upload their documents for verification, give them a vehicle, remove them from the fleet. |
+| `/fleet/vehicles`, `/fleet/vehicles/[id]` | Add a vehicle owned by the fleet, upload its documents, assign or unassign a driver, retire or return it to service.                                          |
+| `/fleet/jobs`                             | Jobs in progress (refreshing every 30 s, with the driver's last position), completed, cancelled, by period.                                                   |
+| `/fleet/earnings`                         | Fares, SafeShift commission, earnings per driver, payouts to the fleet; CSV statement.                                                                        |
+| `/fleet/settings`                         | Trading name, TIN, contacts, main city, payout mobile-money number and provider.                                                                              |
 
 Staff with `manage_fleets` (or `view_all_fleets`, read only) open the same pages for a fleet in their
 territory with **Operations** on the Fleets list (`/fleet?fleet=<id>`).
@@ -33,7 +33,7 @@ territory with **Operations** on the Fleets list (`/fleet?fleet=<id>`).
 - **Fleet jobs** are recorded when commission is charged: a trigger on `commission_ledger` writes the
   `fleet_billing_events` row for a fleet driver's job (the fleet at that moment). Before 0189 this table
   was only filled by seed data.
-- **Fleet payouts:** `create_payout_batch` groups unpaid earnings by driver *and* fleet. A fleet group
+- **Fleet payouts:** `create_payout_batch` groups unpaid earnings by driver _and_ fleet. A fleet group
   becomes a payout with `payouts.fleet_id` set, sent to `fleets.payout_phone` (else the owner's phone)
   through `payout_destination_phone`, which `payout-execute` uses. The driver's own jobs are paid to
   the driver as before. Commission, withholding and the per-job payout items are unchanged.

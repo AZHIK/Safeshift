@@ -14,12 +14,12 @@ export default async function AnalyticsPage() {
   const [{ data: live }, { data, error }] = await Promise.all([
     supabase.from('admin_dashboard_metrics').select('*').maybeSingle(),
     supabase
-    .from('daily_metrics')
-    .select(
-      'id, metric_date, jobs_created, jobs_completed, jobs_cancelled, gross_booking_value, net_revenue, active_customers, active_drivers, new_customers, new_drivers, avg_acceptance_rate, avg_completion_minutes, avg_cancellation_rate, avg_rating, currency_code',
-    )
-    .order('metric_date', { ascending: false })
-    .limit(30),
+      .from('daily_metrics')
+      .select(
+        'id, metric_date, jobs_created, jobs_completed, jobs_cancelled, gross_booking_value, net_revenue, active_customers, active_drivers, new_customers, new_drivers, avg_acceptance_rate, avg_completion_minutes, avg_cancellation_rate, avg_rating, currency_code',
+      )
+      .order('metric_date', { ascending: false })
+      .limit(30),
   ]);
 
   const rows = [...(data ?? [])].reverse();
@@ -38,7 +38,8 @@ export default async function AnalyticsPage() {
 
   return (
     <>
-      <PageHeader records={['analytics']}
+      <PageHeader
+        records={['analytics']}
         title="Reports"
         description="Marketplace totals: right now, this week, and each of the last 30 recorded days."
       />
@@ -137,7 +138,11 @@ export default async function AnalyticsPage() {
                     {row.avg_rating == null ? '—' : Number(row.avg_rating).toFixed(2)}
                   </td>
                   <td className="col-actions">
-                    <RecordActions table="daily_metrics" id={row.id} label={`Actions for ${row.metric_date}`} />
+                    <RecordActions
+                      table="daily_metrics"
+                      id={row.id}
+                      label={`Actions for ${row.metric_date}`}
+                    />
                   </td>
                 </tr>
               ))}

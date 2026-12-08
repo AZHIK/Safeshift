@@ -1,9 +1,14 @@
 import { searchReferenceAction } from '@/app/(console)/data/actions';
 import { ReferenceSelect } from '@/components/reference-select';
-import { fieldLabel, formValue, inputKind, isSystemColumn, type RecordColumn } from '@/lib/record-fields';
+import {
+  fieldLabel,
+  formValue,
+  inputKind,
+  isSystemColumn,
+  type RecordColumn,
+} from '@/lib/record-fields';
 import { titleize } from '@/lib/format';
 import type { ReferenceChoices } from '@/lib/record-labels';
-
 
 /** One field per column, typed from the database. */
 export function RecordFields({
@@ -34,7 +39,9 @@ export function RecordFields({
         const required = !column.is_nullable && !column.has_default && mode === 'create';
         const choices = column.references_table ? references[column.column_name] : undefined;
         const hint = [
-          choices ? `choose from ${titleize(column.references_table!.replace(/^(public|auth)\./, ''))}` : column.data_type,
+          choices
+            ? `choose from ${titleize(column.references_table!.replace(/^(public|auth)\./, ''))}`
+            : column.data_type,
           mode === 'create' && column.has_default ? 'leave blank for the default' : null,
           !column.is_nullable ? 'required' : null,
         ]
@@ -45,15 +52,30 @@ export function RecordFields({
           input = <input className="input mono" id={id} value={value} readOnly disabled />;
         } else if (choices) {
           input = (
-            <ReferenceSelect id={id} name={name} table={table} column={column.column_name} choices={choices}
-              defaultValue={value} required={required}
-              blankLabel={mode === 'edit' && !column.is_nullable ? 'Unchanged' : column.is_nullable ? 'None' : 'Choose…'}
-              search={searchReferenceAction} />
+            <ReferenceSelect
+              id={id}
+              name={name}
+              table={table}
+              column={column.column_name}
+              choices={choices}
+              defaultValue={value}
+              required={required}
+              blankLabel={
+                mode === 'edit' && !column.is_nullable
+                  ? 'Unchanged'
+                  : column.is_nullable
+                    ? 'None'
+                    : 'Choose…'
+              }
+              search={searchReferenceAction}
+            />
           );
         } else if (kind === 'boolean') {
           input = (
             <select className="input" id={id} name={name} defaultValue={value} required={required}>
-              <option value="">{column.is_nullable || mode === 'create' ? '—' : 'Unchanged'}</option>
+              <option value="">
+                {column.is_nullable || mode === 'create' ? '—' : 'Unchanged'}
+              </option>
               <option value="true">Yes</option>
               <option value="false">No</option>
             </select>
@@ -63,22 +85,35 @@ export function RecordFields({
             <select className="input" id={id} name={name} defaultValue={value} required={required}>
               <option value="">—</option>
               {(column.enum_values ?? []).map((v) => (
-                <option key={v} value={v}>{titleize(v)}</option>
+                <option key={v} value={v}>
+                  {titleize(v)}
+                </option>
               ))}
             </select>
           );
         } else if (kind === 'json' || (kind === 'longtext' && value.length > 60)) {
           input = (
-            <textarea className={`input${kind === 'json' ? ' mono' : ''}`} id={id} name={name} defaultValue={value}
-              rows={kind === 'json' ? 5 : 3} required={required} />
+            <textarea
+              className={`input${kind === 'json' ? ' mono' : ''}`}
+              id={id}
+              name={name}
+              defaultValue={value}
+              rows={kind === 'json' ? 5 : 3}
+              required={required}
+            />
           );
         } else {
           input = (
-            <input className={`input${column.data_type === 'uuid' ? ' mono' : ''}`} id={id} name={name} defaultValue={value}
+            <input
+              className={`input${column.data_type === 'uuid' ? ' mono' : ''}`}
+              id={id}
+              name={name}
+              defaultValue={value}
               type={kind === 'number' ? 'number' : kind === 'date' ? 'date' : 'text'}
               step={kind === 'number' ? 'any' : undefined}
               placeholder={kind === 'timestamp' ? 'YYYY-MM-DD HH:MM:SS+03' : undefined}
-              required={required} />
+              required={required}
+            />
           );
         }
         return (

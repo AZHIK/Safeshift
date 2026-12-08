@@ -90,16 +90,16 @@ export async function handle(
   try {
     const result = deps.refundProvider
       ? await deps.refundProvider(
-        provider.code,
-        original.provider_reference,
-        body.amount,
-        body.reason,
-      )
+          provider.code,
+          original.provider_reference,
+          body.amount,
+          body.reason,
+        )
       : await requireRefunds(await paymentGateway(provider.code, ctx.requestId))(
-        original.provider_reference,
-        body.amount,
-        body.reason,
-      );
+          original.provider_reference,
+          body.amount,
+          body.reason,
+        );
 
     // The provider said no: the catch below marks the refund failed.
     if (result.status === 'failed') {
@@ -134,9 +134,8 @@ export async function handle(
     await storeIdempotencyKey(idempotencyKey, scope, response, await hashRequest(body), store);
     return success(response, 201);
   } catch (error) {
-    const reason = error instanceof Error
-      ? error.message.slice(0, 1_000)
-      : 'provider_refund_failed';
+    const reason =
+      error instanceof Error ? error.message.slice(0, 1_000) : 'provider_refund_failed';
     // The provider did not take the refund: return the reserved clawbacks and
     // restore the job. Skipped when the provider accepted it (see above).
     const { error: reverseError } = providerAccepted

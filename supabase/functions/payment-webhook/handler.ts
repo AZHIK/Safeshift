@@ -44,13 +44,10 @@ export function gatewayCodeFrom(req: Request): string {
   if (fromQuery) return fromQuery.trim().toLowerCase();
   const segments = url.pathname.split('/').filter(Boolean);
   const index = segments.lastIndexOf('payment-webhook');
-  return (index >= 0 ? segments[index + 1] ?? '' : '').trim().toLowerCase();
+  return (index >= 0 ? (segments[index + 1] ?? '') : '').trim().toLowerCase();
 }
 
-async function findTarget(
-  service: SupabaseClient,
-  event: GatewayEvent,
-): Promise<Target | null> {
+async function findTarget(service: SupabaseClient, event: GatewayEvent): Promise<Target | null> {
   // References go into a PostgREST filter: accept only plain identifiers.
   const refs = [event.providerReference, event.orderReference].filter(
     (value, i, all): value is string =>
@@ -73,7 +70,12 @@ async function findTarget(
           .eq('id', data.payment_id)
           .maybeSingle();
         if (originalError) throw originalError;
-        return { type: 'refund', id: data.id, providerId: original?.provider_id ?? '', amount: Number(data.amount) };
+        return {
+          type: 'refund',
+          id: data.id,
+          providerId: original?.provider_id ?? '',
+          amount: Number(data.amount),
+        };
       }
     }
     return null;
@@ -88,7 +90,13 @@ async function findTarget(
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    if (data) return { type: 'payment', id: data.id, providerId: data.provider_id, amount: Number(data.amount) };
+    if (data)
+      return {
+        type: 'payment',
+        id: data.id,
+        providerId: data.provider_id,
+        amount: Number(data.amount),
+      };
   }
 
   for (const ref of refs) {
@@ -99,7 +107,13 @@ async function findTarget(
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    if (data) return { type: 'topup', id: data.id, providerId: data.provider_id, amount: Number(data.amount) };
+    if (data)
+      return {
+        type: 'topup',
+        id: data.id,
+        providerId: data.provider_id,
+        amount: Number(data.amount),
+      };
   }
   return null;
 }
@@ -126,13 +140,16 @@ export async function handle(
   if (!isGatewayCode(code)) throw new ValidationError('Unknown payment provider in webhook URL');
 
   const service = deps.service ?? serviceClient();
-  const gateway = deps.gateway ? await deps.gateway(code) : await paymentGateway(code, ctx.requestId);
+  const gateway = deps.gateway
+    ? await deps.gateway(code)
+    : await paymentGateway(code, ctx.requestId);
   const rawBody = await req.text();
 
   let payload: Record<string, unknown>;
   try {
     const parsed = JSON.parse(rawBody);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+      throw new Error('not an object');
     payload = parsed as Record<string, unknown>;
   } catch {
     throw new ValidationError('Webhook body must be a JSON object');
@@ -155,7 +172,8 @@ export async function handle(
     eventId: event.eventId,
     providerReference: event.providerReference ?? event.orderReference,
     payload,
-    signatureHeader: req.headers.get('x-webhook-signature') ??
+    signatureHeader:
+      req.headers.get('x-webhook-signature') ??
       req.headers.get('x-selcom-signature') ??
       req.headers.get('verif-hash') ??
       (typeof payload.checksum === 'string' ? 'checksum' : null),
@@ -167,7 +185,12 @@ export async function handle(
       // Payouts are marked completed when the gateway accepts them. A later
       // failure means the money came back to our balance: staff must review.
       if (event.status === 'failed' || event.status === 'cancelled') {
-        await markEvent(service, inserted.id, 'error', `payout failed at ${code}: ${event.failureReason ?? 'unknown'}; review the payout`);
+        await markEvent(
+          service,
+          inserted.id,
+          'error',
+          `payout failed at ${code}: ${event.failureReason ?? 'unknown'}; review the payout`,
+        );
         return success({ recorded: true, review: true });
       }
       await markEvent(service, inserted.id, 'processed');
@@ -185,9 +208,16 @@ export async function handle(
     }
 
     if (target.type === 'refund') {
-      const rpc = event.status === 'succeeded'
-        ? service.rpc('complete_refund', { p_refund_id: target.id, p_provider_reference: event.providerReference })
-        : service.rpc('reverse_failed_refund', { p_refund_id: target.id, p_reason: event.failureReason });
+      const rpc =
+        event.status === 'succeeded'
+          ? service.rpc('complete_refund', {
+              p_refund_id: target.id,
+              p_provider_reference: event.providerReference,
+            })
+          : service.rpc('reverse_failed_refund', {
+              p_refund_id: target.id,
+              p_reason: event.failureReason,
+            });
       const { error } = await rpc;
       if (error) throw error;
       await markEvent(service, inserted.id, 'processed');
@@ -198,14 +228,24 @@ export async function handle(
     if (status === 'succeeded') {
       // Never credit on the webhook's word alone.
       const reference = event.providerReference ?? event.orderReference;
-      const confirmed = gateway.confirm && reference ? await gateway.confirm(reference) : 'succeeded';
+      const confirmed =
+        gateway.confirm && reference ? await gateway.confirm(reference) : 'succeeded';
       if (confirmed === 'pending') {
         await markEvent(service, inserted.id, 'ignored', 'provider_has_not_confirmed');
         return success({ ignored: true, reason: 'provider_has_not_confirmed' });
       }
       status = confirmed;
-      if (status === 'succeeded' && event.amount !== null && Math.round(event.amount) < Math.round(target.amount)) {
-        await markEvent(service, inserted.id, 'error', `amount ${event.amount} is less than expected ${target.amount}`);
+      if (
+        status === 'succeeded' &&
+        event.amount !== null &&
+        Math.round(event.amount) < Math.round(target.amount)
+      ) {
+        await markEvent(
+          service,
+          inserted.id,
+          'error',
+          `amount ${event.amount} is less than expected ${target.amount}`,
+        );
         return success({ review: true, reason: 'amount_mismatch' });
       }
     }

@@ -52,17 +52,25 @@ export default async function PromoDetailPage({
   const page = Math.max(1, Number(typeof query.page === 'string' ? query.page : 1) || 1);
   const supabase = await createClient();
 
-  const [{ data: promo, error }, { data: summaries }, { data: history, error: historyError }, lookups] =
-    await Promise.all([
-      supabase.from('promo_codes').select('*, promo_code_eligibility_rules(*)').eq('id', id).maybeSingle(),
-      supabase.rpc('admin_promo_summaries'),
-      supabase.rpc('admin_promo_redemptions', {
-        p_promo_id: id,
-        p_limit: PAGE_SIZE,
-        p_offset: (page - 1) * PAGE_SIZE,
-      }),
-      loadPromoLookups(),
-    ]);
+  const [
+    { data: promo, error },
+    { data: summaries },
+    { data: history, error: historyError },
+    lookups,
+  ] = await Promise.all([
+    supabase
+      .from('promo_codes')
+      .select('*, promo_code_eligibility_rules(*)')
+      .eq('id', id)
+      .maybeSingle(),
+    supabase.rpc('admin_promo_summaries'),
+    supabase.rpc('admin_promo_redemptions', {
+      p_promo_id: id,
+      p_limit: PAGE_SIZE,
+      p_offset: (page - 1) * PAGE_SIZE,
+    }),
+    loadPromoLookups(),
+  ]);
   if (error) {
     return (
       <>
@@ -97,7 +105,20 @@ export default async function PromoDetailPage({
               id={promo.id}
               generic="view"
               label="Promo actions"
-              items={used > 0 ? [] : [{ kind: 'form', label: 'Delete', action: deletePromoAction, fields: { promo_id: promo.id }, confirm: `Delete ${promo.code}? This cannot be undone.`, danger: true }]}
+              items={
+                used > 0
+                  ? []
+                  : [
+                      {
+                        kind: 'form',
+                        label: 'Delete',
+                        action: deletePromoAction,
+                        fields: { promo_id: promo.id },
+                        confirm: `Delete ${promo.code}? This cannot be undone.`,
+                        danger: true,
+                      },
+                    ]
+              }
             />
             <form action={setPromoActiveAction}>
               <input type="hidden" name="promo_id" value={promo.id} />
@@ -116,7 +137,9 @@ export default async function PromoDetailPage({
         <div className="metric">
           <div className="metric-label">Status</div>
           <div className="metric-value">
-            <span className={`badge badge-${PROMO_STATUS[status].tone}`}>{PROMO_STATUS[status].label}</span>
+            <span className={`badge badge-${PROMO_STATUS[status].tone}`}>
+              {PROMO_STATUS[status].label}
+            </span>
           </div>
           <div className="metric-note">
             {formatDate(promo.valid_from)} – {formatDate(promo.valid_to)}
@@ -131,39 +154,53 @@ export default async function PromoDetailPage({
         </div>
         <div className="metric">
           <div className="metric-label">Discount given</div>
-          <div className="metric-value">{formatMoney(Number(summary?.total_discount ?? 0), currency)}</div>
+          <div className="metric-value">
+            {formatMoney(Number(summary?.total_discount ?? 0), currency)}
+          </div>
           <div className="metric-note">
-            {used > 0 ? `avg ${formatMoney(Number(summary?.total_discount ?? 0) / used, currency)}` : 'not used yet'}
+            {used > 0
+              ? `avg ${formatMoney(Number(summary?.total_discount ?? 0) / used, currency)}`
+              : 'not used yet'}
           </div>
         </div>
         <div className="metric">
           <div className="metric-label">Last used</div>
-          <div className="metric-value small">{summary?.last_redeemed_at ? formatDate(summary.last_redeemed_at) : '—'}</div>
+          <div className="metric-value small">
+            {summary?.last_redeemed_at ? formatDate(summary.last_redeemed_at) : '—'}
+          </div>
         </div>
       </div>
 
       <div className="page-actions" style={{ marginBottom: 16 }}>
         <FormDialog title={`Edit ${promo.code}`} trigger="Edit promo" wide>
-          <PromoFormClient promoId={promo.id} initial={formFromPromo(promo)} lookups={lookups} codeLocked={used > 0} />
+          <PromoFormClient
+            promoId={promo.id}
+            initial={formFromPromo(promo)}
+            lookups={lookups}
+            codeLocked={used > 0}
+          />
         </FormDialog>
       </div>
 
       <div>
-
         <div className="section-stack">
           <div className="card">
             <div className="card-pad" style={{ paddingBottom: 0 }}>
               <h2 className="card-title">Redemptions</h2>
               <p className="card-sub">{total} in total.</p>
             </div>
-            {historyError ? <div className="notice notice-error">{friendlyError(historyError.message)}</div> : null}
+            {historyError ? (
+              <div className="notice notice-error">{friendlyError(historyError.message)}</div>
+            ) : null}
             <DataTable
               columns={['When', 'Customer', 'Discount', 'Job']}
               empty="Not redeemed yet."
               actions={rows.map((r, i) => (
                 <RowMenu
                   key={i}
-                  items={r.job_id ? [{ kind: 'link', label: 'Open job', href: `/jobs/${r.job_id}` }] : []}
+                  items={
+                    r.job_id ? [{ kind: 'link', label: 'Open job', href: `/jobs/${r.job_id}` }] : []
+                  }
                 />
               ))}
               rows={rows.map((r) => [
@@ -182,7 +219,10 @@ export default async function PromoDetailPage({
               ])}
             />
             {pages > 1 ? (
-              <div className="card-pad pagination inline" style={{ justifyContent: 'space-between' }}>
+              <div
+                className="card-pad pagination inline"
+                style={{ justifyContent: 'space-between' }}
+              >
                 {page > 1 ? (
                   <Link className="btn btn-sm" href={`/promos/${promo.id}?page=${page - 1}`}>
                     Newer
@@ -214,7 +254,9 @@ export default async function PromoDetailPage({
             {used === 0 ? (
               <form action={deletePromoAction}>
                 <input type="hidden" name="promo_id" value={promo.id} />
-                <ConfirmSubmit message={`Delete promo ${promo.code}? This cannot be undone.`}>Delete promo</ConfirmSubmit>
+                <ConfirmSubmit message={`Delete promo ${promo.code}? This cannot be undone.`}>
+                  Delete promo
+                </ConfirmSubmit>
               </form>
             ) : null}
           </div>
