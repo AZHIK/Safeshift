@@ -68,3 +68,33 @@ export async function deletePromoAction(formData: FormData) {
   revalidatePath('/promos', 'layout');
   go('/promos', 'ok', 'Promo deleted.');
 }
+
+/** Sends an opted-in campaign notification for one live promotion. */
+export async function sendPromoCampaignAction(formData: FormData) {
+  await requireArea('promos');
+  const promoId = String(formData.get('promo_id') ?? '');
+  if (!UUID_RE.test(promoId)) go('/promos', 'error', 'Missing or invalid promo.');
+
+  const channels = ['push', 'sms'].filter((channel) => formData.get(channel) === 'on');
+  if (channels.length === 0) {
+    go(`/promos/${promoId}`, 'error', 'Choose at least one notification channel.');
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.functions.invoke('promo-campaign-send', {
+    body: { promo_id: promoId, channels },
+  });
+  if (error) go(`/promos/${promoId}`, 'error', error.message || 'Campaign could not be sent.');
+
+  const result = data?.data ?? data;
+  const sent = Number(result?.sent ?? 0);
+  const skipped = Number(result?.skipped ?? 0);
+  const failed = Number(result?.failed ?? 0);
+  const remaining = Number(result?.remaining ?? 0);
+  const suffix = remaining > 0 ? ` ${remaining} accounts were outside this batch.` : '';
+  go(
+    `/promos/${promoId}`,
+    failed > 0 ? 'error' : 'ok',
+    `Campaign complete: ${sent} sent, ${skipped} skipped by preferences or unavailable channels, ${failed} failed.${suffix}`,
+  );
+}

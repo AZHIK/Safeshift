@@ -26,6 +26,7 @@ class RideScreen extends ConsumerStatefulWidget {
 class _RideScreenState extends ConsumerState<RideScreen> {
   final GlobalKey<ShinyMapViewState> _mapKey = GlobalKey<ShinyMapViewState>();
   String? _handledJobId;
+  String? _handledPromoCode;
 
   static const _initialSheetExtent = 0.52;
 
@@ -78,13 +79,25 @@ class _RideScreenState extends ConsumerState<RideScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final jobId = GoRouterState.of(context).uri.queryParameters['jobId'];
-    if (jobId == null || jobId.isEmpty || jobId == _handledJobId) return;
-    _handledJobId = jobId;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(ref.read(rideProvider.notifier).loadJob(jobId));
-    });
+    final query = GoRouterState.of(context).uri.queryParameters;
+    final jobId = query['jobId'];
+    if (jobId != null && jobId.isNotEmpty && jobId != _handledJobId) {
+      _handledJobId = jobId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(ref.read(rideProvider.notifier).loadJob(jobId));
+      });
+    }
+    final promoCode = query['promo']?.trim().toUpperCase();
+    if (promoCode != null &&
+        promoCode.isNotEmpty &&
+        promoCode != _handledPromoCode) {
+      _handledPromoCode = promoCode;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(rideProvider.notifier).applyPromoCode(promoCode);
+      });
+    }
   }
 
   Future<void> _goToMyLocation() async {
@@ -211,6 +224,11 @@ class _RideScreenState extends ConsumerState<RideScreen> {
                             ],
                           ),
                         ),
+                      ),
+                      const SizedBox(width: 10),
+                      _RoundIcon(
+                        icon: Icons.local_offer_outlined,
+                        onTap: () => context.push('/promotions'),
                       ),
                       const SizedBox(width: 10),
                       _RoundIcon(

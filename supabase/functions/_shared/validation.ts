@@ -202,6 +202,12 @@ export const notificationDispatchSchema = z.object({
   reference_id: optionalUuid,
 });
 
+/** Broadcast one live promotion to eligible customer accounts. */
+export const promoCampaignSchema = z.object({
+  promo_id: z.string().uuid(),
+  channels: z.array(z.enum(['push', 'sms'])).min(1).max(2).default(['push']),
+});
+
 export const mapsDistanceSchema = z.object({
   origins: z.array(coordinateSchema).min(1).max(25),
   destinations: z.array(coordinateSchema).min(1).max(25),

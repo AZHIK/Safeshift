@@ -44,6 +44,9 @@ verify_jwt = false
 [functions.notification-dispatch]
 verify_jwt = false
 
+[functions.promo-campaign-send]
+verify_jwt = false
+
 [functions.payment-selcom-initiate]
 verify_jwt = false
 

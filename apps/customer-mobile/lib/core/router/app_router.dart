@@ -17,6 +17,7 @@ import '../../features/onboarding/presentation/screens/language_screen.dart';
 import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
 import '../../features/phase9/presentation/phase9_screens.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
+import '../../features/promotions/presentation/screens/promotions_screen.dart';
 import '../../features/tracking/presentation/screens/tracking_screen.dart';
 import '../constants/app_colors.dart';
 import 'route_guards.dart';
@@ -118,6 +119,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings/notifications',
         builder: (context, state) => const NotificationPreferencesScreen(),
+      ),
+      GoRoute(
+        path: '/promotions',
+        builder: (context, state) => const PromotionsScreen(),
       ),
       GoRoute(
         path: '/settings/account',

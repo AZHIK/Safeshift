@@ -14,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 ///   `https://safeshift.app/tracking/<jobId>`
 ///   `https://safeshift.app/jobs/<jobId>`
 ///   `safeshift://history/<jobId>`
+///   `safeshift://promotions`
 class DeepLinkService {
   DeepLinkService(this._appLinks);
 
@@ -92,14 +93,17 @@ String? deepLinkLocation(Uri uri) {
       ? (segments.length > 1 ? segments[1] : null)
       : (segments.isEmpty ? null : segments.first);
 
-  if (id == null || id.isEmpty) return null;
   switch (section) {
+    case 'promotions':
+      return '/promotions';
     case 'tracking':
     case 'jobs':
+      if (id == null || id.isEmpty) return null;
       // The live job lives on the single-screen ride flow, not the legacy
       // /tracking screen from the old booking funnel.
       return '/home?jobId=${Uri.encodeComponent(id)}';
     case 'history':
+      if (id == null || id.isEmpty) return null;
       return '/history/${Uri.encodeComponent(id)}';
     default:
       return null;

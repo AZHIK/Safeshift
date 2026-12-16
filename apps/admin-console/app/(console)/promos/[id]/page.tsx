@@ -13,7 +13,7 @@ import { PROMO_STATUS, describeDiscount, formFromPromo, promoStatus } from '@/li
 import { loadEntityNames } from '@/lib/record-labels';
 import { createClient } from '@/lib/supabase/server';
 
-import { deletePromoAction, setPromoActiveAction } from '../actions';
+import { deletePromoAction, sendPromoCampaignAction, setPromoActiveAction } from '../actions';
 import { loadPromoLookups } from '../lookups';
 import { PromoFormClient } from '../promo-form';
 import { RowMenu } from '@/components/row-menu';
@@ -180,6 +180,26 @@ export default async function PromoDetailPage({
             codeLocked={used > 0}
           />
         </FormDialog>
+      </div>
+
+      <div className="card card-pad" style={{ marginBottom: 16 }}>
+        <h2 className="card-title">Customer campaign</h2>
+        <p className="card-sub">
+          Notify currently eligible customers. Their Promotions preferences and quiet hours are always respected;
+          route-specific requirements are checked when they quote.
+        </p>
+        {promo.is_active && status === 'live' ? (
+          <form action={sendPromoCampaignAction} className="inline" style={{ gap: 12, alignItems: 'center' }}>
+            <input type="hidden" name="promo_id" value={promo.id} />
+            <label className="small"><input type="checkbox" name="push" defaultChecked /> Push</label>
+            <label className="small"><input type="checkbox" name="sms" /> SMS</label>
+            <ConfirmSubmit message={`Send ${promo.code} to eligible customers who allow these channels?`}>
+              Notify customers
+            </ConfirmSubmit>
+          </form>
+        ) : (
+          <p className="small muted">Only a live, active promo can be announced.</p>
+        )}
       </div>
 
       <div>
