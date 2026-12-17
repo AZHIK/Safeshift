@@ -10,11 +10,12 @@ import {
   type AppliesTo,
   type BaseRates,
   type CargoSurchargeType,
+  type DraftIssue,
   type PricingDraft,
   type SurchargeType,
 } from '@/lib/pricing/draft';
 
-import { saveDraftAction } from '../../../actions';
+import { saveDraftAction, type SaveDraftResult } from '../../../actions';
 
 export type Option = { id: string; name: string };
 
@@ -54,6 +55,12 @@ export function DraftEditor({
   currency,
   lookups: loaded,
   onDirtyChange,
+  onSave,
+  saveLabel = 'Save draft',
+  extraIssues = [],
+  savableWhenClean = false,
+  pruneToLookups = false,
+  header,
 }: {
   versionId: string;
   initial: PricingDraft;
@@ -61,6 +68,17 @@ export function DraftEditor({
   currency: string;
   lookups: EditorLookups;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Replaces the default draft save, e.g. to create a plan or edit an unused version. */
+  onSave?: (draft: PricingDraft) => Promise<SaveDraftResult>;
+  saveLabel?: string;
+  /** Problems from outside the rate card (plan details) that also block saving. */
+  extraIssues?: DraftIssue[];
+  /** Enables saving before anything was changed, for a brand-new plan. */
+  savableWhenClean?: boolean;
+  /** Drops choices that left the lookups, e.g. zones after the city changed. */
+  pruneToLookups?: boolean;
+  /** Rendered as the first card, above the base rates. */
+  header?: ReactNode;
 }) {
   const router = useRouter();
   // Choices added from this editor with the "+" buttons, shown with the loaded ones.
@@ -95,10 +113,22 @@ export function DraftEditor({
   const [serverErrors, setServerErrors] = useState<string[]>([]);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
 
-  const issues = useMemo(() => validateDraft(draft), [draft]);
+  const issues = useMemo(
+    () => [...extraIssues, ...validateDraft(draft)],
+    [draft, extraIssues],
+  );
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
 
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+
+  // A new plan's choices depend on its country and city. When those change,
+  // rows that point at choices no longer offered are removed (adjusting state
+  // during render, as React recommends, rather than in an effect).
+  const [prunedFor, setPrunedFor] = useState(lookups);
+  if (pruneToLookups && prunedFor !== lookups) {
+    setPrunedFor(lookups);
+    setDraft((d) => pruneDraft(d, lookups));
+  }
 
   // Warn before leaving with unsaved edits.
   useEffect(() => {
@@ -115,7 +145,7 @@ export function DraftEditor({
   function save() {
     setServerErrors([]);
     startTransition(async () => {
-      const result = await saveDraftAction(versionId, draft);
+      const result = onSave ? await onSave(draft) : await saveDraftAction(versionId, draft);
       if (result.ok) {
         setSaved(draft);
         setSavedAt(new Date());
@@ -149,6 +179,7 @@ export function DraftEditor({
 
   return (
     <div className="section-stack">
+      {header}
       <Section
         title="Base rates"
         sub={`All amounts in ${currency}. VAT is added on top of the subtotal.`}
@@ -865,10 +896,10 @@ export function DraftEditor({
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={!dirty || pending || issues.length > 0}
+                disabled={(!dirty && !savableWhenClean) || pending || issues.length > 0}
                 onClick={save}
               >
-                Save draft
+                {pending ? 'Saving…' : saveLabel}
               </button>
             </div>
           </div>
@@ -881,6 +912,29 @@ export function DraftEditor({
 // ---------------------------------------------------------------------------
 // Small building blocks
 // ---------------------------------------------------------------------------
+
+/** Drops rows whose cargo type, equipment, zone, vehicle type or tariff is not offered. */
+function pruneDraft(d: PricingDraft, lookups: EditorLookups): PricingDraft {
+  const has = (list: Option[], id: string) => list.some((o) => o.id === id);
+  return {
+    ...d,
+    cargo_surcharges: d.cargo_surcharges.filter(
+      (s) => !s.cargo_type_id || has(lookups.cargoTypes, s.cargo_type_id),
+    ),
+    equipment_surcharges: d.equipment_surcharges.filter(
+      (s) => !s.equipment_id || has(lookups.equipment, s.equipment_id),
+    ),
+    zone_multipliers: d.zone_multipliers.filter(
+      (z) => !z.service_zone_id || has(lookups.zones, z.service_zone_id),
+    ),
+    zones: d.zones.filter((z) => has(lookups.zones, z.service_zone_id)),
+    vehicle_type_ids: d.vehicle_type_ids.filter((id) => has(lookups.vehicleTypes, id)),
+    regulated_tariff_id:
+      d.regulated_tariff_id && has(lookups.tariffs, d.regulated_tariff_id)
+        ? d.regulated_tariff_id
+        : null,
+  };
+}
 
 function round(n: number) {
   return Math.round(n * 10000) / 10000;

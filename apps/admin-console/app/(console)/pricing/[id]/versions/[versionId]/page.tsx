@@ -102,6 +102,20 @@ export default async function PricingVersionPage({
   const status = versionStatus(version);
   const isDraft = status === 'draft';
 
+  // A published version that has not priced any quote can still be corrected.
+  let quoteCount: number | null = null;
+  if (!isDraft) {
+    const { data: usage } = await supabase.rpc('admin_pricing_version_usage', {
+      p_plan_id: planId,
+    });
+    const row = ((usage ?? []) as { version_id: string; quote_count: number }[]).find(
+      (u) => u.version_id === versionId,
+    );
+    quoteCount = row ? Number(row.quote_count ?? 0) : null;
+  }
+  const editableInPlace =
+    (status === 'active' || status === 'scheduled') && quoteCount === 0;
+
   const [cargo, equipment, zones, vehicles, tariffs] = await Promise.all([
     supabase
       .from('cargo_types')
@@ -151,15 +165,24 @@ export default async function PricingVersionPage({
         }
       />
       <Notice searchParams={query} />
-      {!isDraft ? (
+      {editableInPlace ? (
         <div className="notice notice-info">
-          Published versions are read-only. To change rates, open a draft from the plan page.
+          This version is published but has not priced any quote yet, so you can still edit it.
+          Saving changes it in place; once a quote uses it, it is locked and changes go through a
+          new draft.
+        </div>
+      ) : !isDraft ? (
+        <div className="notice notice-info">
+          {quoteCount
+            ? `This version has priced ${quoteCount} quote${quoteCount === 1 ? '' : 's'}, so it is kept as it is.`
+            : 'This version is no longer in force, so it is kept as it is.'}{' '}
+          To change rates, open a draft from the plan page.
         </div>
       ) : null}
       <VersionWorkspace
         planId={plan.id}
         versionId={versionId}
-        isDraft={isDraft}
+        mode={isDraft ? 'draft' : editableInPlace ? 'published-unused' : 'read-only'}
         initial={draftFromVersion(version)}
         currency={version.currency_code}
         lookups={{

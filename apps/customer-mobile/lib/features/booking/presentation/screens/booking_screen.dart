@@ -464,7 +464,7 @@ class _VehicleOption extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Container(
-            width: 44,
+            width: 66,
             height: 44,
             decoration: BoxDecoration(
               color: selected
@@ -478,6 +478,8 @@ class _VehicleOption extends StatelessWidget {
               fallbackIcon: Icons.local_shipping_outlined,
               color: context.colors.primary,
               size: 24,
+              width: 60,
+              height: 40,
             ),
           ),
           const SizedBox(width: AppSizes.md),

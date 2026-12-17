@@ -58,28 +58,21 @@ class CatalogRepository {
 
   /// Active vehicle categories that can actually be priced right now.
   ///
-  /// The booking flow must not offer a vehicle that has no active plan with a
-  /// published version in effect: quoting it raises PostgreSQL `P0002`, which
-  /// the customer cannot resolve. Vehicles without pricing are omitted.
-  ///
-  /// Pricing tables are readable by every authenticated user. If the lookup is
-  /// denied, or returns no plans at all (an unconfigured market), the plain
-  /// catalogue is returned so a configuration gap cannot empty the screen.
+  /// Only vehicles covered by an active plan with a published version in
+  /// effect are returned. Quoting any other vehicle raises PostgreSQL `P0002`,
+  /// which the customer cannot resolve, so they are never offered, not even
+  /// when no vehicle is priced (the picker then shows its empty notice). A
+  /// failed lookup is reported as an error instead of falling back to the
+  /// whole catalogue.
   Future<List<VehicleTypeOption>> getQuotableVehicleTypes({
     String? countryId,
   }) async {
     final vehicles = await getVehicleTypes(countryId: countryId);
     if (vehicles.isEmpty) return vehicles;
-    try {
-      final quotableIds = await _quotableVehicleIds();
-      if (quotableIds.isEmpty) return vehicles;
-      final filtered = vehicles
-          .where((vehicle) => quotableIds.contains(vehicle.id))
-          .toList(growable: false);
-      return filtered.isEmpty ? vehicles : filtered;
-    } catch (_) {
-      return vehicles;
-    }
+    final quotableIds = await _quotableVehicleIds();
+    return vehicles
+        .where((vehicle) => quotableIds.contains(vehicle.id))
+        .toList(growable: false);
   }
 
   /// Vehicle ids covered by an active plan whose published version is in

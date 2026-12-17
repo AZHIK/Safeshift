@@ -39,6 +39,8 @@ class HistoryJobTile extends StatelessWidget {
                 fallbackIcon: Icons.local_shipping_rounded,
                 color: context.colors.primary,
                 size: 21,
+                width: 36,
+                height: 24,
               ),
             ),
             const SizedBox(width: AppSizes.md),

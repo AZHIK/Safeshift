@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_BASE_RATES,
   draftFromVersion,
+  emptyDraft,
   toSavePayload,
   validateDraft,
+  validatePlanDetails,
   versionStatus,
   type PricingDraft,
 } from '@/lib/pricing/draft';
@@ -123,7 +125,7 @@ describe('validateDraft', () => {
   it('reports an empty required rate instead of treating it as zero', () => {
     const d = draft();
     d.base_rates.per_km_rate = Number.NaN;
-    expect(messages(d)).toContain('Base rates: Per-km rate must be 0 or more.');
+    expect(messages(d)).toContain('Base rates: Enter the per-km rate.');
   });
 
   it('rejects VAT outside 0–100 %', () => {
@@ -341,5 +343,44 @@ describe('versionStatus', () => {
         now,
       ),
     ).toBe('active');
+  });
+});
+
+describe('validatePlanDetails', () => {
+  const valid = {
+    country_id: '44444444-4444-4444-8444-444444444444',
+    city_id: '55555555-5555-4555-8555-555555555555',
+    vehicle_type_id: '66666666-6666-4666-8666-666666666666',
+    currency_code: 'TZS',
+    name: 'Dar pickup',
+    code: 'dar-pickup',
+    description: '',
+  };
+
+  it('accepts complete details', () => {
+    expect(validatePlanDetails(valid)).toEqual([]);
+  });
+
+  it('lists every missing field at once', () => {
+    const messages = validatePlanDetails({
+      ...valid,
+      city_id: '',
+      vehicle_type_id: '',
+      name: ' ',
+      code: 'Dar Pickup',
+      currency_code: 'TZ',
+    }).map((i) => i.message);
+    expect(messages).toHaveLength(5);
+  });
+});
+
+describe('emptyDraft', () => {
+  it('asks for the required rates instead of assuming zero', () => {
+    const messages = validateDraft(emptyDraft()).map((i) => i.message);
+    expect(messages).toEqual([
+      'Enter the base fare.',
+      'Enter the per-km rate.',
+      'Enter the per-minute rate.',
+    ]);
   });
 });

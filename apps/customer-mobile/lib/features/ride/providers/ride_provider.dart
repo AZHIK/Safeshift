@@ -1033,6 +1033,12 @@ class RideNotifier extends Notifier<RideState> {
           'Mzigo huu una uzito wa kg ${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} lakini ${vehicle.name} hubeba hadi kg ${vehicle.capacityKgMax.round()}. Chagua gari kubwa zaidi.',
         );
       }
+      if (vehicle.capacityKgMin > 0 && weight < vehicle.capacityKgMin) {
+        return tr(
+          'This load weighs ${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} kg but a ${vehicle.name} is for loads of at least ${vehicle.capacityKgMin.round()} kg. Choose a smaller vehicle.',
+          'Mzigo huu una uzito wa kg ${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} lakini ${vehicle.name} ni kwa mizigo ya angalau kg ${vehicle.capacityKgMin.round()}. Chagua gari dogo zaidi.',
+        );
+      }
     }
 
     final cargo = state.cargo;
@@ -2423,7 +2429,10 @@ final rideSavedPlacesProvider = FutureProvider<List<RidePlace>>((ref) async {
 /// Whether [vehicle] can carry [cargo] with the optional [weightKg].
 ///
 /// Cargo compatibility comes from the catalogue (`allowed`/`prohibited`
-/// vehicle type codes); capacity is checked only when a weight is known.
+/// vehicle type codes). When a weight is known, it must lie within the
+/// vehicle's capacity range, both ends included:
+/// `capacity_kg_min <= weight <= capacity_kg_max`. A bound of 0 means the
+/// vehicle type does not set it. Volume is not considered yet.
 bool canVehicleCarryCargo(
   VehicleTypeOption vehicle,
   CargoTypeOption? cargo,
@@ -2438,11 +2447,13 @@ bool canVehicleCarryCargo(
       return false;
     }
   }
-  if (weightKg != null &&
-      weightKg > 0 &&
-      vehicle.capacityKgMax > 0 &&
-      weightKg > vehicle.capacityKgMax) {
-    return false;
+  if (weightKg != null && weightKg > 0) {
+    if (vehicle.capacityKgMax > 0 && weightKg > vehicle.capacityKgMax) {
+      return false;
+    }
+    if (vehicle.capacityKgMin > 0 && weightKg < vehicle.capacityKgMin) {
+      return false;
+    }
   }
   return true;
 }

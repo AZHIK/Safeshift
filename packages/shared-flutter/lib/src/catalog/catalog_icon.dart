@@ -48,7 +48,9 @@ abstract final class CatalogIcons {
 
 /// Draws the icon a catalogue row points at.
 ///
-/// SVG icons are tinted with [color]; raster icons keep their own colours.
+/// SVG icons are tinted with [color]. Raster icons (the 3D vehicle pictures)
+/// always keep their own colours: tinting a photo would flatten it into a
+/// one-colour silhouette. [color] still tints the fallback icon.
 /// When the row has no icon, or the icon fails to load, [fallbackIcon] is
 /// drawn instead so the UI never shows an empty box.
 class CatalogIcon extends StatelessWidget {
@@ -58,6 +60,8 @@ class CatalogIcon extends StatelessWidget {
     required this.supabaseUrl,
     this.fallbackIcon = Icons.local_shipping_outlined,
     this.size = 24,
+    this.width,
+    this.height,
     this.color,
   });
 
@@ -69,34 +73,55 @@ class CatalogIcon extends StatelessWidget {
 
   final IconData fallbackIcon;
   final double size;
+
+  /// Box for wide pictures, e.g. 3:2 vehicle renders. Defaults to [size].
+  final double? width;
+  final double? height;
   final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final url = CatalogIcons.resolve(iconUrl, supabaseUrl);
-    if (url == null) return _fallback();
+    final w = width ?? size;
+    final h = height ?? size;
+    if (url == null) return _fallback(w, h);
     if (CatalogIcons.isSvg(url)) {
       return SvgPicture.network(
         url,
-        width: size,
-        height: size,
+        width: w,
+        height: h,
         fit: BoxFit.contain,
         colorFilter: color == null
             ? null
             : ColorFilter.mode(color!, BlendMode.srcIn),
-        placeholderBuilder: (_) => _fallback(),
+        placeholderBuilder: (_) => _fallback(w, h),
       );
     }
+    // Decode at the size shown, not the 1248 px source, to keep lists smooth.
+    final cacheWidth = (w * MediaQuery.devicePixelRatioOf(context)).round();
     return CachedNetworkImage(
       imageUrl: url,
-      width: size,
-      height: size,
+      width: w,
+      height: h,
       fit: BoxFit.contain,
-      color: color,
-      placeholder: (_, _) => _fallback(),
-      errorWidget: (_, _, _) => _fallback(),
+      filterQuality: FilterQuality.medium,
+      memCacheWidth: cacheWidth,
+      fadeInDuration: const Duration(milliseconds: 150),
+      placeholder: (_, _) => _fallback(w, h),
+      errorWidget: (_, _, _) => _fallback(w, h),
     );
   }
 
-  Widget _fallback() => Icon(fallbackIcon, size: size, color: color);
+  Widget _fallback(double w, double h) => SizedBox(
+    width: w,
+    height: h,
+    child: Center(
+      child: Icon(
+        fallbackIcon,
+        // Square callers keep their exact icon size; wide boxes get 80 %.
+        size: width == null && height == null ? size : (w < h ? w : h) * 0.8,
+        color: color,
+      ),
+    ),
+  );
 }

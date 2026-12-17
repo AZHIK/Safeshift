@@ -4,11 +4,17 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 import { requireArea } from '@/lib/guard';
-import { toSavePayload, validateDraft, type PricingDraft } from '@/lib/pricing/draft';
+import {
+  toPlanPayload,
+  toSavePayload,
+  validateDraft,
+  validatePlanDetails,
+  type PlanDetails,
+  type PricingDraft,
+} from '@/lib/pricing/draft';
 import { createClient } from '@/lib/supabase/server';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const CODE_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 function go(path: string, kind: 'ok' | 'error', message: string): never {
   redirect(`${path}?${kind}=${encodeURIComponent(message)}`);
@@ -24,11 +30,6 @@ function uuidField(formData: FormData, name: string, back: string): string {
   return value;
 }
 
-function money(formData: FormData, name: string): number {
-  const raw = field(formData, name);
-  return raw === '' ? 0 : Number(raw);
-}
-
 const planPath = (planId: string) => `/pricing/${planId}`;
 const versionPath = (planId: string, versionId: string) =>
   `/pricing/${planId}/versions/${versionId}`;
@@ -37,71 +38,45 @@ const versionPath = (planId: string, versionId: string) =>
 // Plans
 // ---------------------------------------------------------------------------
 
-/** Creates a plan and publishes its first version with the base rates. */
-export async function createPricingPlanAction(formData: FormData) {
-  await requireArea('pricing');
-  const back = '/pricing';
-  const countryId = uuidField(formData, 'country_id', back);
-  const cityId = uuidField(formData, 'city_id', back);
-  const vehicleTypeId = uuidField(formData, 'vehicle_type_id', back);
-  const code = field(formData, 'code').toLowerCase();
-  const name = field(formData, 'name');
-  if (!CODE_RE.test(code)) {
-    go(
-      back,
-      'error',
-      'Code must be lowercase letters and digits separated by hyphens, e.g. dar-pickup.',
-    );
-  }
-  if (!name) go(back, 'error', 'Name is required.');
+export type CreatePlanResult =
+  | { ok: true; planId: string; versionId: string }
+  | { ok: false; errors: string[] };
 
-  const vatPercent = field(formData, 'vat_percent');
-  const rates = {
-    base_fare: money(formData, 'base_fare'),
-    per_km_rate: money(formData, 'per_km_rate'),
-    per_min_rate: money(formData, 'per_min_rate'),
-    minimum_charge: money(formData, 'minimum_charge'),
-    vat_rate: vatPercent === '' ? 0.18 : Number(vatPercent) / 100,
-  };
-  if (Object.values(rates).some((n) => !Number.isFinite(n) || n < 0) || rates.vat_rate > 1) {
-    go(back, 'error', 'Rates must be numbers of 0 or more, and VAT at most 100 %.');
+/**
+ * Creates an inactive plan with a complete version 1 draft from the one form.
+ * Nothing prices bookings until the version is published and the plan is
+ * activated, each as its own confirmed step.
+ */
+export async function createPricingPlanAction(
+  plan: PlanDetails,
+  draft: PricingDraft,
+): Promise<CreatePlanResult> {
+  await requireArea('pricing');
+  const issues = [...validatePlanDetails(plan), ...validateDraft(draft)];
+  if (issues.length > 0) {
+    return { ok: false, errors: issues.map((i) => `${i.section}: ${i.message}`) };
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('admin_create_pricing_plan', {
-    p_country_id: countryId,
-    p_city_id: cityId,
-    p_vehicle_type_id: vehicleTypeId,
-    p_code: code,
-    p_name: name,
-    p_description: field(formData, 'description') || null,
-    p_service_zone_id: null,
-    p_currency_code: field(formData, 'currency_code') || 'TZS',
-    p_base_fare: rates.base_fare,
-    p_per_km_rate: rates.per_km_rate,
-    p_per_min_rate: rates.per_min_rate,
-    p_minimum_charge: rates.minimum_charge,
-    p_vat_rate: rates.vat_rate,
+  const { data, error } = await supabase.rpc('admin_create_pricing_plan_draft', {
+    p_plan: toPlanPayload(plan),
+    p_draft: toSavePayload(draft),
   });
-  if (error) go(back, 'error', error.message);
-  const planId = String(data);
-  // Take the operator straight to the version that holds the prices they
-  // entered, rather than the plan overview, which is mostly metadata.
-  const { data: firstVersion } = await supabase
-    .from('pricing_plan_versions')
-    .select('id')
-    .eq('pricing_plan_id', planId)
-    .eq('version_number', 1)
-    .maybeSingle();
-  revalidatePath('/pricing');
-  revalidatePath(planPath(planId));
-  if (firstVersion?.id) {
-    go(versionPath(planId, String(firstVersion.id)), 'ok', 'Plan created and version 1 published.');
+  if (error) {
+    const message = /pricing_plans_code|duplicate key/.test(error.message)
+      ? 'Plan details: another plan already uses this code.'
+      : error.message;
+    return { ok: false, errors: [message] };
   }
-  go(planPath(planId), 'ok', 'Plan created and version 1 published.');
+  const ids = (data ?? {}) as { plan_id?: string; version_id?: string };
+  if (!ids.plan_id || !ids.version_id) {
+    return { ok: false, errors: ['The plan was not created. Try again.'] };
+  }
+  revalidatePath('/pricing', 'layout');
+  return { ok: true, planId: ids.plan_id, versionId: ids.version_id };
 }
 
-/** Name, description and active flag only; rates change through drafts. */
+/** Name and description only. Activation is its own confirmed step. */
 export async function updatePricingPlanAction(formData: FormData) {
   await requireArea('pricing');
   const planId = uuidField(formData, 'plan_id', '/pricing');
@@ -110,16 +85,66 @@ export async function updatePricingPlanAction(formData: FormData) {
   if (!name) go(back, 'error', 'Name is required.');
 
   const supabase = await createClient();
+  const { data: current, error: readError } = await supabase
+    .from('pricing_plans')
+    .select('is_active')
+    .eq('id', planId)
+    .maybeSingle();
+  if (readError) go(back, 'error', readError.message);
+  if (!current) go('/pricing', 'error', 'Pricing plan not found.');
+
   const { error } = await supabase.rpc('admin_update_pricing_plan', {
     p_plan_id: planId,
     p_name: name,
     p_description: field(formData, 'description') || null,
-    p_is_active: formData.get('is_active') === 'on' || formData.get('is_active') === 'true',
+    p_is_active: Boolean(current.is_active),
   });
   if (error) go(back, 'error', error.message);
   revalidatePath('/pricing');
   revalidatePath(back);
   go(back, 'ok', 'Plan details saved.');
+}
+
+/**
+ * Activates or deactivates a plan. The console asks for confirmation first,
+ * and the database refuses to activate a plan with no published version.
+ */
+export async function setPricingPlanActiveAction(formData: FormData) {
+  await requireArea('pricing');
+  const planId = uuidField(formData, 'plan_id', '/pricing');
+  const active = field(formData, 'active') === 'true';
+  const back = field(formData, 'back') === 'list' ? '/pricing' : planPath(planId);
+
+  const supabase = await createClient();
+  const { data: current, error: readError } = await supabase
+    .from('pricing_plans')
+    .select('name, description')
+    .eq('id', planId)
+    .maybeSingle();
+  if (readError) go(back, 'error', readError.message);
+  if (!current) go('/pricing', 'error', 'Pricing plan not found.');
+
+  const { error } = await supabase.rpc('admin_update_pricing_plan', {
+    p_plan_id: planId,
+    p_name: String(current.name),
+    p_description: (current.description as string | null) ?? null,
+    p_is_active: active,
+  });
+  if (error) {
+    const message = /publish a version/.test(error.message)
+      ? 'Publish a version of this plan before activating it.'
+      : error.message;
+    go(back, 'error', message);
+  }
+  revalidatePath('/pricing');
+  revalidatePath(planPath(planId));
+  go(
+    back,
+    'ok',
+    active
+      ? 'Plan activated. New bookings it covers are priced with its version in force.'
+      : 'Plan deactivated. It no longer prices new bookings.',
+  );
 }
 
 /** Deletes a plan that has never priced a quote. */
@@ -188,6 +213,32 @@ export async function saveDraftAction(
   return { ok: true };
 }
 
+/**
+ * Saves changes to a published version that has not priced any quote yet.
+ * The database refuses once a quote uses it; changes then need a new draft.
+ */
+export async function saveUnusedVersionAction(
+  versionId: string,
+  draft: PricingDraft,
+): Promise<SaveDraftResult> {
+  await requireArea('pricing');
+  if (!UUID_RE.test(versionId)) return { ok: false, errors: ['Invalid version.'] };
+
+  const issues = validateDraft(draft);
+  if (issues.length > 0) {
+    return { ok: false, errors: issues.map((i) => `${i.section}: ${i.message}`) };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('admin_edit_unused_pricing_version', {
+    p_version_id: versionId,
+    p_draft: toSavePayload(draft),
+  });
+  if (error) return { ok: false, errors: [error.message] };
+  revalidatePath('/pricing', 'layout');
+  return { ok: true };
+}
+
 /** Publishes now, or at `effective_from` (an ISO timestamp) when given. */
 export async function publishDraftAction(formData: FormData) {
   await requireArea('pricing');
@@ -210,12 +261,21 @@ export async function publishDraftAction(formData: FormData) {
   });
   if (error) go(back, 'error', error.message);
   revalidatePath('/pricing', 'layout');
+  const { data: plan } = await supabase
+    .from('pricing_plans')
+    .select('is_active')
+    .eq('id', planId)
+    .maybeSingle();
+  const inactive = plan ? !plan.is_active : false;
+  const published = effectiveFrom
+    ? 'Version scheduled. The current version applies until it starts.'
+    : 'Version published.';
   go(
     planPath(planId),
     'ok',
-    effectiveFrom
-      ? 'Version scheduled. The current version applies until it starts.'
-      : 'Version published.',
+    inactive
+      ? `${published} The plan is still inactive: activate it when you are ready.`
+      : published,
   );
 }
 

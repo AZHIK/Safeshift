@@ -207,18 +207,29 @@ class _RideScreenState extends ConsumerState<RideScreen> {
                               const SizedBox(width: 6),
                               const Text(
                                 'safeshift',
+                                maxLines: 1,
+                                softWrap: false,
                                 style: TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 13,
                                 ),
                               ),
-                              const Spacer(),
-                              Text(
-                                'Dar es Salaam',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: context.colors.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
+                              const SizedBox(width: 8),
+                              // Narrow phones leave this pill ~130dp wide:
+                              // let the city label shrink/ellipsize instead
+                              // of overflowing the row.
+                              Expanded(
+                                child: Text(
+                                  'Dar es Salaam',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  softWrap: false,
+                                  textAlign: TextAlign.end,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: context.colors.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ],

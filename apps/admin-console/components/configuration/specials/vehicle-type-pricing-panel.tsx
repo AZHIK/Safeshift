@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 
 /**
@@ -61,7 +62,8 @@ export async function VehicleTypePricingPanel() {
       <ul className="small" style={{ margin: '10px 0 0', paddingLeft: 18 }}>
         {missing.map((type) => (
           <li key={type.id}>
-            <strong>{type.name}</strong> <span className="mono muted">{type.code}</span>
+            <strong>{type.name}</strong> <span className="mono muted">{type.code}</span>{' '}
+            <Link href={`/pricing/new?vehicle_type_id=${type.id}`}>Create plan</Link>
           </li>
         ))}
       </ul>

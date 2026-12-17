@@ -76,6 +76,8 @@ class VehicleScreen extends ConsumerWidget {
                               supabaseUrl: _iconBaseUrl,
                               fallbackIcon: Icons.local_shipping_rounded,
                               size: 32,
+                              width: 72,
+                              height: 48,
                             ),
                           ),
                           const SizedBox(width: AppSizes.md),

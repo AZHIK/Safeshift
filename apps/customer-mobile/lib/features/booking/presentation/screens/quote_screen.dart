@@ -109,7 +109,7 @@ class QuoteScreen extends ConsumerWidget {
                           child: Row(
                             children: <Widget>[
                               Container(
-                                width: 46,
+                                width: 66,
                                 height: 46,
                                 decoration: BoxDecoration(
                                   color: context.colors.primary.withValues(
@@ -123,6 +123,8 @@ class QuoteScreen extends ConsumerWidget {
                                   fallbackIcon: Icons.local_shipping_outlined,
                                   color: context.colors.primary,
                                   size: 24,
+                                  width: 60,
+                                  height: 40,
                                 ),
                               ),
                               const SizedBox(width: AppSizes.md),

@@ -1086,6 +1086,8 @@ class _DriverOnboardingScreenState
                       supabaseUrl: _iconBaseUrl,
                       fallbackIcon: Icons.local_shipping_outlined,
                       size: 20,
+                      width: 36,
+                      height: 24,
                     ),
                     const SizedBox(width: 10),
                     Flexible(

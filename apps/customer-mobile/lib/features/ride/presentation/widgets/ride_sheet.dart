@@ -482,6 +482,8 @@ class _RouteAndVehicles extends ConsumerWidget {
                       supabaseUrl: _iconBaseUrl,
                       fallbackIcon: Icons.local_shipping_outlined,
                       size: 16,
+                      width: 36,
+                      height: 24,
                       color: context.colors.onSurfaceVariant,
                     ),
                     const SizedBox(width: 6),
@@ -913,114 +915,107 @@ class _VehicleTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Opacity(
-      // Still tappable: the customer can choose it and schedule for later.
-      opacity: (availability?.isNone ?? false) && !selected ? 0.55 : 1,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            gradient: selected ? AppColors.brandGradient : null,
-            color: selected ? null : context.colors.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    // Bolt-style row: a large 3D picture on the plain card, with the selected
+    // row marked by a light brand tint and outline rather than a dark fill,
+    // so the full-colour picture stays readable.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Opacity(
+        // Still tappable: the customer can choose it and schedule for later.
+        opacity: (availability?.isNone ?? false) && !selected ? 0.55 : 1,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
+            decoration: BoxDecoration(
               color: selected
-                  ? Colors.transparent
-                  : context.colors.outlineVariant,
+                  ? AppColors.primary.withValues(alpha: 0.08)
+                  : colors.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected ? AppColors.primary : colors.outlineVariant,
+                width: selected ? 2 : 1,
+              ),
+              boxShadow: selected ? null : AppColors.cardShadow,
             ),
-            boxShadow: AppColors.cardShadow,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? Colors.white.withValues(alpha: 0.22)
-                      : Theme.of(context).scaffoldBackgroundColor,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: CatalogIcon(
+            child: Row(
+              children: [
+                CatalogIcon(
                   iconUrl: vehicle.iconUrl,
                   supabaseUrl: _iconBaseUrl,
                   fallbackIcon: Icons.local_shipping_outlined,
-                  color: selected ? Colors.white : context.colors.primary,
-                  size: 28,
+                  color: colors.primary,
+                  // The renders are 3:2.
+                  width: 84,
+                  height: 56,
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        vehicle.name,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        vehicle.description.isNotEmpty
+                            ? '${vehicle.capacityLabel} · ${vehicle.description}'
+                            : vehicle.capacityLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      if (availability != null)
+                        _AvailabilityLine(
+                          availability: availability!,
+                          onBrand: false,
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      vehicle.name,
+                      _formatTzs(price),
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                        color: selected
-                            ? Colors.white
-                            : context.colors.onSurface,
+                        fontSize: 15,
+                        color: colors.onSurface,
                       ),
                     ),
-                    Text(
-                      vehicle.description.isNotEmpty
-                          ? '${vehicle.capacityLabel} · ${vehicle.description}'
-                          : vehicle.capacityLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: selected
-                            ? Colors.white.withValues(alpha: 0.85)
-                            : context.colors.onSurfaceVariant,
+                    if (selected) ...[
+                      const SizedBox(height: 4),
+                      Icon(
+                        Icons.check_circle_rounded,
+                        size: 18,
+                        color: AppColors.primary,
+                        semanticLabel: tr('Selected', 'Imechaguliwa'),
                       ),
-                    ),
-                    if (availability != null)
-                      _AvailabilityLine(
-                        availability: availability!,
-                        onBrand: selected,
-                      ),
+                    ],
                   ],
                 ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    _formatTzs(price),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                      color: selected ? Colors.white : context.colors.onSurface,
-                    ),
-                  ),
-                  Text(
-                    selected
-                        ? tr('Selected', 'Imechaguliwa')
-                        : vehicle.capacityLabel,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: selected
-                          ? AppColors.lime
-                          : context.colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// "≈ 4 min away", "Busy · may take longer" or "None nearby · schedule".
@@ -1565,6 +1560,8 @@ class _AlternativeVehicleTile extends StatelessWidget {
                 fallbackIcon: Icons.local_shipping_outlined,
                 color: context.colors.primary,
                 size: 26,
+                width: 60,
+                height: 40,
               ),
               const SizedBox(width: 12),
               Expanded(

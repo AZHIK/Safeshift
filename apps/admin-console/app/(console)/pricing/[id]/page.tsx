@@ -12,7 +12,12 @@ import { requireArea } from '@/lib/guard';
 import { VERSION_STATUS_LABEL, versionStatus, type VersionStatus } from '@/lib/pricing/draft';
 import { createClient } from '@/lib/supabase/server';
 
-import { createDraftAction, deletePricingPlanAction, updatePricingPlanAction } from '../actions';
+import {
+  createDraftAction,
+  deletePricingPlanAction,
+  setPricingPlanActiveAction,
+  updatePricingPlanAction,
+} from '../actions';
 import { RecordActions } from '@/components/record-actions';
 
 export const dynamic = 'force-dynamic';
@@ -105,12 +110,33 @@ export default async function PricingPlanPage({
     const rate = baseRatesByVersion.get(version.id);
     version.pricing_plan_base_rates = rate ? [rate] : [];
   }
+  const { data: usageData, error: usageError } = await supabase.rpc(
+    'admin_pricing_version_usage',
+    { p_plan_id: plan.id },
+  );
+  const quoteCounts = new Map(
+    ((usageData ?? []) as { version_id: string; quote_count: number }[]).map((u) => [
+      u.version_id,
+      Number(u.quote_count ?? 0),
+    ]),
+  );
+
   const now = new Date();
   const versions = [...(plan.pricing_plan_versions ?? [])]
     .sort((a, b) => b.version_number - a.version_number)
-    .map((v) => ({ ...v, status: versionStatus(v, now) }));
+    .map((v) => {
+      const status = versionStatus(v, now);
+      const quotes = quoteCounts.get(v.id) ?? 0;
+      // A published version nobody has been quoted with can still be corrected in place.
+      const editableInPlace =
+        !usageError && (status === 'active' || status === 'scheduled') && quotes === 0;
+      return { ...v, status, quotes, editableInPlace };
+    });
   const draft = versions.find((v) => v.status === 'draft');
   const hasPublished = versions.some((v) => v.status !== 'draft');
+  const live = versions.filter((v) => v.status === 'active' || v.status === 'scheduled');
+  const latestLive = live[0];
+  const canActivate = live.length > 0;
 
   return (
     <>
@@ -125,6 +151,13 @@ export default async function PricingPlanPage({
             {draft ? (
               <Link className="btn btn-primary" href={`/pricing/${plan.id}/versions/${draft.id}`}>
                 Continue draft v{draft.version_number}
+              </Link>
+            ) : latestLive?.editableInPlace ? (
+              <Link
+                className="btn btn-primary"
+                href={`/pricing/${plan.id}/versions/${latestLive.id}`}
+              >
+                Edit prices
               </Link>
             ) : hasPublished ? (
               <form action={createDraftAction}>
@@ -141,18 +174,22 @@ export default async function PricingPlanPage({
       {baseRateError ? (
         <div className="notice notice-error">{friendlyError(baseRateError.message)}</div>
       ) : null}
+      {usageError ? (
+        <div className="notice notice-error">{friendlyError(usageError.message)}</div>
+      ) : null}
 
       <div className="split">
         <div className="card">
           <div className="card-pad" style={{ paddingBottom: 0 }}>
             <h2 className="card-title">Versions</h2>
             <p className="card-sub">
-              Published versions never change. Quotes use the active version at booking time; a
-              scheduled version takes over at its start.
+              A published version can be edited until it prices its first quote; after that it
+              never changes and new rates go through a draft. Quotes use the active version at
+              booking time; a scheduled version takes over at its start.
             </p>
           </div>
           <DataTable
-            columns={['Version', 'Status', 'In force', 'Rates', 'Notes']}
+            columns={['Version', 'Status', 'In force', 'Rates', 'Quotes', 'Notes']}
             empty="This plan has no versions."
             actions={versions.map((v) => (
               <RecordActions
@@ -164,7 +201,8 @@ export default async function PricingPlanPage({
                 items={[
                   {
                     kind: 'link',
-                    label: v.status === 'draft' ? 'Edit prices' : 'View prices',
+                    label:
+                      v.status === 'draft' || v.editableInPlace ? 'Edit prices' : 'View prices',
                     href: `/pricing/${plan.id}/versions/${v.id}`,
                   },
                   ...(!draft && v.status !== 'draft'
@@ -215,6 +253,15 @@ export default async function PricingPlanPage({
                 ) : (
                   '—'
                 ),
+                v.status === 'draft' ? (
+                  <span key="q" className="muted">
+                    —
+                  </span>
+                ) : (
+                  <span key="q" title={v.quotes === 0 ? 'Still editable' : 'Locked by quotes'}>
+                    {v.quotes}
+                  </span>
+                ),
                 <span key="notes" className="small truncate">
                   {v.notes ?? ''}
                 </span>,
@@ -251,10 +298,6 @@ export default async function PricingPlanPage({
                     rows={3}
                   />
                 </label>
-                <label className="field-check">
-                  <input type="checkbox" name="is_active" defaultChecked={plan.is_active} />
-                  Active — inactive plans are never used to price bookings
-                </label>
                 <div className="small muted">
                   Code <span className="mono">{plan.code}</span> and scope are fixed once created.
                 </div>
@@ -263,6 +306,76 @@ export default async function PricingPlanPage({
                 </button>
               </form>
             </FormDialog>
+          </div>
+
+          <div className="card card-pad" id="activation">
+            <h2 className="card-title">Activation</h2>
+            {plan.is_active ? (
+              <>
+                <p className="card-sub">
+                  <span className="badge badge-green">Active</span> New bookings in{' '}
+                  {plan.cities?.name ?? 'this city'} for {plan.vehicle_types?.name ?? 'any vehicle'}{' '}
+                  are priced with this plan.
+                </p>
+                <form action={setPricingPlanActiveAction}>
+                  <input type="hidden" name="plan_id" value={plan.id} />
+                  <input type="hidden" name="active" value="false" />
+                  <ConfirmSubmit
+                    message={`Deactivate "${plan.name}"? Bookings it covers can no longer be priced until another plan applies.`}
+                  >
+                    Deactivate plan
+                  </ConfirmSubmit>
+                </form>
+              </>
+            ) : canActivate ? (
+              <>
+                <p className="card-sub">
+                  <span className="badge badge-gray">Inactive</span> Not used for any booking yet.
+                  Review the version{live.length > 1 ? 's' : ''} and preview a few fares before
+                  activating.
+                </p>
+                <ul className="small" style={{ margin: '0 0 10px', paddingLeft: 18 }}>
+                  {live.map((v) => {
+                    const rates = v.pricing_plan_base_rates?.[0];
+                    return (
+                      <li key={v.id}>
+                        <Link href={`/pricing/${plan.id}/versions/${v.id}`}>
+                          v{v.version_number}
+                        </Link>{' '}
+                        {VERSION_STATUS_LABEL[v.status].toLowerCase()} from{' '}
+                        {formatDate(v.effective_from)}
+                        {rates
+                          ? ` · ${formatMoney(rates.base_fare, v.currency_code)} base, ${formatMoney(rates.per_km_rate, v.currency_code)}/km`
+                          : ''}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <form action={setPricingPlanActiveAction}>
+                  <input type="hidden" name="plan_id" value={plan.id} />
+                  <input type="hidden" name="active" value="true" />
+                  <ConfirmSubmit
+                    className="btn btn-primary"
+                    message={`Activate "${plan.name}"? From now on, new bookings in ${plan.cities?.name ?? 'this city'} for ${plan.vehicle_types?.name ?? 'any vehicle'} will be priced with v${latestLive.version_number}${latestLive.status === 'scheduled' ? ` once it starts on ${formatDate(latestLive.effective_from)}` : ''}.`}
+                  >
+                    Activate plan
+                  </ConfirmSubmit>
+                </form>
+              </>
+            ) : (
+              <p className="card-sub">
+                <span className="badge badge-gray">Inactive</span> Publish a version before this
+                plan can be activated.
+                {draft ? (
+                  <>
+                    {' '}
+                    <Link href={`/pricing/${plan.id}/versions/${draft.id}`}>
+                      Open draft v{draft.version_number}
+                    </Link>
+                  </>
+                ) : null}
+              </p>
+            )}
           </div>
 
           <div className="card card-pad">

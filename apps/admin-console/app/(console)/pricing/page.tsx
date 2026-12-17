@@ -11,8 +11,7 @@ import { versionStatus, type VersionTiming } from '@/lib/pricing/draft';
 import { createClient } from '@/lib/supabase/server';
 import { getRecordAccess } from '@/lib/data-records';
 
-import { deletePricingPlanAction, updatePricingPlanAction } from './actions';
-import { NewPlanForm } from './new-plan-form';
+import { deletePricingPlanAction, setPricingPlanActiveAction } from './actions';
 import { RecordActions } from '@/components/record-actions';
 
 export const dynamic = 'force-dynamic';
@@ -79,9 +78,6 @@ export default async function PricingPage({
   const [
     { data: plans, error: planError },
     { data: tariffs, error: tariffError },
-    { data: countries },
-    { data: cities },
-    { data: vehicleTypes },
   ] = await Promise.all([
     planQuery,
     supabase
@@ -91,9 +87,6 @@ export default async function PricingPage({
       )
       .order('effective_from', { ascending: false })
       .limit(50),
-    supabase.from('countries').select('id, name').eq('is_active', true).order('name'),
-    supabase.from('cities').select('id, name, country_id').eq('is_active', true).order('name'),
-    supabase.from('vehicle_types').select('id, name').eq('is_active', true).order('display_order'),
   ]);
 
   const planRows = (plans ?? []) as unknown as PlanRow[];
@@ -138,20 +131,11 @@ export default async function PricingPage({
       <PageHeader
         records={['pricing', 'tariffs']}
         title="Pricing & tariffs"
-        description="Plans price every booking; there is no fallback price. Rates change through drafts, which you can preview, schedule and roll back."
+        description="Plans price every booking; there is no fallback price. A new plan starts as an inactive draft: preview it, publish it, then activate it."
         actions={
-          <NewPlanForm
-            countries={(countries ?? []).map((c) => ({ id: String(c.id), name: String(c.name) }))}
-            cities={(cities ?? []).map((c) => ({
-              id: String(c.id),
-              name: String(c.name),
-              country_id: String(c.country_id),
-            }))}
-            vehicleTypes={(vehicleTypes ?? []).map((v) => ({
-              id: String(v.id),
-              name: String(v.name),
-            }))}
-          />
+          <Link className="btn btn-primary" href="/pricing/new">
+            New plan
+          </Link>
         }
       />
       <Notice searchParams={params} />
@@ -201,24 +185,22 @@ export default async function PricingPage({
                   label: draft ? 'Edit draft prices' : 'Edit prices',
                   href: draft ? `/pricing/${plan.id}/versions/${draft.id}` : `/pricing/${plan.id}`,
                 },
-                {
-                  kind: 'form',
-                  label: plan.is_active ? 'Deactivate plan' : 'Activate plan',
-                  action: updatePricingPlanAction,
-                  fields: {
-                    plan_id: plan.id,
-                    name: plan.name,
-                    description: plan.description ?? '',
-                    is_active: String(!plan.is_active),
-                  },
-                  ...(plan.is_active
-                    ? {
-                        confirm:
-                          'Bookings this plan covers can no longer be priced until another plan applies.',
-                        danger: true,
-                      }
-                    : {}),
-                },
+                // Activation is a reviewed step on the plan page, never a menu click.
+                plan.is_active
+                  ? {
+                      kind: 'form' as const,
+                      label: 'Deactivate plan',
+                      action: setPricingPlanActiveAction,
+                      fields: { plan_id: plan.id, active: 'false', back: 'list' },
+                      confirm:
+                        'Bookings this plan covers can no longer be priced until another plan applies.',
+                      danger: true,
+                    }
+                  : {
+                      kind: 'link' as const,
+                      label: 'Review and activate',
+                      href: `/pricing/${plan.id}#activation`,
+                    },
                 {
                   kind: 'form',
                   label: 'Delete plan',

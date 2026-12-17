@@ -275,7 +275,9 @@ export function validateDraft(draft: PricingDraft): DraftIssue[] {
     ['multi_stop_fee', 'Multi-stop fee'],
   ];
   for (const [key, label] of money) {
-    if (!isFiniteNumber(r[key]) || r[key] < 0) {
+    if (Number.isNaN(r[key])) {
+      issues.push({ section: 'Base rates', message: `Enter the ${label.toLowerCase()}.` });
+    } else if (!isFiniteNumber(r[key]) || r[key] < 0) {
       issues.push({ section: 'Base rates', message: `${label} must be 0 or more.` });
     }
   }
@@ -444,3 +446,80 @@ export const VERSION_STATUS_LABEL: Record<VersionStatus, string> = {
   active: 'Active',
   superseded: 'Superseded',
 };
+
+// ---------------------------------------------------------------------------
+// New plan details
+// ---------------------------------------------------------------------------
+
+/** What a new plan needs besides its rates. Scope and code are fixed afterwards. */
+export type PlanDetails = {
+  country_id: string;
+  city_id: string;
+  vehicle_type_id: string;
+  currency_code: string;
+  name: string;
+  code: string;
+  description: string;
+};
+
+export const PLAN_CODE_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Returns every problem in the plan details, in the same shape as draft issues. */
+export function validatePlanDetails(plan: PlanDetails): DraftIssue[] {
+  const issues: DraftIssue[] = [];
+  const section = 'Plan details';
+  if (!UUID_RE.test(plan.country_id)) issues.push({ section, message: 'Choose a country.' });
+  if (!UUID_RE.test(plan.city_id)) issues.push({ section, message: 'Choose a city.' });
+  if (!UUID_RE.test(plan.vehicle_type_id)) {
+    issues.push({ section, message: 'Choose a vehicle type.' });
+  }
+  if (!/^[A-Z]{3}$/.test(plan.currency_code.trim().toUpperCase())) {
+    issues.push({ section, message: 'Currency must be a three-letter code, e.g. TZS.' });
+  }
+  if (!plan.name.trim()) issues.push({ section, message: 'Give the plan a name.' });
+  if (!PLAN_CODE_RE.test(plan.code.trim().toLowerCase())) {
+    issues.push({
+      section,
+      message: 'Code must be lowercase letters and digits separated by hyphens, e.g. dar-pickup.',
+    });
+  }
+  return issues;
+}
+
+/** Normalises plan details into the JSON admin_create_pricing_plan_draft expects. */
+export function toPlanPayload(plan: PlanDetails) {
+  return {
+    country_id: plan.country_id,
+    city_id: plan.city_id,
+    vehicle_type_id: plan.vehicle_type_id,
+    currency_code: plan.currency_code.trim().toUpperCase(),
+    name: plan.name.trim(),
+    code: plan.code.trim().toLowerCase(),
+    description: plan.description.trim(),
+  };
+}
+
+/** A blank rate card for the new-plan form. */
+export function emptyDraft(): PricingDraft {
+  return {
+    notes: '',
+    regulated_tariff_id: null,
+    base_rates: {
+      ...EMPTY_BASE_RATES,
+      // Required rates start blank so the form asks for them.
+      base_fare: Number.NaN,
+      per_km_rate: Number.NaN,
+      per_min_rate: Number.NaN,
+    },
+    distance_tiers: [],
+    weight_tiers: [],
+    volume_tiers: [],
+    cargo_surcharges: [],
+    equipment_surcharges: [],
+    time_multipliers: [],
+    zone_multipliers: [],
+    zones: [],
+    vehicle_type_ids: [],
+  };
+}

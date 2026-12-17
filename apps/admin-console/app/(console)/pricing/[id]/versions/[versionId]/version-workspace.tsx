@@ -5,7 +5,12 @@ import { useState, useTransition } from 'react';
 import { ConfirmSubmit } from '@/components/confirm-submit';
 import type { PricingDraft } from '@/lib/pricing/draft';
 
-import { discardDraftAction, previewQuoteAction, publishDraftAction } from '../../../actions';
+import {
+  discardDraftAction,
+  previewQuoteAction,
+  publishDraftAction,
+  saveUnusedVersionAction,
+} from '../../../actions';
 import { DraftEditor, type EditorLookups } from './draft-editor';
 
 type Breakdown = Record<string, unknown>;
@@ -31,32 +36,41 @@ function localInputValue(date: Date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+export type WorkspaceMode = 'draft' | 'published-unused' | 'read-only';
+
 export function VersionWorkspace({
   planId,
   versionId,
-  isDraft,
+  mode,
   initial,
   currency,
   lookups,
 }: {
   planId: string;
   versionId: string;
-  isDraft: boolean;
+  mode: WorkspaceMode;
   initial: PricingDraft;
   currency: string;
   lookups: EditorLookups;
 }) {
   const [dirty, setDirty] = useState(false);
+  const isDraft = mode === 'draft';
 
   return (
     <div className="split">
       <DraftEditor
         versionId={versionId}
         initial={initial}
-        readOnly={!isDraft}
+        readOnly={mode === 'read-only'}
         currency={currency}
         lookups={lookups}
         onDirtyChange={setDirty}
+        {...(mode === 'published-unused'
+          ? {
+              onSave: (draft: PricingDraft) => saveUnusedVersionAction(versionId, draft),
+              saveLabel: 'Save changes',
+            }
+          : {})}
       />
       <div className="section-stack">
         <PreviewPanel versionId={versionId} currency={currency} lookups={lookups} dirty={dirty} />

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { EMPTY_BASE_RATES, type PricingDraft } from '@/lib/pricing/draft';
+import { EMPTY_BASE_RATES, type PlanDetails, type PricingDraft } from '@/lib/pricing/draft';
 
 import { createMockClient, type MockClient, type MockRpcHandler } from './helpers/mock-supabase';
 
@@ -28,8 +28,12 @@ vi.mock('next/navigation', () => ({
 let currentClient: MockClient;
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(async () => currentClient) }));
 
-function client(rpc: MockRpcHandler = () => ({ data: null, error: null })) {
-  currentClient = createMockClient(() => ({ data: null, error: null }), rpc);
+/** `row` answers every table read, e.g. the plan's current name and active flag. */
+function client(
+  rpc: MockRpcHandler = () => ({ data: null, error: null }),
+  row: Record<string, unknown> | null = null,
+) {
+  currentClient = createMockClient(() => ({ data: row, error: null }), rpc);
   return currentClient;
 }
 
@@ -68,69 +72,126 @@ function draft(patch: Partial<PricingDraft> = {}): PricingDraft {
 describe('pricing plan actions', () => {
   beforeEach(() => vi.resetModules());
 
-  it('creates a plan, converting VAT percent to a fraction and lower-casing the code', async () => {
-    const c = client(() => ({ data: PLAN, error: null }));
+  const details = (patch: Partial<PlanDetails> = {}): PlanDetails => ({
+    country_id: COUNTRY,
+    city_id: CITY,
+    vehicle_type_id: VEHICLE,
+    currency_code: 'tzs',
+    name: ' Dar pickup ',
+    code: 'Dar-Pickup',
+    description: '',
+    ...patch,
+  });
+
+  it('creates an inactive plan with its whole rate card in one call', async () => {
+    const c = client(() => ({ data: { plan_id: PLAN, version_id: VERSION }, error: null }));
     const { createPricingPlanAction } = await actions();
-    const url = await run(createPricingPlanAction, {
+    const full = draft({
+      base_rates: { ...draft().base_rates, loading_fee: 3000, multi_stop_fee: 1500 },
+      weight_tiers: [{ min_kg: 0, max_kg: null, surcharge_type: 'flat_fee', surcharge_value: 0 }],
+    });
+    const result = await createPricingPlanAction(details(), full);
+    expect(result).toEqual({ ok: true, planId: PLAN, versionId: VERSION });
+    expect(c.rpcCalls).toHaveLength(1);
+    expect(c.rpcCalls[0].name).toBe('admin_create_pricing_plan_draft');
+    expect(c.rpcCalls[0].args.p_plan).toEqual({
       country_id: COUNTRY,
       city_id: CITY,
       vehicle_type_id: VEHICLE,
-      code: 'Dar-Pickup',
+      currency_code: 'TZS',
       name: 'Dar pickup',
-      base_fare: '2000',
-      per_km_rate: '500',
-      per_min_rate: '40',
-      minimum_charge: '5000',
-      vat_percent: '18',
+      code: 'dar-pickup',
+      description: '',
     });
-    expect(c.rpcCalls[0].name).toBe('admin_create_pricing_plan');
-    expect(c.rpcCalls[0].args).toMatchObject({
-      p_code: 'dar-pickup',
-      p_vat_rate: 0.18,
-      p_base_fare: 2000,
-      p_minimum_charge: 5000,
-      p_currency_code: 'TZS',
+    expect(c.rpcCalls[0].args.p_draft).toMatchObject({
+      base_rates: { loading_fee: 3000, multi_stop_fee: 1500 },
+      weight_tiers: [{ min_kg: 0 }],
     });
-    expect(url).toBe(`/pricing/${PLAN}?ok=Plan created and version 1 published.`);
   });
 
-  it('rejects an invalid code before calling the database', async () => {
+  it('reports plan and rate problems together without calling the database', async () => {
     const c = client();
     const { createPricingPlanAction } = await actions();
-    const url = await run(createPricingPlanAction, {
-      country_id: COUNTRY,
-      city_id: CITY,
-      vehicle_type_id: VEHICLE,
-      code: 'dar pickup!',
-      name: 'Dar',
+    const blank = draft({
+      base_rates: { ...draft().base_rates, base_fare: Number.NaN },
     });
+    const result = await createPricingPlanAction(
+      details({ code: 'dar pickup!', city_id: '' }),
+      blank,
+    );
     expect(c.rpcCalls).toEqual([]);
-    expect(url).toContain('/pricing?error=Code must be lowercase');
+    expect(result.ok).toBe(false);
+    const errors = result.ok ? [] : result.errors;
+    expect(errors).toContain('Plan details: Choose a city.');
+    expect(errors.some((e) => e.startsWith('Plan details: Code must be lowercase'))).toBe(true);
+    expect(errors).toContain('Base rates: Enter the base fare.');
   });
 
-  it('updates plan details only — never rates', async () => {
-    const c = client(() => ({ data: PLAN, error: null }));
+  it('explains a duplicate code', async () => {
+    client(() => ({
+      data: null,
+      error: { message: 'duplicate key value violates unique constraint "pricing_plans_code_key"' },
+    }));
+    const { createPricingPlanAction } = await actions();
+    const result = await createPricingPlanAction(details(), draft());
+    expect(result).toEqual({
+      ok: false,
+      errors: ['Plan details: another plan already uses this code.'],
+    });
+  });
+
+  it('saves name and description but keeps the active flag as it is', async () => {
+    const c = client(() => ({ data: PLAN, error: null }), { is_active: false });
     const { updatePricingPlanAction } = await actions();
     const url = await run(updatePricingPlanAction, {
       plan_id: PLAN,
       name: ' Renamed ',
       description: '',
+      // A forged field must not activate the plan.
       is_active: 'on',
     });
     expect(c.rpcCalls).toEqual([
       {
         name: 'admin_update_pricing_plan',
-        args: { p_plan_id: PLAN, p_name: 'Renamed', p_description: null, p_is_active: true },
+        args: { p_plan_id: PLAN, p_name: 'Renamed', p_description: null, p_is_active: false },
       },
     ]);
     expect(url).toBe(`/pricing/${PLAN}?ok=Plan details saved.`);
   });
 
-  it('treats an unchecked active box as inactive', async () => {
-    const c = client();
-    const { updatePricingPlanAction } = await actions();
-    await run(updatePricingPlanAction, { plan_id: PLAN, name: 'Plan' });
+  it('activates a plan only through the activation action', async () => {
+    const c = client(() => ({ data: PLAN, error: null }), { name: 'Plan', description: null });
+    const { setPricingPlanActiveAction } = await actions();
+    const url = await run(setPricingPlanActiveAction, { plan_id: PLAN, active: 'true' });
+    expect(c.rpcCalls[0]).toEqual({
+      name: 'admin_update_pricing_plan',
+      args: { p_plan_id: PLAN, p_name: 'Plan', p_description: null, p_is_active: true },
+    });
+    expect(url).toContain(`/pricing/${PLAN}?ok=Plan activated.`);
+  });
+
+  it('explains that a plan needs a published version before activation', async () => {
+    client(
+      () => ({ data: null, error: { message: 'publish a version of this plan before activating it' } }),
+      { name: 'Plan', description: null },
+    );
+    const { setPricingPlanActiveAction } = await actions();
+    const url = await run(setPricingPlanActiveAction, { plan_id: PLAN, active: 'true' });
+    expect(url).toBe(
+      `/pricing/${PLAN}?error=Publish a version of this plan before activating it.`,
+    );
+  });
+
+  it('returns to the list after deactivating from it', async () => {
+    const c = client(() => ({ data: PLAN, error: null }), { name: 'Plan', description: 'x' });
+    const { setPricingPlanActiveAction } = await actions();
+    const url = await run(setPricingPlanActiveAction, {
+      plan_id: PLAN,
+      active: 'false',
+      back: 'list',
+    });
     expect(c.rpcCalls[0].args.p_is_active).toBe(false);
+    expect(url).toContain('/pricing?ok=Plan deactivated.');
   });
 
   it('explains why a plan that priced quotes cannot be deleted', async () => {
@@ -261,6 +322,34 @@ describe('pricing draft actions', () => {
     expect(url).toBe(
       `/pricing/${PLAN}/versions/${VERSION}?error=a version cannot start in the past`,
     );
+  });
+
+  it('reminds the admin to activate after publishing an inactive plan', async () => {
+    client(() => ({ data: VERSION, error: null }), { is_active: false });
+    const { publishDraftAction } = await actions();
+    const url = await run(publishDraftAction, { plan_id: PLAN, version_id: VERSION });
+    expect(url).toBe(
+      `/pricing/${PLAN}?ok=Version published. The plan is still inactive: activate it when you are ready.`,
+    );
+  });
+
+  it('edits an unused published version in place', async () => {
+    const c = client(() => ({ data: VERSION, error: null }));
+    const { saveUnusedVersionAction } = await actions();
+    const result = await saveUnusedVersionAction(VERSION, draft());
+    expect(result).toEqual({ ok: true });
+    expect(c.rpcCalls[0].name).toBe('admin_edit_unused_pricing_version');
+    expect(c.rpcCalls[0].args.p_version_id).toBe(VERSION);
+  });
+
+  it('passes on the refusal once a version has priced quotes', async () => {
+    client(() => ({
+      data: null,
+      error: { message: 'version 1 has priced quotes, so it is kept as it is; create a draft to change rates' },
+    }));
+    const { saveUnusedVersionAction } = await actions();
+    const result = await saveUnusedVersionAction(VERSION, draft());
+    expect(result.ok).toBe(false);
   });
 
   it('discards a draft', async () => {
