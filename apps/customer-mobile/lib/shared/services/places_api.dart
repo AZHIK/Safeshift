@@ -138,12 +138,16 @@ class GooglePlacesApi implements PlacesApi {
       params['origin'] = '${origin.latitude},${origin.longitude}';
       params['location'] = '${origin.latitude},${origin.longitude}';
       params['radius'] = 50000;
+    } else {
+      // No GPS fix: SafeShift moves are within Dar es Salaam, so rank
+      // results around the city centre first (soft bias, not a filter).
+      params['location'] = '-6.7924,39.2083';
+      params['radius'] = 50000;
     }
 
     if (!worldwide) {
-      // Tanzania is the default context. This is a country filter, not a
-      // small-radius restriction, so Dodoma, Mbeya, Arusha, Mwanza, etc.
-      // remain discoverable. The UI can switch to worldwide search.
+      // Search stays in Tanzania (the app has no worldwide option); this is
+      // a country filter, and the location bias above puts Dar first.
       params['components'] = 'country:tz';
       params['region'] = 'tz';
     }

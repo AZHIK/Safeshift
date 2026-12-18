@@ -33,7 +33,7 @@ class ReceiptCard extends StatelessWidget {
     padding: const EdgeInsets.all(AppSizes.md),
     decoration: BoxDecoration(
       color: context.colors.surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(8),
       border: Border.all(color: context.colors.outlineVariant),
     ),
     child: Column(

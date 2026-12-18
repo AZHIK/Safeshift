@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/app_sizes.dart';
 
-/// Highlights the current onboarding page.
+/// Simple dots showing the current onboarding page.
 class PageIndicator extends StatelessWidget {
   const PageIndicator({super.key, required this.currentIndex, this.count = 3});
 
@@ -12,23 +11,27 @@ class PageIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List<Widget>.generate(count, (index) {
-        final active = index == currentIndex;
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeInOut,
-          width: active ? 32 : 8,
-          height: 8,
-          margin: const EdgeInsets.symmetric(horizontal: AppSizes.xs),
-          decoration: BoxDecoration(
-            gradient: active ? AppColors.brandGradient : null,
-            color: active ? null : context.colors.outlineVariant,
-            borderRadius: BorderRadius.circular(AppSizes.radiusFull),
-          ),
-        );
-      }),
+    return Semantics(
+      label: 'Page ${currentIndex + 1} of $count',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: List<Widget>.generate(count, (index) {
+          final active = index == currentIndex;
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            width: 8,
+            height: 8,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: active
+                  ? context.colors.primary
+                  : context.colors.outlineVariant,
+            ),
+          );
+        }),
+      ),
     );
   }
 }

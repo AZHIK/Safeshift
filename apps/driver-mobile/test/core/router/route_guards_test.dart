@@ -72,4 +72,44 @@ void main() {
       );
     });
   });
+
+  group('stored session', () {
+    test('keeps a signed-in driver off login when the profile failed', () {
+      expect(
+        authRedirect(
+          isAuthenticated: false,
+          isInitialized: true,
+          isDriverRegistered: false,
+          location: '/login',
+          hasSession: true,
+        ),
+        '/home',
+      );
+    });
+
+    test('does not force registration while the profile is unknown', () {
+      expect(
+        authRedirect(
+          isAuthenticated: false,
+          isInitialized: true,
+          isDriverRegistered: false,
+          location: '/home',
+          hasSession: true,
+        ),
+        isNull,
+      );
+    });
+
+    test('without a session, protected routes still go to login', () {
+      expect(
+        authRedirect(
+          isAuthenticated: false,
+          isInitialized: true,
+          isDriverRegistered: false,
+          location: '/home',
+        ),
+        '/login',
+      );
+    });
+  });
 }

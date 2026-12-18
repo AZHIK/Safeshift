@@ -215,7 +215,7 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
         constraints: const BoxConstraints(maxWidth: 440, maxHeight: 620),
         decoration: BoxDecoration(
           color: context.colors.surface,
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(8),
           boxShadow: AppColors.cardShadow,
         ),
         child: Column(
@@ -230,9 +230,8 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      gradient: AppColors.brandGradient,
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: AppColors.cardShadow,
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(
                       Icons.inventory_2_rounded,
@@ -247,16 +246,6 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                         Text(
                           tr('Describe your parcel', 'Eleza mzigo wako'),
                           style: TextStyles.title,
-                        ),
-                        Text(
-                          tr(
-                            'Photos · weight · volume · value',
-                            'Picha · uzito · ujazo · thamani',
-                          ),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: context.colors.onSurfaceVariant,
-                          ),
                         ),
                       ],
                     ),
@@ -276,7 +265,7 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                   Text(
                     tr('What are you moving?', 'Unahamisha nini?'),
                     style: const TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       fontSize: 12,
                     ),
                   ),
@@ -297,7 +286,7 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                   Text(
                     tr('Photos (up to 4) *', 'Picha (hadi 4) *'),
                     style: const TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       fontSize: 12,
                     ),
                   ),
@@ -342,7 +331,7 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                                 'Uzito (kg, si lazima)',
                               ),
                               style: const TextStyle(
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 fontSize: 12,
                               ),
                             ),
@@ -372,7 +361,7 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                                 'Thamani ya takriban (TZS) *',
                               ),
                               style: const TextStyle(
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 fontSize: 12,
                               ),
                             ),
@@ -393,7 +382,7 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                   Text(
                     tr('Volume (m³, optional)', 'Ujazo (m³, si lazima)'),
                     style: const TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       fontSize: 12,
                     ),
                   ),
@@ -421,7 +410,7 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                           'Thamani iliyotajwa: TZS ${_tzs.format(int.tryParse(_value.text.trim().replaceAll(RegExp(r'[^0-9]'), '')) ?? ride.parcelValueTzs ?? 0)} · husaidia ushughulikiaji na madai',
                         ),
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 11,
                           color: context.colors.onSurfaceVariant,
                         ),
                       ),
@@ -478,7 +467,7 @@ class _AddPhotoTile extends StatelessWidget {
     width: 150,
     decoration: BoxDecoration(
       color: Theme.of(context).scaffoldBackgroundColor,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(8),
       border: Border.all(color: context.colors.outlineVariant),
     ),
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -494,7 +483,7 @@ class _AddPhotoTile extends StatelessWidget {
               Expanded(
                 child: InkWell(
                   onTap: onGallery,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(8),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -506,7 +495,7 @@ class _AddPhotoTile extends StatelessWidget {
                       Text(
                         tr('Gallery', 'Picha'),
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -518,7 +507,7 @@ class _AddPhotoTile extends StatelessWidget {
               Expanded(
                 child: InkWell(
                   onTap: onCamera,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(8),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -530,7 +519,7 @@ class _AddPhotoTile extends StatelessWidget {
                       Text(
                         tr('Camera', 'Kamera'),
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -555,7 +544,7 @@ class _PhotoThumb extends StatelessWidget {
     return Stack(
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(8),
           child: exists
               ? Image.file(
                   file,

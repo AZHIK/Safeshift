@@ -19,7 +19,7 @@ class HistoryJobTile extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.all(AppSizes.md),
         child: Row(
@@ -84,7 +84,7 @@ class HistoryJobTile extends StatelessWidget {
                     DateFormat('d MMM yyyy')
                         .format(job.createdAt ?? DateTime.now()),
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       color: context.colors.onSurfaceVariant,
                     ),
                   ),

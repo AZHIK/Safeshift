@@ -43,10 +43,6 @@ class CustomerRatingCard extends ConsumerWidget {
         title: name.isEmpty
             ? tr('Rate the customer', 'Mpe mteja tathmini')
             : tr('How was $name?', '$name alikuwaje?'),
-        subtitle: tr(
-          'Helps other drivers know what to expect.',
-          'Huwasaidia madereva wengine kujua cha kutarajia.',
-        ),
         status: status,
         buttonBuilder: (label, onPressed, loading) => PrimaryButton(
           label: label,

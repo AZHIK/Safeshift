@@ -10,7 +10,7 @@ import { requireArea } from '@/lib/guard';
 import { tone } from '@/lib/money/money';
 import { createClient } from '@/lib/supabase/server';
 
-import { createPayoutBatchAction } from './actions';
+import { createPayoutBatchAction, resolveWithdrawalAction } from './actions';
 import { RecordActions } from '@/components/record-actions';
 
 export const dynamic = 'force-dynamic';
@@ -37,6 +37,29 @@ type Attention = {
   failure_reason: string | null;
 };
 
+type Withdrawal = {
+  id: string;
+  profile_id: string;
+  fleet_id: string | null;
+  amount: number;
+  currency_code: string;
+  phone: string;
+  status: string;
+  order_reference: string;
+  failure_reason: string | null;
+  created_at: string;
+};
+
+/** A withdrawal still open after this long needs a person to check it. */
+const STUCK_AFTER_MS = 30 * 60 * 1000;
+
+function stuck(w: Withdrawal): boolean {
+  return (
+    (w.status === 'pending' || w.status === 'processing') &&
+    Date.now() - new Date(w.created_at).getTime() > STUCK_AFTER_MS
+  );
+}
+
 /** Last full Monday–Sunday week, as YYYY-MM-DD. */
 function lastWeek(): { from: string; to: string } {
   const today = new Date();
@@ -59,28 +82,40 @@ export default async function PayoutsPage({
   const params = await searchParams;
   const supabase = await createClient();
 
-  const [{ data: batches, error: batchError }, { data: attention }, { data: countries }] =
-    await Promise.all([
-      supabase
-        .from('payout_batches')
-        .select(
-          'id, period_start, period_end, status, total_amount, currency_code, driver_count, created_at, countries(name)',
-        )
-        .order('period_end', { ascending: false })
-        .limit(50),
-      supabase
-        .from('payouts')
-        .select(
-          'id, batch_id, driver_id, net_amount, currency_code, status, hold_reason, failure_reason',
-        )
-        .in('status', ['on_hold', 'failed'])
-        .order('updated_at', { ascending: false })
-        .limit(50),
-      supabase.from('countries').select('id, name').eq('is_active', true).order('name'),
-    ]);
+  const [
+    { data: batches, error: batchError },
+    { data: attention },
+    { data: countries },
+    { data: withdrawalRows },
+  ] = await Promise.all([
+    supabase
+      .from('payout_batches')
+      .select(
+        'id, period_start, period_end, status, total_amount, currency_code, driver_count, created_at, countries(name)',
+      )
+      .order('period_end', { ascending: false })
+      .limit(50),
+    supabase
+      .from('payouts')
+      .select(
+        'id, batch_id, driver_id, net_amount, currency_code, status, hold_reason, failure_reason',
+      )
+      .in('status', ['on_hold', 'failed'])
+      .order('updated_at', { ascending: false })
+      .limit(50),
+    supabase.from('countries').select('id, name').eq('is_active', true).order('name'),
+    supabase
+      .from('wallet_withdrawals')
+      .select(
+        'id, profile_id, fleet_id, amount, currency_code, phone, status, order_reference, failure_reason, created_at',
+      )
+      .order('created_at', { ascending: false })
+      .limit(50),
+  ]);
 
   const week = lastWeek();
   const needs = (attention ?? []) as Attention[];
+  const withdrawals = (withdrawalRows ?? []) as Withdrawal[];
 
   return (
     <>
@@ -132,6 +167,73 @@ export default async function PayoutsPage({
 
           <div className="card">
             <div className="card-pad" style={{ paddingBottom: 0 }}>
+              <h2 className="card-title">Wallet withdrawals</h2>
+              <p className="card-sub">
+                Drivers and fleet owners cashing out to mobile money. One still open after 30
+                minutes needs checking in the provider dashboard.
+              </p>
+            </div>
+            <DataTable
+              columns={['Date', 'Amount', 'Phone', 'Reference', 'Status']}
+              empty="No withdrawals yet."
+              rows={withdrawals.map((w) => [
+                <span key="d" className="small nowrap">
+                  {formatDate(w.created_at)}
+                </span>,
+                formatMoney(w.amount, w.currency_code),
+                w.phone,
+                <span key="r" className="small">
+                  {w.order_reference}
+                </span>,
+                <span
+                  key="s"
+                  className={`badge badge-${stuck(w) ? 'amber' : tone(w.status)}`}
+                  title={w.failure_reason ?? undefined}
+                >
+                  {stuck(w) ? 'Check' : titleize(w.status)}
+                </span>,
+              ])}
+              actions={withdrawals.map((w) =>
+                stuck(w) ? (
+                  <FormDialog
+                    key={w.id}
+                    description={`Check ${w.order_reference} in the provider dashboard. Marking it failed returns ${formatMoney(w.amount, w.currency_code)} to the wallet.`}
+                    title="Resolve withdrawal"
+                    trigger="Resolve"
+                  >
+                    <form action={resolveWithdrawalAction} className="form">
+                      <input name="withdrawal_id" type="hidden" value={w.id} />
+                      <label className="field">
+                        Did the money arrive?
+                        <select className="input" name="outcome" required>
+                          <option value="succeeded">Yes, delivered</option>
+                          <option value="failed">No, return it to the wallet</option>
+                        </select>
+                      </label>
+                      <label className="field">
+                        Note
+                        <input className="input" name="note" maxLength={500} />
+                      </label>
+                      <button className="btn btn-primary" type="submit">
+                        Save
+                      </button>
+                    </form>
+                  </FormDialog>
+                ) : (
+                  <Link
+                    key={w.id}
+                    className="small"
+                    href={w.fleet_id ? '/fleets' : `/drivers/${w.profile_id}`}
+                  >
+                    {w.fleet_id ? 'Fleet' : 'Driver'}
+                  </Link>
+                ),
+              )}
+            />
+          </div>
+
+          <div className="card">
+            <div className="card-pad" style={{ paddingBottom: 0 }}>
               <h2 className="card-title">Batches</h2>
             </div>
             <DataTable
@@ -167,8 +269,9 @@ export default async function PayoutsPage({
         <div className="card card-pad">
           <h2 className="card-title">New batch</h2>
           <p className="card-sub">
-            Collects every driver&apos;s net earnings from completed, unrefunded jobs in the period.
-            Each driver and period can only be paid once.
+            Collects every driver&apos;s net earnings from completed, unrefunded jobs in the period,
+            up to what is still in their wallet (drivers may have withdrawn some already). Each
+            driver and period can only be paid once.
           </p>
           <FormDialog
             description="Collects every driver's net earnings from completed, unrefunded jobs in the period."

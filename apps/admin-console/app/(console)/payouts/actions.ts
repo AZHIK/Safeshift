@@ -172,3 +172,34 @@ export async function retryPayoutAction(formData: FormData) {
     'Payout reset to pending. Send it again.',
   );
 }
+
+/**
+ * Settles a driver wallet withdrawal whose result the gateway never reported.
+ * Check the provider dashboard first: "failed" returns the money to the wallet.
+ */
+export async function resolveWithdrawalAction(formData: FormData) {
+  await requireArea('payouts');
+  const id = field(formData, 'withdrawal_id');
+  const outcome = field(formData, 'outcome');
+  const note = field(formData, 'note').slice(0, 500);
+  if (!UUID_RE.test(id)) go('/payouts', 'error', 'Missing withdrawal.');
+  if (outcome !== 'succeeded' && outcome !== 'failed') {
+    go('/payouts', 'error', 'Choose whether the money arrived.');
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('wallet_withdrawal_complete', {
+    p_withdrawal_id: id,
+    p_provider_reference: '',
+    p_status: outcome,
+    p_failure_reason: outcome === 'failed' ? note || 'Resolved by staff: not delivered' : null,
+  });
+  if (error) go('/payouts', 'error', error.message);
+  revalidatePath('/payouts', 'layout');
+  go(
+    '/payouts',
+    'ok',
+    outcome === 'succeeded'
+      ? 'Withdrawal marked as delivered.'
+      : 'Withdrawal marked as failed. The money is back in the wallet.',
+  );
+}

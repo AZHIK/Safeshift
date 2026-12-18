@@ -339,7 +339,7 @@ class ProfileScreen extends ConsumerWidget {
               minimumSize: const Size.fromHeight(52),
               foregroundColor: context.colors.error,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(8),
               ),
             ),
           ),

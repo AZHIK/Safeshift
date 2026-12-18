@@ -29,7 +29,7 @@ class _PaymentDialog extends ConsumerWidget {
         constraints: const BoxConstraints(maxWidth: 400),
         decoration: BoxDecoration(
           color: context.colors.surface,
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(8),
           boxShadow: AppColors.cardShadow,
         ),
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
@@ -43,9 +43,8 @@ class _PaymentDialog extends ConsumerWidget {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    gradient: AppColors.brandGradient,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: AppColors.cardShadow,
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Icon(Icons.wallet_rounded, color: Colors.white),
                 ),
@@ -112,7 +111,7 @@ class _MethodTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(8),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -120,7 +119,7 @@ class _MethodTile extends StatelessWidget {
             color: selected
                 ? context.colors.primary.withValues(alpha: 0.08)
                 : context.colors.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: selected
                   ? context.colors.primary
@@ -135,7 +134,7 @@ class _MethodTile extends StatelessWidget {
                 height: 42,
                 decoration: BoxDecoration(
                   color: tint.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(method.icon, color: tint),
               ),

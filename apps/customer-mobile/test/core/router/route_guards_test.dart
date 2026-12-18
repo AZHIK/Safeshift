@@ -62,4 +62,44 @@ void main() {
       );
     });
   });
+
+  group('stored session', () {
+    test(
+      'keeps a signed-in user off login when the profile failed to load',
+      () {
+        expect(
+          authRedirect(
+            isAuthenticated: false,
+            isInitialized: true,
+            location: '/login',
+            hasSession: true,
+          ),
+          '/home',
+        );
+      },
+    );
+
+    test('does not send a signed-in user to login from a protected route', () {
+      expect(
+        authRedirect(
+          isAuthenticated: false,
+          isInitialized: true,
+          location: '/home',
+          hasSession: true,
+        ),
+        isNull,
+      );
+    });
+
+    test('without a session, protected routes still go to login', () {
+      expect(
+        authRedirect(
+          isAuthenticated: false,
+          isInitialized: true,
+          location: '/home',
+        ),
+        '/login',
+      );
+    });
+  });
 }

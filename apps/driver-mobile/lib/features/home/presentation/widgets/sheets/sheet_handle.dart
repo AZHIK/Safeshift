@@ -17,7 +17,7 @@ class SheetHandle extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: AppSizes.md),
         decoration: BoxDecoration(
           color: context.colors.outlineVariant,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(8),
         ),
       ),
     );

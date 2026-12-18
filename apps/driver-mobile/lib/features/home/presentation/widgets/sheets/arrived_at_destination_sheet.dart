@@ -104,7 +104,7 @@ class _ArrivedAtDestinationSheetState
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 26,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               letterSpacing: 8,
             ),
             decoration: const InputDecoration(

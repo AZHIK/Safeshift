@@ -115,7 +115,7 @@ class QuoteScreen extends ConsumerWidget {
                                   color: context.colors.primary.withValues(
                                     alpha: 0.1,
                                   ),
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: CatalogIcon(
                                   iconUrl: draft.vehicleClass.iconUrl,
@@ -330,7 +330,7 @@ class _PriceRow extends StatelessWidget {
           style: TextStyle(
             fontSize: isTotal ? 18 : 13,
             color: context.colors.onSurface,
-            fontWeight: isTotal ? FontWeight.w800 : FontWeight.w600,
+            fontWeight: isTotal ? FontWeight.w700 : FontWeight.w600,
           ),
         ),
       ],

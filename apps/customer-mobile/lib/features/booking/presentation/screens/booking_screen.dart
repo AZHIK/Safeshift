@@ -384,7 +384,7 @@ class _AddressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(8),
     child: InfoCard(
       child: Row(
         children: <Widget>[
@@ -445,7 +445,7 @@ class _VehicleOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(8),
     child: AnimatedContainer(
       duration: const Duration(milliseconds: 160),
       padding: const EdgeInsets.all(AppSizes.md),
@@ -453,7 +453,7 @@ class _VehicleOption extends StatelessWidget {
         color: selected
             ? context.colors.primary.withValues(alpha: 0.07)
             : context.colors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: selected
               ? context.colors.primary
@@ -470,7 +470,7 @@ class _VehicleOption extends StatelessWidget {
               color: selected
                   ? context.colors.primary.withValues(alpha: 0.14)
                   : Theme.of(context).scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(8),
             ),
             child: CatalogIcon(
               iconUrl: vehicle.iconUrl,

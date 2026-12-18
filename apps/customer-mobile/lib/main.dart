@@ -24,6 +24,9 @@ Future<void> main() async {
   ]);
   final onboardingCompleted =
       await StorageService().readValue('onboarding_completed') == 'true';
+  // A saved session means the user never signed out: open on home, not on
+  // the login screen, while the session and profile load in the background.
+  final signedIn = await SupabaseInit.hasStoredSession();
   // Swahili unless English was chosen; null until a language is chosen.
   final language = await loadSavedLanguage();
   runApp(
@@ -36,6 +39,8 @@ Future<void> main() async {
         routerInitialLocationProvider.overrideWithValue(
           language == null
               ? '/language'
+              : signedIn
+              ? '/home'
               : onboardingCompleted
               ? '/login'
               : '/onboarding',

@@ -7,10 +7,13 @@
  *
  * Order of work:
  * 1. Verify the signature (or ClickPesa checksum) before touching the database.
- * 2. Find what the event is about: a job payment or a wallet top-up.
+ * 2. Find what the event is about: a job payment, a wallet top-up, or (for
+ *    payout events) a driver wallet withdrawal.
  * 3. Record the raw event once (duplicate deliveries stop here).
  * 4. For a success, ask the gateway for the real status before money moves.
  * 5. Finish the payment (job_pay_complete) or top-up (wallet_topup_complete).
+ *    A withdrawal finishes with wallet_withdrawal_complete; a failed transfer
+ *    returns the held money to the wallet.
  */
 import { serviceClient, type SupabaseClient } from '../_shared/db.ts';
 import { UnauthorizedError, ValidationError } from '../_shared/errors.ts';
@@ -32,7 +35,7 @@ export interface PaymentWebhookDeps {
 }
 
 interface Target {
-  type: 'payment' | 'topup' | 'refund';
+  type: 'payment' | 'topup' | 'refund' | 'withdrawal';
   id: string;
   providerId: string;
   amount: number;
@@ -54,6 +57,28 @@ async function findTarget(service: SupabaseClient, event: GatewayEvent): Promise
       !!value && /^[A-Za-z0-9_:.-]{1,100}$/.test(value) && all.indexOf(value) === i,
   );
   if (refs.length === 0) return null;
+
+  if (event.kind === 'payout') {
+    for (const ref of refs) {
+      const { data, error } = await service
+        .from('wallet_withdrawals')
+        .select('id, provider_id, amount')
+        .or(`provider_reference.eq.${ref},order_reference.eq.${ref}`)
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      if (data) {
+        return {
+          type: 'withdrawal',
+          id: data.id,
+          providerId: data.provider_id,
+          amount: Number(data.amount),
+        };
+      }
+    }
+    // Otherwise a staff payout batch transfer: handled below without a target.
+    return null;
+  }
 
   if (event.kind === 'refund') {
     for (const ref of refs) {
@@ -90,13 +115,14 @@ async function findTarget(service: SupabaseClient, event: GatewayEvent): Promise
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    if (data)
+    if (data) {
       return {
         type: 'payment',
         id: data.id,
         providerId: data.provider_id,
         amount: Number(data.amount),
       };
+    }
   }
 
   for (const ref of refs) {
@@ -107,13 +133,14 @@ async function findTarget(service: SupabaseClient, event: GatewayEvent): Promise
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    if (data)
+    if (data) {
       return {
         type: 'topup',
         id: data.id,
         providerId: data.provider_id,
         amount: Number(data.amount),
       };
+    }
   }
   return null;
 }
@@ -148,8 +175,9 @@ export async function handle(
   let payload: Record<string, unknown>;
   try {
     const parsed = JSON.parse(rawBody);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new Error('not an object');
+    }
     payload = parsed as Record<string, unknown>;
   } catch {
     throw new ValidationError('Webhook body must be a JSON object');
@@ -181,6 +209,22 @@ export async function handle(
   if (inserted.duplicate) return success({ duplicate: true });
 
   try {
+    if (event.kind === 'payout' && target?.type === 'withdrawal') {
+      if (event.status === 'pending') {
+        await markEvent(service, inserted.id, 'ignored', 'non_terminal_event');
+        return success({ ignored: true, reason: 'non_terminal_event' });
+      }
+      const { data: finished, error } = await service.rpc('wallet_withdrawal_complete', {
+        p_withdrawal_id: target.id,
+        p_provider_reference: event.providerReference ?? '',
+        p_status: event.status === 'succeeded' ? 'succeeded' : 'failed',
+        p_failure_reason: event.status === 'succeeded' ? null : event.failureReason,
+      });
+      if (error) throw error;
+      await markEvent(service, inserted.id, 'processed');
+      return success({ withdrawal_id: target.id, status: String(finished ?? event.status) });
+    }
+
     if (event.kind === 'payout') {
       // Payouts are marked completed when the gateway accepts them. A later
       // failure means the money came back to our balance: staff must review.

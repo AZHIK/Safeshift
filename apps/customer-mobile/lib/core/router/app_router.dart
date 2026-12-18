@@ -20,6 +20,7 @@ import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/promotions/presentation/screens/promotions_screen.dart';
 import '../../features/tracking/presentation/screens/tracking_screen.dart';
 import '../constants/app_colors.dart';
+import '../network/supabase_client.dart';
 import 'route_guards.dart';
 
 /// Provides the app router. Redirects run after session recovery so a valid
@@ -47,6 +48,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         isAuthenticated: auth.isAuthenticated,
         isInitialized: auth.isInitialized,
         location: state.uri.path,
+        hasSession: _hasSession(ref),
       );
     },
     routes: <RouteBase>[
@@ -175,6 +177,16 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
+/// Whether Supabase still holds a session (the user has not signed out).
+/// False when Supabase is not set up, e.g. in widget tests.
+bool _hasSession(Ref ref) {
+  try {
+    return ref.read(supabaseProvider).auth.currentSession != null;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Bottom-navigation shell for the main tabs.
 class MainScaffold extends StatelessWidget {
   const MainScaffold({super.key, required this.child});
@@ -205,16 +217,7 @@ class MainScaffold extends StatelessWidget {
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: context.colors.surface,
-          border: Border(
-            top: BorderSide(color: context.colors.outlineVariant, width: 0.8),
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1A4E5E73),
-              blurRadius: 24,
-              offset: Offset(0, -8),
-            ),
-          ],
+          border: Border(top: BorderSide(color: context.colors.outlineVariant)),
         ),
         child: SafeArea(
           top: false,
@@ -223,21 +226,21 @@ class MainScaffold extends StatelessWidget {
             onDestinationSelected: (index) => context.go(_tabs[index]),
             backgroundColor: Colors.transparent,
             elevation: 0,
-            height: 58,
+            height: 64,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             destinations: <NavigationDestination>[
               NavigationDestination(
-                icon: const Icon(Icons.bolt_outlined, size: 20),
-                selectedIcon: const Icon(Icons.bolt_rounded, size: 20),
-                label: tr('Ride', 'Safari'),
+                icon: const Icon(Icons.home_outlined),
+                selectedIcon: const Icon(Icons.home_rounded),
+                label: tr('Home', 'Mwanzo'),
               ),
               NavigationDestination(
-                icon: const Icon(Icons.history_rounded, size: 20),
+                icon: const Icon(Icons.history_rounded),
                 label: tr('History', 'Historia'),
               ),
               NavigationDestination(
-                icon: const Icon(Icons.person_outline_rounded, size: 20),
-                selectedIcon: const Icon(Icons.person_rounded, size: 20),
+                icon: const Icon(Icons.person_outline_rounded),
+                selectedIcon: const Icon(Icons.person_rounded),
                 label: tr('Profile', 'Wasifu'),
               ),
             ],

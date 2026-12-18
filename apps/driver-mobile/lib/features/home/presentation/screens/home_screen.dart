@@ -181,7 +181,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 decoration: BoxDecoration(
                   color: context.colors.surface,
                   borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
+                    top: Radius.circular(8),
                   ),
                   boxShadow: const [
                     BoxShadow(

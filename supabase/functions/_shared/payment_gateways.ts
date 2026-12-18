@@ -89,7 +89,7 @@ export interface PaymentGateway {
 
 /** An alphanumeric reference of 20 characters: a 2-letter prefix + 18 hex. */
 export function orderReference(
-  prefix: 'PY' | 'TU' | 'PO',
+  prefix: 'PY' | 'TU' | 'PO' | 'WD',
   id: string = crypto.randomUUID(),
 ): string {
   return `${prefix}${id.replace(/-/g, '').slice(0, 18).toUpperCase()}`;

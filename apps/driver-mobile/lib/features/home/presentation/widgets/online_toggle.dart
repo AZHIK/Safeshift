@@ -29,7 +29,7 @@ class OnlineToggle extends StatelessWidget {
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
               color: color,
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(8),
               boxShadow: isOnline
                   ? [
                       BoxShadow(

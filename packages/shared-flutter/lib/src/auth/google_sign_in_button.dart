@@ -37,7 +37,7 @@ class GoogleSignInButton extends StatelessWidget {
     this.isLoading = false,
     this.label,
     this.height = 52,
-    this.borderRadius = 12,
+    this.borderRadius = 8,
   });
 
   /// Null disables the button.

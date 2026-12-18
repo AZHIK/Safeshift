@@ -194,7 +194,7 @@ class IncomingJobSheet extends ConsumerWidget {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                   child: Text(tr('Decline', 'Kataa')),

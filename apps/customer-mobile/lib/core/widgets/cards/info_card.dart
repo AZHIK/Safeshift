@@ -1,15 +1,15 @@
-// Planned: add loading/error/empty variants during the mock UI phase.
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 
-/// Reusable premium card with soft layered shadow and optional glow border.
+/// Flat card: white surface, 1px border, the app-wide 8 radius.
+/// [selected] switches to a brand-coloured border.
 class InfoCard extends StatelessWidget {
   const InfoCard({
     super.key,
     required this.child,
-    this.padding = 18,
-    this.radius = 22,
+    this.padding = 16,
+    this.radius = 8,
     this.selected = false,
   });
 
@@ -29,9 +29,8 @@ class InfoCard extends StatelessWidget {
           color: selected
               ? context.colors.primary
               : context.colors.outlineVariant,
-          width: selected ? 1.6 : 0.9,
+          width: selected ? 1.5 : 1,
         ),
-        boxShadow: AppColors.cardShadow,
       ),
       child: child,
     );

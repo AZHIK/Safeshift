@@ -803,7 +803,7 @@ class _DriverOnboardingScreenState
             if (_saving) ...[
               LinearProgressIndicator(
                 value: _savingProgress,
-                borderRadius: BorderRadius.circular(AppSizes.radiusFull),
+                borderRadius: BorderRadius.circular(8),
               ),
               const SizedBox(height: AppSizes.xs),
               Text(
@@ -1034,13 +1034,7 @@ class _DriverOnboardingScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _StepIntro(
-          title: tr('Your vehicle', 'Gari lako'),
-          body: tr(
-            'Tell us about the vehicle you will drive for SafeShift.',
-            'Tueleze kuhusu gari utakaloendesha kwa SafeShift.',
-          ),
-        ),
+        _StepIntro(title: tr('Your vehicle', 'Gari lako')),
         const SizedBox(height: AppSizes.lg),
         DropdownButtonFormField<String>(
           initialValue: _countryId,
@@ -1323,13 +1317,7 @@ class _DriverOnboardingScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _StepIntro(
-          title: tr('Check and submit', 'Hakiki na utume'),
-          body: tr(
-            'Make sure everything is right. You can tap Edit to change it.',
-            'Hakikisha kila kitu kiko sawa. Unaweza kugusa Hariri kubadilisha.',
-          ),
-        ),
+        _StepIntro(title: tr('Check and submit', 'Hakiki na utume')),
         const SizedBox(height: AppSizes.lg),
         _ReviewSection(
           title: tr('Photo', 'Picha'),
@@ -1574,20 +1562,24 @@ class _StepDot extends StatelessWidget {
 }
 
 class _StepIntro extends StatelessWidget {
-  const _StepIntro({required this.title, required this.body});
+  const _StepIntro({required this.title, this.body});
   final String title;
-  final String body;
+  final String? body;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(title, style: TextStyles.headline.copyWith(fontSize: 22)),
-      const SizedBox(height: AppSizes.xs),
-      Text(
-        body,
-        style: TextStyles.body.copyWith(color: context.colors.onSurfaceVariant),
-      ),
+      if (body != null) ...[
+        const SizedBox(height: AppSizes.xs),
+        Text(
+          body!,
+          style: TextStyles.body.copyWith(
+            color: context.colors.onSurfaceVariant,
+          ),
+        ),
+      ],
     ],
   );
 }

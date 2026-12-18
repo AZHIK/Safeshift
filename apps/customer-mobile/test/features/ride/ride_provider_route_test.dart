@@ -270,4 +270,52 @@ void main() {
     expect(state.routeError, isNotNull);
     expect(state.routePoints, isEmpty);
   });
+
+  group('unsubmitted request can be cleared', () {
+    test('clearing the destination goes back to the first screen', () {
+      final container = buildContainer(_MockFunctionsClient());
+      final notifier = container.read(rideProvider.notifier);
+      notifier.setPickup(_pickup);
+      notifier.setDestination(_destination);
+      expect(container.read(rideProvider).stage, RideStage.vehicle);
+      expect(notifier.hasDraft, isTrue);
+
+      notifier.clearDestination();
+      final ride = container.read(rideProvider);
+      expect(ride.stage, RideStage.idle);
+      expect(ride.destination, isNull);
+      expect(ride.pickup, _pickup);
+      expect(ride.routePoints, isEmpty);
+      expect(notifier.hasDraft, isTrue);
+    });
+
+    test('clearing the pickup keeps the destination', () {
+      final container = buildContainer(_MockFunctionsClient());
+      final notifier = container.read(rideProvider.notifier);
+      notifier.setPickup(_pickup);
+      notifier.setDestination(_destination);
+
+      notifier.clearPickup();
+      final ride = container.read(rideProvider);
+      expect(ride.stage, RideStage.idle);
+      expect(ride.pickup, isNull);
+      expect(ride.destination, _destination);
+    });
+
+    test('discarding wipes the whole form', () {
+      final container = buildContainer(_MockFunctionsClient());
+      final notifier = container.read(rideProvider.notifier);
+      notifier.setPickup(_pickup);
+      notifier.setDestination(_destination);
+      notifier.addStop(_pickup);
+
+      notifier.discardDraft();
+      final ride = container.read(rideProvider);
+      expect(ride.stage, RideStage.idle);
+      expect(ride.pickup, isNull);
+      expect(ride.destination, isNull);
+      expect(ride.stops, isEmpty);
+      expect(notifier.hasDraft, isFalse);
+    });
+  });
 }

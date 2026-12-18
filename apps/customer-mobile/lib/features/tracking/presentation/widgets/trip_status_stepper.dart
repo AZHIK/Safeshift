@@ -60,7 +60,7 @@ class TripStatusStepper extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   style: TextStyle(
-                    fontSize: 8,
+                    fontSize: 11,
                     height: 1.15,
                     color: index <= currentStep
                         ? context.colors.onSurface

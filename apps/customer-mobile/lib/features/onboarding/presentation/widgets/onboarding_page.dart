@@ -51,33 +51,29 @@ class OnboardingPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          // Badge pill with guaranteed clearance below the animation.
+          // Small flat badge below the animation.
           Transform.translate(
             offset: Offset(-parallax * 0.5, 0),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: AppColors.primaryDeep,
-                borderRadius: BorderRadius.circular(999),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x224E5E73),
-                    blurRadius: 14,
-                    offset: Offset(0, 6),
-                  ),
-                ],
+                color: context.colors.primaryContainer,
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(slide.badgeIcon, size: 15, color: Colors.white),
-                  const SizedBox(width: 8),
+                  Icon(
+                    slide.badgeIcon,
+                    size: 16,
+                    color: context.colors.onPrimaryContainer,
+                  ),
+                  const SizedBox(width: 6),
                   Text(
                     slide.badgeLabel,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                    style: TextStyles.caption.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: context.colors.onPrimaryContainer,
                     ),
                   ),
                 ],
@@ -91,7 +87,6 @@ class OnboardingPage extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyles.display.copyWith(
                 color: context.colors.onSurface,
-                fontSize: 24,
               ),
             ),
           ),
@@ -102,9 +97,9 @@ class OnboardingPage extends StatelessWidget {
               slide.description,
               textAlign: TextAlign.center,
               style: TextStyles.body.copyWith(
-                fontSize: 13,
+                fontSize: 15,
                 color: context.colors.onSurfaceVariant,
-                height: 1.55,
+                height: 1.5,
               ),
             ),
           ),

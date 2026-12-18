@@ -26,10 +26,6 @@ class MoveRatingCard extends ConsumerWidget {
         title: name.isEmpty
             ? tr('How was your driver?', 'Dereva wako alikuwaje?')
             : tr('How was $name?', '$name alikuwaje?'),
-        subtitle: tr(
-          'Your rating helps keep moves safe and on time.',
-          'Tathmini yako husaidia safari kuwa salama na kwa wakati.',
-        ),
         status: status,
         buttonBuilder: (label, onPressed, loading) => PrimaryButton(
           label: label,

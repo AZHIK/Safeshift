@@ -50,7 +50,7 @@ class CargoReviewSheet extends ConsumerWidget {
       ),
       decoration: BoxDecoration(
         color: context.colors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
       ),
       child: SafeArea(
         child: SingleChildScrollView(
@@ -72,16 +72,6 @@ class CargoReviewSheet extends ConsumerWidget {
                     Text(
                       tr('Cargo details', 'Maelezo ya mzigo'),
                       style: TextStyles.headline.copyWith(fontSize: 20),
-                    ),
-                    const SizedBox(height: AppSizes.xs),
-                    Text(
-                      tr(
-                        'Review what the customer is sending before you commit.',
-                        'Hakiki anachotuma mteja kabla ya kukubali.',
-                      ),
-                      style: TextStyles.body.copyWith(
-                        color: context.colors.onSurfaceVariant,
-                      ),
                     ),
                     const SizedBox(height: AppSizes.md),
                     CargoInfo(job: job),
@@ -283,7 +273,7 @@ class CargoThumbnail extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         child: CachedNetworkImage(
           imageUrl: url,
           fit: BoxFit.cover,
@@ -400,7 +390,7 @@ class CargoSheetHandle extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: AppSizes.sm),
       decoration: BoxDecoration(
         color: context.colors.outlineVariant,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(8),
       ),
     );
   }

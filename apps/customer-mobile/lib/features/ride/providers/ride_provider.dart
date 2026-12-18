@@ -358,6 +358,8 @@ class RideState {
     bool? unloadingHelp,
     String? promoCode,
     bool clearPromo = false,
+    bool clearPickup = false,
+    bool clearDestination = false,
     String? promoError,
     bool clearPromoError = false,
     bool clearVolume = false,
@@ -375,8 +377,8 @@ class RideState {
       promoError: clearPromoError ? null : (promoError ?? this.promoError),
       quote: clearQuote ? null : (quote ?? this.quote),
       stage: stage ?? this.stage,
-      pickup: pickup ?? this.pickup,
-      destination: destination ?? this.destination,
+      pickup: clearPickup ? null : (pickup ?? this.pickup),
+      destination: clearDestination ? null : (destination ?? this.destination),
       vehicleClass: clearVehicle ? null : (vehicleClass ?? this.vehicleClass),
       cargo: clearCargo ? null : (cargo ?? this.cargo),
       scheduledAt: clearSchedule ? null : (scheduledAt ?? this.scheduledAt),
@@ -621,6 +623,49 @@ class RideNotifier extends Notifier<RideState> {
       unawaited(refreshQuote());
       _scheduleRouteCalculation();
     }
+  }
+
+  /// True while the customer is filling in a request that has not been
+  /// submitted yet (anything entered, nothing sent to the server).
+  bool get hasDraft {
+    final s = state;
+    if (s.jobId != null) return false;
+    return switch (s.stage) {
+      RideStage.route || RideStage.vehicle || RideStage.confirm => true,
+      RideStage.idle => s.pickup != null || s.destination != null,
+      _ => false,
+    };
+  }
+
+  /// Removes the pickup; the request goes back to the first screen.
+  void clearPickup() => _clearEndpoint(pickup: true);
+
+  /// Removes the destination; the request goes back to the first screen.
+  void clearDestination() => _clearEndpoint(pickup: false);
+
+  void _clearEndpoint({required bool pickup}) {
+    if (state.jobId != null) return;
+    _routeTimer?.cancel();
+    _routeGen++;
+    _quoteGen++;
+    state = state.copyWith(
+      stage: RideStage.idle,
+      clearPickup: pickup,
+      clearDestination: !pickup,
+      clearQuote: true,
+      clearError: true,
+      clearRouteError: true,
+      routePoints: const <LatLng>[],
+    );
+  }
+
+  /// Throws away an unsubmitted request: addresses, vehicle, parcel details,
+  /// schedule and extras. Does nothing once a job exists on the server.
+  void discardDraft() {
+    if (state.jobId != null) return;
+    _routeTimer?.cancel();
+    _routeGen++;
+    reset();
   }
 
   void swap() {

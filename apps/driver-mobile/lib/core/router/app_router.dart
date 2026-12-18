@@ -22,6 +22,7 @@ import '../../features/trips/presentation/screens/trips_screen.dart';
 import '../../features/vehicle/presentation/screens/vehicle_screen.dart';
 import '../../features/wallet/wallet_screen.dart';
 import '../constants/app_colors.dart';
+import '../network/supabase_client.dart';
 import 'route_guards.dart';
 
 /// Provides the app router. There is NO /job-request, NO /active-trip and
@@ -52,6 +53,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         isInitialized: auth.isInitialized,
         isDriverRegistered: auth.driverRegistered == true,
         location: state.uri.path,
+        hasSession: _hasSession(ref),
       );
     },
     routes: <RouteBase>[
@@ -97,7 +99,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/wallet',
-        builder: (context, state) => const WalletScreen(),
+        builder: (context, state) => WalletScreen(
+          openWithdraw: state.uri.queryParameters['action'] == 'withdraw',
+        ),
       ),
       GoRoute(
         path: '/vehicle',
@@ -166,6 +170,16 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
+/// Whether Supabase still holds a session (the driver has not signed out).
+/// False when Supabase is not set up, e.g. in widget tests.
+bool _hasSession(Ref ref) {
+  try {
+    return ref.read(supabaseProvider).auth.currentSession != null;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Bottom-navigation shell with FOUR tabs. The bar is hidden while the
 /// driver has an active job so the whole screen becomes the job experience.
 class MainScaffold extends ConsumerWidget {
@@ -203,18 +217,8 @@ class MainScaffold extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: context.colors.surface,
                 border: Border(
-                  top: BorderSide(
-                    color: context.colors.outlineVariant,
-                    width: 0.8,
-                  ),
+                  top: BorderSide(color: context.colors.outlineVariant),
                 ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x1A4E5E73),
-                    blurRadius: 24,
-                    offset: Offset(0, -8),
-                  ),
-                ],
               ),
               child: SafeArea(
                 top: false,
@@ -223,32 +227,28 @@ class MainScaffold extends ConsumerWidget {
                   onDestinationSelected: (index) => context.go(_tabs[index]),
                   backgroundColor: Colors.transparent,
                   elevation: 0,
-                  height: 58,
+                  height: 64,
                   labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
                   destinations: <NavigationDestination>[
                     NavigationDestination(
-                      icon: const Icon(Icons.home_outlined, size: 20),
-                      selectedIcon: const Icon(Icons.home_rounded, size: 20),
+                      icon: const Icon(Icons.home_outlined),
+                      selectedIcon: const Icon(Icons.home_rounded),
                       label: tr('Home', 'Mwanzo'),
                     ),
                     NavigationDestination(
-                      icon: const Icon(Icons.history_rounded, size: 20),
+                      icon: const Icon(Icons.history_rounded),
                       label: tr('Trips', 'Safari'),
                     ),
                     NavigationDestination(
-                      icon: const Icon(
-                        Icons.account_balance_wallet_outlined,
-                        size: 20,
-                      ),
+                      icon: const Icon(Icons.account_balance_wallet_outlined),
                       selectedIcon: const Icon(
                         Icons.account_balance_wallet_rounded,
-                        size: 20,
                       ),
                       label: tr('Earnings', 'Mapato'),
                     ),
                     NavigationDestination(
-                      icon: const Icon(Icons.person_outline_rounded, size: 20),
-                      selectedIcon: const Icon(Icons.person_rounded, size: 20),
+                      icon: const Icon(Icons.person_outline_rounded),
+                      selectedIcon: const Icon(Icons.person_rounded),
                       label: tr('Profile', 'Wasifu'),
                     ),
                   ],

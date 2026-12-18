@@ -1,13 +1,14 @@
-// Planned: add variants (secondary, danger, sizes) during the mock UI phase.
 import 'package:material_ui/material_ui.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show SafeShiftRadii;
 
 import '../../constants/app_colors.dart';
 import '../../constants/app_sizes.dart';
 import '../../theme/text_styles.dart';
 
-/// Shiny gradient primary button with glow + disabled handling.
-/// Set [pill] for fully circular sides, [width] to constrain size
-/// (e.g. centered onboarding CTA), [glowStrength] to boost the halo.
+/// The app's main call-to-action: a flat, solid, full-width button.
+///
+/// No gradients, glows or shine. [compact] gives a shorter (44) button for
+/// dialogs; [width] constrains it when full width is wrong.
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -16,9 +17,7 @@ class PrimaryButton extends StatelessWidget {
     this.isLoading = false,
     this.icon,
     this.compact = false,
-    this.pill = false,
     this.width,
-    this.glowStrength = 0.0,
   });
 
   final String label;
@@ -26,93 +25,52 @@ class PrimaryButton extends StatelessWidget {
   final bool isLoading;
   final IconData? icon;
   final bool compact;
-  final bool pill;
   final double? width;
-  final double glowStrength;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final enabled = onPressed != null && !isLoading;
-    final radius = pill ? 999.0 : 18.0;
-    final foreground = enabled ? Colors.white : context.colors.onSurfaceVariant;
-    return Container(
+    final foreground = enabled ? colors.onPrimary : colors.onSurfaceVariant;
+    const radius = BorderRadius.all(Radius.circular(SafeShiftRadii.md));
+    return SizedBox(
       width: width ?? double.infinity,
-      height: compact ? 48 : 56,
-      decoration: BoxDecoration(
-        gradient: enabled ? AppColors.brandGradient : null,
-        color: enabled ? null : context.colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(radius),
-        // No halo by default (glowStrength 0) — flat normal button.
-        // Onboarding passes glowStrength 1.4 for its glowing pill CTA.
-        boxShadow: enabled && glowStrength > 0
-            ? [
-                BoxShadow(
-                  color: context.colors.primary.withValues(
-                    alpha: (0.45 * glowStrength).clamp(0.0, 0.7),
-                  ),
-                  blurRadius: 28 * glowStrength,
-                  spreadRadius: 2 * glowStrength,
-                  offset: const Offset(0, 10),
-                ),
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.7),
-                  blurRadius: 2,
-                  offset: const Offset(0, 1),
-                ),
-              ]
-            : null,
-      ),
+      height: compact ? 44 : 52,
       child: Material(
-        color: Colors.transparent,
+        // Keep the brand colour while loading so the button doesn't flash grey.
+        color: onPressed != null
+            ? colors.primary
+            : colors.surfaceContainerHighest,
+        borderRadius: radius,
         child: InkWell(
           onTap: isLoading ? null : onPressed,
-          borderRadius: BorderRadius.circular(radius),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Shine sweep overlay.
-              if (enabled)
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(radius),
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.white.withValues(alpha: 0.22),
-                          Colors.transparent,
-                          Colors.transparent,
-                          Colors.white.withValues(alpha: 0.08),
-                        ],
-                        stops: const [0.0, 0.28, 0.75, 1.0],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+          borderRadius: radius,
+          child: Center(
+            child: isLoading
+                ? SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: colors.onPrimary,
+                    ),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyles.button.copyWith(color: foreground),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-              if (isLoading)
-                SizedBox.square(
-                  dimension: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: foreground,
-                  ),
-                )
-              else
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 20, color: foreground),
-                      const SizedBox(width: AppSizes.sm),
+                      if (icon != null) ...[
+                        const SizedBox(width: AppSizes.sm),
+                        Icon(icon, size: 20, color: foreground),
+                      ],
                     ],
-                    Text(
-                      label,
-                      style: TextStyles.button.copyWith(color: foreground),
-                    ),
-                  ],
-                ),
-            ],
+                  ),
           ),
         ),
       ),

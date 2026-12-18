@@ -97,7 +97,7 @@ class _OtpBox extends StatelessWidget {
       color: digit.isNotEmpty
           ? context.colors.primary.withValues(alpha: 0.1)
           : Theme.of(context).scaffoldBackgroundColor,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(8),
       border: Border.all(color: context.colors.outlineVariant, width: 1),
     ),
     child: Text(

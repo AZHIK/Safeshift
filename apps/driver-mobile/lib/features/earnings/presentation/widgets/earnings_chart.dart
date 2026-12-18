@@ -27,7 +27,7 @@ class EarningsChart extends StatelessWidget {
                   Container(
                     height: 110 * (day.amount / (max == 0 ? 1 : max)),
                     decoration: BoxDecoration(
-                      gradient: AppColors.brandGradient,
+                      color: AppColors.primary,
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
@@ -35,7 +35,7 @@ class EarningsChart extends StatelessWidget {
                   Text(
                     day.day,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: context.colors.onSurfaceVariant,
                     ),

@@ -19,7 +19,7 @@ import '../../core/widgets/feedback/app_snackbar.dart';
 String _money(String currency, num amount) =>
     '$currency ${NumberFormat('#,##0').format(amount)}';
 
-/// A random key so a retried top-up request is not charged twice.
+/// A random key so a retried top-up or withdrawal is not processed twice.
 String newIdempotencyKey() {
   final random = Random.secure();
   return List<String>.generate(
@@ -34,12 +34,23 @@ class WalletSnapshot {
     required this.balance,
     required this.isFrozen,
     required this.transactions,
+    this.withdrawable = 0,
+    this.withdrawalInProgress = false,
+    this.canWithdraw = false,
   });
 
   final String currency;
   final num balance;
   final bool isFrozen;
   final List<WalletEntry> transactions;
+
+  /// What can be withdrawn now: the balance less payouts already queued.
+  final num withdrawable;
+  final bool withdrawalInProgress;
+
+  /// False for fleet drivers (the fleet owner withdraws) and suspended or
+  /// frozen accounts.
+  final bool canWithdraw;
 }
 
 class WalletEntry {
@@ -77,6 +88,9 @@ final walletProvider = FutureProvider.autoDispose<WalletSnapshot>((ref) async {
     currency: currency,
     balance: (row['balance'] as num?) ?? 0,
     isFrozen: row['is_frozen'] == true,
+    withdrawable: (row['withdrawable'] as num?) ?? 0,
+    withdrawalInProgress: row['withdrawal_in_progress'] == true,
+    canWithdraw: row['can_withdraw'] == true,
     transactions: [
       for (final item in rows)
         WalletEntry(
@@ -89,14 +103,86 @@ final walletProvider = FutureProvider.autoDispose<WalletSnapshot>((ref) async {
   );
 });
 
-/// Pushed route: the driver's wallet. Commission on cash fares is taken from
-/// it, so a driver who collects cash keeps it topped up through mobile money.
-class WalletScreen extends ConsumerWidget {
-  const WalletScreen({super.key});
+/// Pushed route: the driver's wallet. Trip earnings paid electronically land
+/// here and can be withdrawn to mobile money; commission on cash fares is
+/// taken from it, so a driver who collects cash keeps it topped up.
+class WalletScreen extends ConsumerStatefulWidget {
+  const WalletScreen({super.key, this.openWithdraw = false});
+
+  /// Opens the withdraw sheet once the wallet has loaded (from Cash out).
+  final bool openWithdraw;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WalletScreen> createState() => _WalletScreenState();
+}
+
+class _WalletScreenState extends ConsumerState<WalletScreen> {
+  bool _autoOpened = false;
+
+  Future<void> _topUp(WalletSnapshot data) async {
+    final done = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => TopUpSheet(currency: data.currency),
+    );
+    if (done == true) ref.invalidate(walletProvider);
+  }
+
+  Future<void> _withdraw(WalletSnapshot data) async {
+    if (!data.canWithdraw) {
+      AppSnackbar.showInfo(
+        context,
+        data.isFrozen
+            ? tr(
+                'This wallet is frozen. Contact support.',
+                'Pochi hii imesimamishwa. Wasiliana na msaada.',
+              )
+            : tr(
+                'Your fleet owner withdraws earnings for fleet trips.',
+                'Mmiliki wa kampuni yako ndiye hutoa mapato ya safari za kampuni.',
+              ),
+      );
+      return;
+    }
+    if (data.withdrawalInProgress) {
+      AppSnackbar.showInfo(
+        context,
+        tr(
+          'A withdrawal is already on its way.',
+          'Kuna pesa unazotoa ambazo bado ziko njiani.',
+        ),
+      );
+      return;
+    }
+    if (data.withdrawable < 1000) {
+      AppSnackbar.showInfo(
+        context,
+        tr(
+          'You need at least ${_money(data.currency, 1000)} to withdraw.',
+          'Unahitaji angalau ${_money(data.currency, 1000)} kutoa pesa.',
+        ),
+      );
+      return;
+    }
+    final done = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) =>
+          WithdrawSheet(currency: data.currency, available: data.withdrawable),
+    );
+    if (done == true) ref.invalidate(walletProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final wallet = ref.watch(walletProvider);
+    final loaded = wallet.asData?.value;
+    if (widget.openWithdraw && !_autoOpened && loaded != null) {
+      _autoOpened = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _withdraw(loaded);
+      });
+    }
     return Scaffold(
       appBar: AppBar(title: Text(tr('Wallet', 'Pochi'))),
       body: wallet.when(
@@ -143,21 +229,42 @@ class WalletScreen extends ConsumerWidget {
                         color: data.balance < 0 ? context.colors.error : null,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      data.balance < 0
-                          ? tr(
-                              'You owe commission on cash trips. Top up to clear it.',
-                              'Unadaiwa kamisheni ya safari za pesa taslimu. Ongeza salio kulipa.',
-                            )
-                          : tr(
-                              'Commission on trips paid in cash is taken from this balance.',
-                              'Kamisheni ya safari zilizolipwa kwa pesa taslimu hukatwa kutoka salio hili.',
-                            ),
-                      style: TextStyles.body.copyWith(
-                        color: context.colors.onSurfaceVariant,
+                    if (data.balance < 0) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        tr(
+                          'You owe commission on cash trips. Top up to clear it.',
+                          'Unadaiwa kamisheni ya safari za pesa taslimu. Ongeza salio kulipa.',
+                        ),
+                        style: TextStyles.body.copyWith(
+                          color: context.colors.onSurfaceVariant,
+                        ),
                       ),
-                    ),
+                    ] else if (data.canWithdraw &&
+                        data.withdrawable != data.balance) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        tr(
+                          'Available to withdraw: ${_money(data.currency, data.withdrawable)}',
+                          'Unaweza kutoa: ${_money(data.currency, data.withdrawable)}',
+                        ),
+                        style: TextStyles.body.copyWith(
+                          color: context.colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    if (data.withdrawalInProgress) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        tr(
+                          'A withdrawal is on its way to your phone.',
+                          'Pesa unazotoa ziko njiani kwenda kwenye simu yako.',
+                        ),
+                        style: TextStyles.body.copyWith(
+                          color: context.colors.primary,
+                        ),
+                      ),
+                    ],
                     if (data.isFrozen) ...[
                       const SizedBox(height: 6),
                       Text(
@@ -174,20 +281,27 @@ class WalletScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppSizes.md),
-              PrimaryButton(
-                label: tr(
-                  'Top up with mobile money',
-                  'Ongeza salio kwa pesa ya simu',
-                ),
-                icon: Icons.add_card_rounded,
-                onPressed: () async {
-                  final done = await showModalBottomSheet<bool>(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) => TopUpSheet(currency: data.currency),
-                  );
-                  if (done == true) ref.invalidate(walletProvider);
-                },
+              Row(
+                children: [
+                  Expanded(
+                    child: PrimaryButton(
+                      label: tr('Deposit', 'Weka pesa'),
+                      icon: Icons.south_west_rounded,
+                      onPressed: () => _topUp(data),
+                    ),
+                  ),
+                  const SizedBox(width: AppSizes.sm),
+                  Expanded(
+                    child: SizedBox(
+                      height: 52,
+                      child: OutlinedButton.icon(
+                        onPressed: data.isFrozen ? null : () => _withdraw(data),
+                        icon: const Icon(Icons.north_east_rounded),
+                        label: Text(tr('Withdraw', 'Toa pesa')),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: AppSizes.lg),
               Text(
@@ -239,10 +353,12 @@ class WalletScreen extends ConsumerWidget {
   }
 
   static String _label(String type) => switch (type) {
-    'topup' => tr('Top-up', 'Kuongeza salio'),
+    'topup' => tr('Deposit', 'Kuweka pesa'),
     'commission_deduction' => tr('Commission', 'Kamisheni'),
     'driver_earning' => tr('Trip earning', 'Mapato ya safari'),
-    'payout' => tr('Payout', 'Malipo kwako'),
+    'payout' => tr('Withdrawal', 'Kutoa pesa'),
+    'adjustment' => tr('Adjustment', 'Marekebisho'),
+    'withholding_tax' => tr('Withholding tax', 'Kodi ya zuio'),
     _ => type.replaceAll('_', ' '),
   };
 }
@@ -398,7 +514,7 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            tr('Top up wallet', 'Ongeza salio la pochi'),
+            tr('Deposit to wallet', 'Weka pesa kwenye pochi'),
             style: TextStyles.title,
           ),
           const SizedBox(height: AppSizes.md),
@@ -430,7 +546,240 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
           ],
           const SizedBox(height: AppSizes.md),
           PrimaryButton(
-            label: tr('Top up', 'Ongeza salio'),
+            label: tr('Deposit', 'Weka pesa'),
+            isLoading: _busy,
+            onPressed: _busy ? null : _submit,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Amount + mobile-money number; the money is sent from the wallet and the
+/// sheet polls until the provider confirms (or returns) it.
+class WithdrawSheet extends ConsumerStatefulWidget {
+  const WithdrawSheet({
+    super.key,
+    required this.currency,
+    required this.available,
+    this.fleetId,
+  });
+
+  final String currency;
+  final num available;
+  final String? fleetId;
+
+  @override
+  ConsumerState<WithdrawSheet> createState() => _WithdrawSheetState();
+}
+
+class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
+  static const _minimum = 1000;
+  static const _maximum = 5000000;
+
+  final _amount = TextEditingController();
+  final _phone = TextEditingController();
+  final _key = newIdempotencyKey();
+  bool _busy = false;
+  String? _status;
+
+  int get _max => min(widget.available.floor(), _maximum);
+
+  @override
+  void initState() {
+    super.initState();
+    final phone = ref.read(supabaseProvider).auth.currentUser?.phone;
+    if (phone != null && phone.isNotEmpty) _phone.text = phone;
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final amount = int.tryParse(_amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    final phone = _phone.text.replaceAll(RegExp(r'[\s-]'), '');
+    if (amount == null || amount < _minimum) {
+      AppSnackbar.showError(
+        context,
+        tr('Enter at least 1,000.', 'Weka angalau 1,000.'),
+      );
+      return;
+    }
+    if (amount > _max) {
+      AppSnackbar.showError(
+        context,
+        tr(
+          'You can withdraw up to ${_money(widget.currency, _max)}.',
+          'Unaweza kutoa hadi ${_money(widget.currency, _max)}.',
+        ),
+      );
+      return;
+    }
+    if (!RegExp(r'^\+?[0-9]{9,15}$').hasMatch(phone)) {
+      AppSnackbar.showError(
+        context,
+        tr(
+          'Enter your mobile money number.',
+          'Weka namba yako ya pesa ya simu.',
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _status = tr('Sending…', 'Inatuma…');
+    });
+    final client = ref.read(supabaseProvider);
+    try {
+      final response = await client.functions.invoke(
+        'wallet-withdraw-initiate',
+        headers: {'X-Idempotency-Key': _key},
+        body: {
+          'amount': amount,
+          'phone': phone,
+          if (widget.fleetId != null) 'fleet_id': widget.fleetId,
+        },
+      );
+      final data =
+          (response.data is Map ? response.data['data'] : null) as Map?;
+      final id = data?['withdrawal_id'] as String?;
+      if (id == null) throw StateError('The withdrawal could not be started.');
+      var status = '${data?['status'] ?? 'pending'}';
+      if (status == 'pending' || status == 'processing') {
+        setState(
+          () => _status = tr(
+            'Sending ${_money(widget.currency, amount)} to $phone…',
+            'Inatuma ${_money(widget.currency, amount)} kwenda $phone…',
+          ),
+        );
+        status = await _waitFor(client, id);
+      }
+      if (!mounted) return;
+      if (status == 'succeeded') {
+        AppSnackbar.showSuccess(
+          context,
+          tr(
+            '${_money(widget.currency, amount)} sent to $phone.',
+            '${_money(widget.currency, amount)} imetumwa kwenda $phone.',
+          ),
+        );
+        Navigator.of(context).pop(true);
+      } else if (status == 'pending' || status == 'processing') {
+        AppSnackbar.showInfo(
+          context,
+          tr(
+            'Your withdrawal is on its way. It can take a few minutes.',
+            'Pesa zako ziko njiani. Inaweza kuchukua dakika chache.',
+          ),
+        );
+        Navigator.of(context).pop(true);
+      } else {
+        // Failed or cancelled: the server has already returned the money.
+        ref.invalidate(walletProvider);
+        setState(() {
+          _busy = false;
+          _status = tr(
+            'The withdrawal did not go through. The money is back in your wallet.',
+            'Kutoa pesa hakukufanikiwa. Pesa zimerudi kwenye pochi yako.',
+          );
+        });
+      }
+    } catch (error, stack) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _status = null;
+      });
+      AppSnackbar.showError(
+        context,
+        ErrorHandler.map(error, stackTrace: stack).message,
+      );
+    }
+  }
+
+  /// Polls for up to a minute; slow transfers finish in the background.
+  Future<String> _waitFor(SupabaseClient client, String id) async {
+    for (var i = 0; i < 12; i++) {
+      await Future<void>.delayed(const Duration(seconds: 5));
+      if (!mounted) return 'processing';
+      try {
+        final response = await client.functions.invoke(
+          'wallet-withdraw-status',
+          body: {'withdrawal_id': id},
+        );
+        final data =
+            (response.data is Map ? response.data['data'] : null) as Map?;
+        final status = '${data?['status'] ?? 'processing'}';
+        if (status != 'pending' && status != 'processing') return status;
+      } catch (_) {
+        // Keep waiting: the transfer carries on regardless.
+      }
+    }
+    return 'processing';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSizes.lg,
+        AppSizes.lg,
+        AppSizes.lg,
+        MediaQuery.of(context).viewInsets.bottom + AppSizes.lg,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(tr('Withdraw', 'Toa pesa'), style: TextStyles.title),
+          const SizedBox(height: 4),
+          Text(
+            tr(
+              'Available: ${_money(widget.currency, widget.available)}',
+              'Unaweza kutoa: ${_money(widget.currency, widget.available)}',
+            ),
+            style: TextStyles.body.copyWith(
+              color: context.colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSizes.md),
+          TextField(
+            controller: _amount,
+            enabled: !_busy,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: tr(
+                'Amount (${widget.currency})',
+                'Kiasi (${widget.currency})',
+              ),
+              suffixIcon: TextButton(
+                onPressed: _busy ? null : () => _amount.text = '$_max',
+                child: Text(tr('All', 'Zote')),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSizes.sm),
+          TextField(
+            controller: _phone,
+            enabled: !_busy,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: tr('Mobile money number', 'Namba ya pesa ya simu'),
+              hintText: '255712345678',
+            ),
+          ),
+          if (_status != null) ...[
+            const SizedBox(height: AppSizes.md),
+            Text(_status!, style: TextStyles.body),
+          ],
+          const SizedBox(height: AppSizes.md),
+          PrimaryButton(
+            label: tr('Withdraw', 'Toa pesa'),
             isLoading: _busy,
             onPressed: _busy ? null : _submit,
           ),

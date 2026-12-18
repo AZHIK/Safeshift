@@ -66,7 +66,7 @@ class _Pill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: tint.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         label,
@@ -433,16 +433,6 @@ class _NotificationPreferencesScreenState
                   client: ref.watch(supabaseProvider),
                   onOpenTicket: (id) => context.push('/support/$id'),
                 ),
-                Text(
-                  tr(
-                    'Choose how SafeShift contacts you. Job and safety alerts are strongly recommended.',
-                    'Chagua jinsi SafeShift inavyowasiliana nawe. Tahadhari za kazi na usalama zinapendekezwa sana.',
-                  ),
-                  style: TextStyles.body.copyWith(
-                    color: context.colors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSizes.md),
                 for (final category in _categories) ...[
                   _SectionCard(
                     child: Column(
@@ -1261,7 +1251,7 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
                                   message['sender_profile_id'] == _userId(ref)
                                   ? context.colors.primaryContainer
                                   : context.colors.surface,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: context.colors.outlineVariant,
                               ),
@@ -1600,7 +1590,7 @@ class _SupportDetailScreenState extends ConsumerState<SupportDetailScreen> {
                             color: message['sender_profile_id'] == _userId(ref)
                                 ? context.colors.primaryContainer
                                 : context.colors.surface,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: context.colors.outlineVariant,
                             ),

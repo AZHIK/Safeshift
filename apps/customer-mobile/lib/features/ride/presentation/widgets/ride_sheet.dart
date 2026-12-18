@@ -41,6 +41,26 @@ String _formatTzs(int? amount) {
 }
 
 /// The morphing bottom sheet content. One widget, all stages.
+/// Height of the idle sheet's visible content: handle area (10 + 5 + 12),
+/// the greeting (headline + subtitle, one line each), a 12 gap, the route
+/// card (2 x [_kInputRowHeight] + divider + padding + border) and a 12 gap
+/// below it. The ride screen opens the sheet at exactly this height so only
+/// the greeting and the pickup/destination fields show over the map.
+/// [textScaler] keeps it exact when the user enlarges system text.
+double idleSheetContentHeight(TextScaler textScaler) {
+  double line(TextStyle style) =>
+      textScaler.scale(style.fontSize!) * (style.height ?? 1.2);
+  return 27 +
+      line(TextStyles.headline) +
+      2 +
+      line(TextStyles.body) +
+      12 +
+      (2 * _kInputRowHeight + 1 + 8 + 2) +
+      12;
+}
+
+const double _kInputRowHeight = 52;
+
 class RideSheetBody extends ConsumerWidget {
   const RideSheetBody({super.key, required this.scrollController});
 
@@ -69,7 +89,7 @@ class RideSheetBody extends ConsumerWidget {
             height: 5,
             decoration: BoxDecoration(
               color: context.colors.outlineVariant,
-              borderRadius: BorderRadius.circular(99),
+              borderRadius: BorderRadius.circular(8),
             ),
           ),
         ),
@@ -108,15 +128,22 @@ class _IdleSearch extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(tr('Karibu back', 'Karibu tena'), style: TextStyles.headline),
-        const SizedBox(height: 4),
         Text(
-          tr('Your next move, made easy.', 'Safari yako ijayo, kwa urahisi.'),
+          tr('Welcome back', 'Karibu tena'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyles.headline,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          tr('What are we moving today?', 'Tunahamisha nini leo?'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyles.body.copyWith(
             color: context.colors.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         _RouteInputs(
           onPickup: () => showAddressSuggestionSheet(
             context: context,
@@ -131,42 +158,23 @@ class _IdleSearch extends ConsumerWidget {
             onSelected: notifier.setDestination,
           ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          tr('Saved places', 'Maeneo yaliyohifadhiwa'),
-          style: TextStyles.caption.copyWith(
-            color: context.colors.onSurfaceVariant,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
-          ),
-        ),
-        const SizedBox(height: 8),
-        savedPlacesAsync.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-          ),
-          error: (_, _) => Text(
-            tr(
-              'Could not load saved places.',
-              'Imeshindikana kupakia maeneo yaliyohifadhiwa.',
-            ),
-            style: TextStyles.caption.copyWith(
-              color: context.colors.onSurfaceVariant,
-            ),
-          ),
+        // Saved places only appear when the customer has some; no empty
+        // or loading placeholders on the first screen.
+        savedPlacesAsync.maybeWhen(
+          orElse: () => const SizedBox.shrink(),
           data: (places) => places.isEmpty
-              ? Text(
-                  tr(
-                    'Save addresses in your profile to use them here.',
-                    'Hifadhi anwani kwenye wasifu wako ili uzitumie hapa.',
-                  ),
-                  style: TextStyles.caption.copyWith(
-                    color: context.colors.onSurfaceVariant,
-                  ),
-                )
+              ? const SizedBox.shrink()
               : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    const SizedBox(height: 20),
+                    Text(
+                      tr('Saved places', 'Maeneo yaliyohifadhiwa'),
+                      style: TextStyles.overline.copyWith(
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
                     for (final place in places.take(5)) ...[
                       _SavedPlaceTile(
                         icon: _savedPlaceIcon(place),
@@ -178,7 +186,6 @@ class _IdleSearch extends ConsumerWidget {
                             : place.name,
                         onTap: () => notifier.setDestination(place),
                       ),
-                      const SizedBox(height: 8),
                     ],
                   ],
                 ),
@@ -237,6 +244,28 @@ class _RouteAndVehicles extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                tr('New booking', 'Oda mpya'),
+                style: TextStyles.headline,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: ride.isSubmitting
+                  ? null
+                  : () async {
+                      if (await confirmDiscardDraft(context, ride)) {
+                        notifier.discardDraft();
+                      }
+                    },
+              icon: const Icon(Icons.close_rounded, size: 20),
+              label: Text(tr('Cancel', 'Ghairi')),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         _RouteInputs(
           onPickup: () => showAddressSuggestionSheet(
             context: context,
@@ -258,16 +287,6 @@ class _RouteAndVehicles extends ConsumerWidget {
         Text(
           tr('What are you moving?', 'Unahamisha nini?'),
           style: TextStyles.title.copyWith(fontSize: 15),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          tr(
-            'Cargo type + parcel details help us size the vehicle.',
-            'Aina ya mzigo + maelezo yake hutusaidia kuchagua ukubwa wa gari.',
-          ),
-          style: TextStyles.caption.copyWith(
-            color: context.colors.onSurfaceVariant,
-          ),
         ),
         const SizedBox(height: 10),
         cargoAsync.when(
@@ -323,35 +342,11 @@ class _RouteAndVehicles extends ConsumerWidget {
                 ),
         ),
         const SizedBox(height: 10),
-        _ParcelCard(onTap: () => showParcelDialog(context, ref)),
-        const SizedBox(height: 10),
-        const _RecipientCard(),
+        _MoveDetailsCard(onParcel: () => showParcelDialog(context, ref)),
         const SizedBox(height: 16),
-        if (!ride.hasRequiredParcelDetails) ...[
-          InfoCard(
-            child: Row(
-              children: [
-                Icon(
-                  Icons.inventory_2_outlined,
-                  color: context.colors.onSurfaceVariant,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    tr(
-                      'Describe your parcel (value + at least one photo) to see vehicles and a price.',
-                      'Eleza mzigo wako (thamani + angalau picha moja) kuona magari na bei.',
-                    ),
-                    style: TextStyles.caption.copyWith(
-                      color: context.colors.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ] else ...[
+        // Vehicles and price appear once the parcel is described; the
+        // parcel row above already says what is missing.
+        if (ride.hasRequiredParcelDetails) ...[
           Row(
             children: [
               Text(
@@ -361,16 +356,6 @@ class _RouteAndVehicles extends ConsumerWidget {
               const Spacer(),
               _SchedulePill(),
             ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            tr(
-              'Sized from your route + parcel above.',
-              'Imekadiriwa kutokana na njia yako + mzigo hapo juu.',
-            ),
-            style: TextStyles.caption.copyWith(
-              color: context.colors.onSurfaceVariant,
-            ),
           ),
           const SizedBox(height: 10),
           vehiclesAsync.when(
@@ -450,7 +435,7 @@ class _RouteAndVehicles extends ConsumerWidget {
                       ),
                       decoration: BoxDecoration(
                         color: AppColors.lime.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         tr(
@@ -458,8 +443,8 @@ class _RouteAndVehicles extends ConsumerWidget {
                           'km ${ride.distanceKm.toStringAsFixed(1)} · dakika ${ride.durationMin}',
                         ),
                         style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -468,7 +453,7 @@ class _RouteAndVehicles extends ConsumerWidget {
                       _formatTzs(total),
                       style: const TextStyle(
                         fontSize: 19,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: -0.5,
                       ),
                     ),
@@ -609,18 +594,6 @@ class _RouteAndVehicles extends ConsumerWidget {
                           .confirmAndFindDriver())
               : null,
         ),
-        const SizedBox(height: 4),
-        Center(
-          child: Text(
-            tr(
-              'Final price may adjust if cargo changes',
-              'Bei ya mwisho inaweza kubadilika mzigo ukibadilika',
-            ),
-            style: TextStyles.caption.copyWith(
-              color: context.colors.onSurfaceVariant,
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -638,7 +611,7 @@ class _PaymentTile extends ConsumerWidget {
     final tint = method.iconColor(Theme.of(context).brightness);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(8),
       child: InfoCard(
         child: Row(
           children: [
@@ -647,7 +620,7 @@ class _PaymentTile extends ConsumerWidget {
               height: 46,
               decoration: BoxDecoration(
                 color: tint.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(method.icon, color: tint),
             ),
@@ -659,7 +632,7 @@ class _PaymentTile extends ConsumerWidget {
                   Text(
                     tr('Payment after delivery', 'Malipo baada ya kufikishwa'),
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       color: context.colors.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
                     ),
@@ -671,7 +644,7 @@ class _PaymentTile extends ConsumerWidget {
                         child: Text(
                           method.name,
                           style: const TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             fontSize: 13,
                           ),
                         ),
@@ -683,7 +656,7 @@ class _PaymentTile extends ConsumerWidget {
                         ),
                         decoration: BoxDecoration(
                           color: Theme.of(context).scaffoldBackgroundColor,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           tr('Change', 'Badilisha'),
@@ -727,11 +700,10 @@ class _RouteInputs extends ConsumerWidget {
     return Container(
       decoration: BoxDecoration(
         color: context.colors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: context.colors.outlineVariant),
-        boxShadow: AppColors.cardShadow,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: context.colors.outline),
       ),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Row(
         children: [
           const SizedBox(width: 6),
@@ -739,17 +711,17 @@ class _RouteInputs extends ConsumerWidget {
             children: [
               Icon(
                 Icons.trip_origin_rounded,
-                color: context.colors.secondary,
-                size: 26,
+                color: context.colors.primary,
+                size: 18,
               ),
               const SizedBox(
                 height: 30,
-                child: VerticalDivider(width: 2, thickness: 2),
+                child: VerticalDivider(width: 2, thickness: 1.5),
               ),
               Icon(
                 Icons.location_on_rounded,
-                color: context.colors.error,
-                size: 26,
+                color: context.colors.onSurface,
+                size: 20,
               ),
             ],
           ),
@@ -761,12 +733,20 @@ class _RouteInputs extends ConsumerWidget {
                   hint: tr('Pickup location', 'Mahali pa kuchukua'),
                   value: ride.pickup?.name,
                   onTap: onPickup,
+                  clearLabel: tr('Clear pickup', 'Futa mahali pa kuchukua'),
+                  onClear: ride.pickup == null
+                      ? null
+                      : ref.read(rideProvider.notifier).clearPickup,
                 ),
-                const Divider(height: 12),
+                const Divider(height: 1),
                 _InputRow(
                   hint: tr('Where to?', 'Unaenda wapi?'),
                   value: ride.destination?.name,
                   onTap: onDestination,
+                  clearLabel: tr('Clear destination', 'Futa unakoenda'),
+                  onClear: ride.destination == null
+                      ? null
+                      : ref.read(rideProvider.notifier).clearDestination,
                 ),
               ],
             ),
@@ -787,16 +767,28 @@ class _RouteInputs extends ConsumerWidget {
 }
 
 class _InputRow extends StatelessWidget {
-  const _InputRow({required this.hint, this.value, required this.onTap});
+  const _InputRow({
+    required this.hint,
+    this.value,
+    required this.onTap,
+    this.onClear,
+    this.clearLabel,
+  });
   final String hint;
   final String? value;
   final VoidCallback onTap;
+
+  /// Shown as an × in place of the search icon once the field is filled.
+  final VoidCallback? onClear;
+  final String? clearLabel;
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
-    borderRadius: BorderRadius.circular(12),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
+    borderRadius: BorderRadius.circular(8),
+    child: Container(
+      // Fixed height keeps [idleSheetContentHeight] exact.
+      height: _kInputRowHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
         children: [
           Expanded(
@@ -805,23 +797,71 @@ class _InputRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: value == null ? FontWeight.w400 : FontWeight.w700,
+                fontSize: 15,
+                fontWeight: value == null ? FontWeight.w400 : FontWeight.w600,
                 color: value == null
                     ? context.colors.onSurfaceVariant
                     : context.colors.onSurface,
               ),
             ),
           ),
-          Icon(
-            Icons.search_rounded,
-            size: 20,
-            color: context.colors.onSurfaceVariant,
-          ),
+          if (value != null && onClear != null)
+            IconButton(
+              onPressed: onClear,
+              tooltip: clearLabel,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.close_rounded,
+                size: 20,
+                color: context.colors.onSurfaceVariant,
+              ),
+            )
+          else
+            Icon(
+              Icons.search_rounded,
+              size: 20,
+              color: context.colors.onSurfaceVariant,
+            ),
         ],
       ),
     ),
   );
+}
+
+/// Asks before throwing away a request that has details beyond the two
+/// addresses; returns true when the draft should be discarded.
+Future<bool> confirmDiscardDraft(BuildContext context, RideState ride) async {
+  final hasDetails =
+      ride.vehicleClass != null &&
+          (ride.parcelDescription?.isNotEmpty == true ||
+              ride.parcelValueTzs != null ||
+              ride.parcelPhotoPaths.isNotEmpty) ||
+      ride.stops.isNotEmpty ||
+      ride.scheduledAt != null;
+  if (!hasDetails) return true;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(tr('Cancel this booking?', 'Ghairi oda hii?')),
+      content: Text(
+        tr(
+          'The addresses and details you entered will be cleared.',
+          'Anwani na maelezo uliyoweka yatafutwa.',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(tr('Keep editing', 'Endelea')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(tr('Cancel booking', 'Ghairi')),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
 }
 
 class _SavedPlaceTile extends StatelessWidget {
@@ -837,62 +877,51 @@ class _SavedPlaceTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: context.colors.surface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(18),
-      side: BorderSide(color: context.colors.outlineVariant),
-    ),
-    elevation: 2,
-    shadowColor: const Color(0x144E5E73),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: Theme.of(context).scaffoldBackgroundColor,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(icon, size: 26, color: context.colors.primary),
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(8),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: context.colors.surfaceContainer,
+              borderRadius: BorderRadius.circular(8),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: context.colors.onSurface,
-                    ),
+            child: Icon(icon, size: 20, color: context.colors.onSurface),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyles.title.copyWith(
+                    color: context.colors.onSurface,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.colors.onSurfaceVariant,
-                    ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyles.caption.copyWith(
+                    color: context.colors.onSurfaceVariant,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: context.colors.onSurfaceVariant,
-            ),
-          ],
-        ),
+          ),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: context.colors.onSurfaceVariant,
+          ),
+        ],
       ),
     ),
   );
@@ -927,20 +956,19 @@ class _VehicleTile extends StatelessWidget {
         opacity: (availability?.isNone ?? false) && !selected ? 0.55 : 1,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(8),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
             decoration: BoxDecoration(
               color: selected
-                  ? AppColors.primary.withValues(alpha: 0.08)
+                  ? colors.primaryContainer.withValues(alpha: 0.5)
                   : colors.surface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: selected ? AppColors.primary : colors.outlineVariant,
-                width: selected ? 2 : 1,
+                color: selected ? colors.primary : colors.outlineVariant,
+                width: selected ? 1.5 : 1,
               ),
-              boxShadow: selected ? null : AppColors.cardShadow,
             ),
             child: Row(
               children: [
@@ -961,7 +989,7 @@ class _VehicleTile extends StatelessWidget {
                       Text(
                         vehicle.name,
                         style: TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           fontSize: 15,
                           color: colors.onSurface,
                         ),
@@ -993,7 +1021,7 @@ class _VehicleTile extends StatelessWidget {
                     Text(
                       _formatTzs(price),
                       style: TextStyle(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         fontSize: 15,
                         color: colors.onSurface,
                       ),
@@ -1062,7 +1090,7 @@ class _AvailabilityLine extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: color,
               ),
@@ -1074,111 +1102,131 @@ class _AvailabilityLine extends StatelessWidget {
   }
 }
 
-/// Parcel summary card — opens the dialog, never a new screen.
-class _ParcelCard extends ConsumerWidget {
-  const _ParcelCard({required this.onTap});
-  final VoidCallback onTap;
+/// Parcel + recipient in one flat card with two rows. Each row opens a
+/// dialog, never a new screen.
+class _MoveDetailsCard extends ConsumerWidget {
+  const _MoveDetailsCard({required this.onParcel});
+  final VoidCallback onParcel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ride = ref.watch(rideProvider);
-    final done = ride.hasParcelDetails;
-    final subtitle = done
-        ? [
-            if ((ride.parcelDescription ?? '').trim().isNotEmpty)
-              ride.parcelDescription!.trim().length > 42
-                  ? '${ride.parcelDescription!.trim().substring(0, 42)}…'
-                  : ride.parcelDescription!.trim(),
-            if (ride.parcelWeightKg != null)
-              '${ride.parcelWeightKg!.toStringAsFixed(ride.parcelWeightKg! % 1 == 0 ? 0 : 1)} kg',
-            if (ride.parcelValueTzs != null)
-              'TZS ${_tzs.format(ride.parcelValueTzs!)}',
-            if (ride.parcelPhotoPaths.isNotEmpty)
-              '${ride.parcelPhotoPaths.length} photo${ride.parcelPhotoPaths.length > 1 ? 's' : ''}',
-          ].join(' · ')
-        : tr(
-            'Photos, weight & approx. value — helps driver prepare',
-            'Picha, uzito na thamani ya takriban — humsaidia dereva kujiandaa',
-          );
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: InfoCard(
-        selected: done,
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                gradient: done ? AppColors.brandGradient : null,
-                color: done ? null : Theme.of(context).scaffoldBackgroundColor,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                done ? Icons.check_rounded : Icons.inventory_2_outlined,
-                color: done ? Colors.white : context.colors.primary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          tr('Describe your parcel', 'Eleza mzigo wako'),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      if (done)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.colors.secondaryContainer,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            'ADDED',
-                            style: TextStyle(
-                              fontSize: 8,
-                              fontWeight: FontWeight.w800,
-                              color: context.colors.onSecondaryContainer,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyles.caption.copyWith(
-                      color: context.colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: context.colors.onSurfaceVariant,
-            ),
-          ],
+    final parcelDone = ride.hasRequiredParcelDetails;
+    final parcelSummary = [
+      if ((ride.parcelDescription ?? '').trim().isNotEmpty)
+        ride.parcelDescription!.trim(),
+      if (ride.parcelWeightKg != null)
+        '${ride.parcelWeightKg!.toStringAsFixed(ride.parcelWeightKg! % 1 == 0 ? 0 : 1)} kg',
+      if (ride.parcelValueTzs != null)
+        'TZS ${_tzs.format(ride.parcelValueTzs!)}',
+      if (ride.parcelPhotoPaths.isNotEmpty)
+        tr(
+          '${ride.parcelPhotoPaths.length} photo${ride.parcelPhotoPaths.length > 1 ? 's' : ''}',
+          'picha ${ride.parcelPhotoPaths.length}',
         ),
+    ].join(' · ');
+    final hasRecipient = ride.hasRecipient;
+    return Container(
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: context.colors.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          _DetailRow(
+            icon: Icons.inventory_2_outlined,
+            done: parcelDone,
+            title: tr('Describe your parcel', 'Eleza mzigo wako'),
+            subtitle: parcelDone && parcelSummary.isNotEmpty
+                ? parcelSummary
+                : tr('Add value and a photo', 'Weka thamani na picha'),
+            onTap: onParcel,
+          ),
+          Divider(height: 1, indent: 64, color: context.colors.outlineVariant),
+          _DetailRow(
+            icon: Icons.person_outline_rounded,
+            done: hasRecipient,
+            title: tr('Who receives it?', 'Nani atapokea?'),
+            subtitle: hasRecipient
+                ? '${ride.recipientName} · ${ride.recipientPhone}'
+                : tr('You', 'Wewe'),
+            onTap: () => _editRecipient(context, ref),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({
+    required this.icon,
+    required this.done,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+  final IconData icon;
+  final bool done;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(8),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: done
+                  ? context.colors.primaryContainer
+                  : context.colors.surfaceContainer,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              done ? Icons.check_rounded : icon,
+              size: 20,
+              color: done ? context.colors.primary : context.colors.onSurface,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyles.title.copyWith(
+                    color: context.colors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyles.caption.copyWith(
+                    color: context.colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: context.colors.onSurfaceVariant,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _SchedulePill extends ConsumerWidget {
@@ -1191,14 +1239,14 @@ class _SchedulePill extends ConsumerWidget {
         : context.colors.onSurfaceVariant;
     return InkWell(
       onTap: () => pick(context, ref),
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: ride.isScheduled
               ? context.colors.primary
               : context.colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1378,9 +1426,8 @@ class _SearchingViewState extends ConsumerState<_SearchingView>
                   width: 72,
                   height: 72,
                   decoration: const BoxDecoration(
-                    gradient: AppColors.brandGradient,
+                    color: AppColors.primary,
                     shape: BoxShape.circle,
-                    boxShadow: AppColors.glowShadow,
                   ),
                   child: const Icon(
                     Icons.local_shipping_rounded,
@@ -1397,24 +1444,21 @@ class _SearchingViewState extends ConsumerState<_SearchingView>
           scheduledLater
               ? tr('Move scheduled', 'Safari imepangwa')
               : tr('Finding nearby drivers…', 'Inatafuta madereva wa karibu…'),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 4),
-        Text(
-          scheduledLater
-              ? tr(
-                  'We will start searching 45 minutes before pickup',
-                  'Tutaanza kutafuta dakika 45 kabla ya kuchukua',
-                )
-              : tr(
-                  'Looking for verified vehicles near your pickup',
-                  'Inatafuta magari yaliyothibitishwa karibu na mahali pa kuchukua',
-                ),
-          textAlign: TextAlign.center,
-          style: TextStyles.body.copyWith(
-            color: context.colors.onSurfaceVariant,
+        if (scheduledLater) ...[
+          const SizedBox(height: 4),
+          Text(
+            tr(
+              'We will find a driver 45 minutes before pickup',
+              'Tutatafuta dereva dakika 45 kabla ya kuchukua',
+            ),
+            textAlign: TextAlign.center,
+            style: TextStyles.body.copyWith(
+              color: context.colors.onSurfaceVariant,
+            ),
           ),
-        ),
+        ],
         if (ride.isUploadingPhotos) ...[
           const SizedBox(height: 10),
           const LinearProgressIndicator(minHeight: 3),
@@ -1444,7 +1488,7 @@ class _SearchingViewState extends ConsumerState<_SearchingView>
               child: Text(
                 tr('Available now', 'Inapatikana sasa'),
                 style: TextStyles.caption.copyWith(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: context.colors.onSurface,
                 ),
               ),
@@ -1473,7 +1517,7 @@ class _SearchingViewState extends ConsumerState<_SearchingView>
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(8),
             ),
           ),
           child: Text(tr('Cancel request', 'Ghairi ombi')),
@@ -1544,12 +1588,12 @@ class _AlternativeVehicleTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: InkWell(
         onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(8),
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: context.colors.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(color: context.colors.outlineVariant),
           ),
           child: Row(
@@ -1571,7 +1615,7 @@ class _AlternativeVehicleTile extends StatelessWidget {
                     Text(
                       vehicle.name,
                       style: const TextStyle(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         fontSize: 13,
                       ),
                     ),
@@ -1590,7 +1634,7 @@ class _AlternativeVehicleTile extends StatelessWidget {
               Text(
                 tr('Switch', 'Badili'),
                 style: TextStyle(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   fontSize: 12,
                   color: enabled
                       ? context.colors.primary
@@ -1718,7 +1762,7 @@ class _TrackingView extends ConsumerWidget {
                 ),
                 decoration: BoxDecoration(
                   color: context.colors.secondaryContainer,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1739,7 +1783,7 @@ class _TrackingView extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: context.colors.onSecondaryContainer,
                         ),
                       ),
@@ -1786,7 +1830,7 @@ class _TrackingView extends ConsumerWidget {
         ],
         const SizedBox(height: 10),
         ClipRRect(
-          borderRadius: BorderRadius.circular(99),
+          borderRadius: BorderRadius.circular(8),
           child: LinearProgressIndicator(
             value: _statusProgress(status),
             minHeight: 6,
@@ -1814,7 +1858,7 @@ class _TrackingView extends ConsumerWidget {
                             .map((e) => e[0])
                             .take(2)
                             .join(),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1829,7 +1873,7 @@ class _TrackingView extends ConsumerWidget {
                             driver?.name ??
                                 tr('SafeShift driver', 'Dereva wa SafeShift'),
                             style: const TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               fontSize: 13,
                             ),
                           ),
@@ -2001,7 +2045,7 @@ class _TrackingView extends ConsumerWidget {
                   ride.deliveryOtp!,
                   style: const TextStyle(
                     fontSize: 22,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 4,
                   ),
                 ),
@@ -2047,10 +2091,7 @@ class _PaymentCollectionCard extends ConsumerWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                tr(
-                  'Pay the driver the exact cash fare. The driver records payment only after receiving it.',
-                  'Mlipe dereva kiasi halisi cha pesa taslimu. Dereva atarekodi malipo baada ya kupokea pesa.',
-                ),
+                tr('Pay the driver in cash.', 'Mlipe dereva pesa taslimu.'),
                 style: TextStyles.caption.copyWith(
                   color: context.colors.onSurfaceVariant,
                 ),
@@ -2070,8 +2111,8 @@ class _PaymentCollectionCard extends ConsumerWidget {
             Expanded(
               child: Text(
                 tr(
-                  'A payment approval was sent to your phone. Approve it there; this screen updates when payment is confirmed.',
-                  'Ombi la malipo limetumwa kwenye simu yako. Lithibitishe huko; skrini hii itasasishwa malipo yakithibitishwa.',
+                  'Approve the payment on your phone.',
+                  'Thibitisha malipo kwenye simu yako.',
                 ),
                 style: TextStyles.caption.copyWith(
                   color: context.colors.onSurfaceVariant,
@@ -2110,8 +2151,8 @@ Future<void> _requestMobileMoney(BuildContext context, WidgetRef ref) async {
         children: [
           Text(
             tr(
-              'We will send the mobile-money approval prompt to this number. Check the amount on your phone before approving.',
-              'Tutatumia ombi la kuthibitisha malipo kwenye namba hii. Angalia kiasi kwenye simu yako kabla ya kuthibitisha.',
+              'We will send the payment prompt to this number.',
+              'Tutatuma ombi la malipo kwenye namba hii.',
             ),
           ),
           const SizedBox(height: 12),
@@ -2281,7 +2322,7 @@ class _PickupWaitBannerState extends State<_PickupWaitBanner> {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
@@ -2306,65 +2347,6 @@ class _PickupWaitBannerState extends State<_PickupWaitBanner> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// "Who receives it?" on the booking sheet.
-class _RecipientCard extends ConsumerWidget {
-  const _RecipientCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final ride = ref.watch(rideProvider);
-    final has = ride.hasRecipient;
-    return InkWell(
-      onTap: () => _editRecipient(context, ref),
-      borderRadius: BorderRadius.circular(18),
-      child: InfoCard(
-        selected: has,
-        child: Row(
-          children: [
-            Icon(
-              has ? Icons.person_pin_circle_rounded : Icons.person_outline,
-              color: context.colors.primary,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tr('Who receives it?', 'Nani atapokea?'),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    has
-                        ? '${ride.recipientName} · ${ride.recipientPhone}'
-                        : tr(
-                            'You. Tap if someone else will receive it.',
-                            'Wewe. Gusa kama mtu mwingine atapokea.',
-                          ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyles.caption.copyWith(
-                      color: context.colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: context.colors.onSurfaceVariant,
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -2429,7 +2411,7 @@ class _RecipientDialogState extends State<_RecipientDialog> {
         constraints: const BoxConstraints(maxWidth: 480),
         decoration: BoxDecoration(
           color: context.colors.surface,
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(8),
           boxShadow: AppColors.cardShadow,
         ),
         child: SingleChildScrollView(
@@ -2445,9 +2427,8 @@ class _RecipientDialogState extends State<_RecipientDialog> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      gradient: AppColors.brandGradient,
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: AppColors.cardShadow,
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(
                       Icons.person_pin_circle_rounded,
@@ -2462,16 +2443,6 @@ class _RecipientDialogState extends State<_RecipientDialog> {
                         Text(
                           tr('Who receives it?', 'Nani atapokea?'),
                           style: TextStyles.title,
-                        ),
-                        Text(
-                          tr(
-                            'Gets a tracking link and the delivery code by SMS',
-                            'Atapata kiungo cha kufuatilia na msimbo wa kufikisha kwa SMS',
-                          ),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: context.colors.onSurfaceVariant,
-                          ),
                         ),
                       ],
                     ),
@@ -2557,7 +2528,7 @@ class _DoneView extends ConsumerWidget {
         const SizedBox(height: 10),
         Text(
           tr('Delivered', 'Imefikishwa'),
-          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
         ),
         Text(
           '${ride.pickup?.name ?? ride.pickupAddress ?? ''} to ${ride.destination?.name ?? ride.destinationAddress ?? ''}',
@@ -2606,7 +2577,7 @@ class _StopsEditor extends ConsumerWidget {
                       '${index + 1}',
                       style: const TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -2722,17 +2693,6 @@ class _ExtrasCard extends ConsumerWidget {
                             ),
                         ],
                       ),
-                      if (ride.equipmentIds.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            tr(
-                              'Only drivers whose vehicle carries this will be offered your move.',
-                              'Ni madereva tu ambao magari yao yana vifaa hivi watakaopewa safari yako.',
-                            ),
-                            style: captionStyle,
-                          ),
-                        ),
                     ],
                   ),
             orElse: () => const SizedBox.shrink(),
@@ -2891,19 +2851,6 @@ class _QuoteExtras extends StatelessWidget {
                 ),
               ],
             ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              tr(
-                'Extras are before VAT and time or area pricing.',
-                'Huduma za ziada ni kabla ya VAT na bei za muda au eneo.',
-              ),
-              style: TextStyles.caption.copyWith(
-                fontSize: 10,
-                color: context.colors.onSurfaceVariant,
-              ),
-            ),
-          ),
         ],
       ),
     );

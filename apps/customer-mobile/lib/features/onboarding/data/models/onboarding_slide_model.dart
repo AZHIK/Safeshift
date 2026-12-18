@@ -6,40 +6,41 @@ import '../../domain/entities/onboarding_slide.dart';
 
 List<OnboardingSlide> get onboardingSlides => <OnboardingSlide>[
   OnboardingSlide(
-    title: tr('Welcome to safeshift', 'Karibu safeshift'),
+    title: tr('Move anything in Dar', 'Hamisha chochote Dar'),
     description: tr(
-      'Moving people\'s property safely — verified drivers, right from your phone.',
-      'Tunahamisha mali za watu kwa usalama — madereva waliothibitishwa, moja kwa moja kutoka kwenye simu yako.',
+      'Furniture, appliances, shop stock or a full house move. '
+          'Book a vehicle that fits, with a verified driver.',
+      'Samani, vifaa vya nyumbani, mzigo wa duka au kuhama nyumba nzima. '
+          'Agiza gari linalofaa, na dereva aliyethibitishwa.',
     ),
     lottieAsset: 'assets/lottie/truck.lottie',
     accentColor: AppColors.primary,
     badgeLabel: tr('Verified drivers', 'Madereva waliothibitishwa'),
-    badgeIcon: Icons.verified_rounded,
-    glow: const Color(0x552E9BFF),
+    badgeIcon: Icons.verified_outlined,
     artScale: 1.4,
   ),
   OnboardingSlide(
-    title: tr('Book in Seconds', 'Agiza kwa Sekunde'),
+    title: tr('Know the price first', 'Jua bei kwanza'),
     description: tr(
-      'Pickup + destination, parcel details, vehicle — one transparent TZS quote. No haggling.',
-      'Mahali pa kuchukua + unakoenda, maelezo ya mzigo, gari — bei moja wazi kwa TZS. Hakuna kujadiliana.',
+      'See the price in TZS before you book. No bargaining with the driver.',
+      'Ona bei kwa TZS kabla ya kuagiza. Hakuna kujadiliana bei na dereva.',
     ),
     lottieAsset: 'assets/lottie/delivery_bike.lottie',
-    accentColor: AppColors.lime,
-    badgeLabel: tr('TZS 45,000 instant quote', 'Bei ya papo hapo TZS 45,000'),
-    badgeIcon: Icons.bolt_rounded,
-    glow: const Color(0x44C6F135),
+    accentColor: AppColors.primary,
+    badgeLabel: tr('Clear price in TZS', 'Bei wazi kwa TZS'),
+    badgeIcon: Icons.receipt_long_outlined,
   ),
   OnboardingSlide(
-    title: tr('Track Every Move', 'Fuatilia Kila Safari'),
+    title: tr('Track it, pay your way', 'Fuatilia, lipa unavyotaka'),
     description: tr(
-      'Live map, M-Pesa / cash / card (mock), digital proof of delivery and claims protection.',
-      'Ramani ya moja kwa moja, M-Pesa / pesa taslimu / kadi (majaribio), uthibitisho wa kidijitali wa kufikishwa na ulinzi wa madai.',
+      'Follow your goods live on the map. After delivery, pay with M-Pesa, '
+          'Mixx by Yas, Airtel Money or cash.',
+      'Fuatilia mzigo wako moja kwa moja kwenye ramani. Baada ya kufikishwa, '
+          'lipa kwa M-Pesa, Mixx by Yas, Airtel Money au pesa taslimu.',
     ),
     lottieAsset: 'assets/lottie/Global delivery.lottie',
-    accentColor: AppColors.glow,
+    accentColor: AppColors.primary,
     badgeLabel: tr('Live tracking', 'Ufuatiliaji wa moja kwa moja'),
-    badgeIcon: Icons.radar_rounded,
-    glow: const Color(0x557ED7FF),
+    badgeIcon: Icons.location_on_outlined,
   ),
 ];

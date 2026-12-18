@@ -14,14 +14,14 @@ abstract final class AppTheme {
     final scheme = ColorScheme.fromSeed(
       seedColor: SafeShiftColors.primary,
       brightness: brightness,
-      primary: dark ? const Color(0xFF94C9FF) : SafeShiftColors.primaryDark,
-      onPrimary: dark ? const Color(0xFF072E53) : Colors.white,
+      primary: dark ? const Color(0xFF8FB4FF) : SafeShiftColors.primary,
+      onPrimary: dark ? const Color(0xFF00205F) : Colors.white,
       primaryContainer: dark
-          ? const Color(0xFF203B55)
-          : const Color(0xFFE3F0FE),
+          ? const Color(0xFF1B2D52)
+          : SafeShiftColors.primaryLight,
       onPrimaryContainer: dark
-          ? const Color(0xFFD5EAFF)
-          : const Color(0xFF104775),
+          ? const Color(0xFFD9E4FF)
+          : const Color(0xFF00349E),
       secondary: dark ? const Color(0xFF83DCB7) : const Color(0xFF176449),
       onSecondary: dark ? const Color(0xFF073B2A) : Colors.white,
       secondaryContainer: dark
@@ -33,24 +33,25 @@ abstract final class AppTheme {
       tertiary: dark ? const Color(0xFFF2C36B) : const Color(0xFF805300),
       onTertiary: dark ? const Color(0xFF402C05) : Colors.white,
       error: dark ? const Color(0xFFFFB4AB) : const Color(0xFFAD2929),
-      surface: dark ? const Color(0xFF1A232D) : SafeShiftColors.surface,
+      surface: dark ? const Color(0xFF181B20) : SafeShiftColors.surface,
       surfaceContainerLow: dark
-          ? const Color(0xFF18212C)
-          : const Color(0xFFF1F5FA),
+          ? const Color(0xFF1D2026)
+          : const Color(0xFFF6F7F9),
       surfaceContainer: dark
-          ? const Color(0xFF202B37)
-          : const Color(0xFFECF1F7),
+          ? const Color(0xFF22262D)
+          : const Color(0xFFF1F3F5),
       surfaceContainerHigh: dark
-          ? const Color(0xFF263340)
-          : const Color(0xFFE5ECF4),
+          ? const Color(0xFF292E36)
+          : const Color(0xFFEBEEF1),
       surfaceContainerHighest: dark
-          ? const Color(0xFF303E4C)
-          : const Color(0xFFDFE7F0),
-      onSurface: dark ? const Color(0xFFE5EDF5) : SafeShiftColors.textPrimary,
+          ? const Color(0xFF323842)
+          : const Color(0xFFE4E7EB),
+      onSurface: dark ? const Color(0xFFF3F4F6) : SafeShiftColors.textPrimary,
       onSurfaceVariant: dark
-          ? const Color(0xFFB3C0CF)
-          : const Color(0xFF526479),
-      outlineVariant: dark ? const Color(0xFF41505F) : SafeShiftColors.divider,
+          ? const Color(0xFFA9B0BB)
+          : SafeShiftColors.textSecondary,
+      outline: dark ? const Color(0xFF59606B) : const Color(0xFFD1D5DB),
+      outlineVariant: dark ? const Color(0xFF353B44) : SafeShiftColors.divider,
     );
     final overlay =
         (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
@@ -65,7 +66,7 @@ abstract final class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: dark
-          ? const Color(0xFF101820)
+          ? const Color(0xFF111316)
           : SafeShiftColors.background,
       dividerColor: scheme.outlineVariant,
       fontFamily: TextStyles.fontFamily,
@@ -78,39 +79,108 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
       ),
+      // Flat, solid buttons: no gradients, glows or shadows.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(54),
+          minimumSize: const Size.fromHeight(52),
           backgroundColor: scheme.primary,
           foregroundColor: scheme.onPrimary,
-          elevation: 8,
-          shadowColor: scheme.primary.withValues(alpha: 0.4),
+          disabledBackgroundColor: scheme.surfaceContainerHighest,
+          disabledForegroundColor: scheme.onSurfaceVariant,
+          elevation: 0,
           textStyle: TextStyles.button,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(SafeShiftRadii.md),
           ),
         ),
       ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size(64, 52),
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          textStyle: TextStyles.button,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(SafeShiftRadii.md),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          foregroundColor: scheme.onSurface,
+          side: BorderSide(color: scheme.outline),
+          textStyle: TextStyles.button,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(SafeShiftRadii.md),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: scheme.primary,
+          textStyle: TextStyles.button,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(SafeShiftRadii.md),
+          ),
+        ),
+      ),
+      // Floating map buttons: same 8 radius as everything else.
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: scheme.surface,
+        foregroundColor: scheme.onSurface,
+        elevation: 2,
+        focusElevation: 2,
+        hoverElevation: 2,
+        highlightElevation: 4,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SafeShiftRadii.base),
+        ),
+      ),
+      // Flat cards: hairline border, no shadow.
       cardTheme: CardThemeData(
         color: scheme.surface,
-        elevation: 8,
-        shadowColor: scheme.shadow.withValues(alpha: dark ? 0.24 : 0.08),
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: BorderSide(color: scheme.outlineVariant, width: 0.8),
+          borderRadius: BorderRadius.circular(SafeShiftRadii.lg),
+          side: BorderSide(color: scheme.outlineVariant),
         ),
         margin: EdgeInsets.zero,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SafeShiftRadii.lg),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SafeShiftRadii.md),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SafeShiftRadii.md),
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: scheme.surface,
         indicatorColor: scheme.primaryContainer,
-        elevation: 12,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SafeShiftRadii.md),
+        ),
+        elevation: 0,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected)
                 ? scheme.primary
                 : scheme.onSurfaceVariant,
-            size: 20,
+            size: 24,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
@@ -119,13 +189,15 @@ abstract final class AppTheme {
                 ? scheme.primary
                 : scheme.onSurfaceVariant,
             fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w700
+                ? FontWeight.w600
                 : FontWeight.w500,
           ),
         ),
       ),
       chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SafeShiftRadii.sm),
+        ),
         selectedColor: scheme.primaryContainer,
         backgroundColor: scheme.surface,
         side: BorderSide(color: scheme.outlineVariant),
@@ -133,11 +205,11 @@ abstract final class AppTheme {
         // default chip text colour, and without one labels rendered white on
         // the white light-mode chip.
         labelStyle: TextStyles.caption.copyWith(
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: scheme.onSurface,
         ),
         secondaryLabelStyle: TextStyles.caption.copyWith(
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: scheme.onSurface,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -146,6 +218,11 @@ abstract final class AppTheme {
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(SafeShiftRadii.lg),
+          ),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -156,15 +233,15 @@ abstract final class AppTheme {
         ),
         hintStyle: TextStyles.body.copyWith(color: scheme.onSurfaceVariant),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(SafeShiftRadii.md),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(SafeShiftRadii.md),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(SafeShiftRadii.md),
           borderSide: BorderSide(color: scheme.primary, width: 1.6),
         ),
       ),

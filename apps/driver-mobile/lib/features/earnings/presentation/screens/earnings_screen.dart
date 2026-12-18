@@ -10,7 +10,6 @@ import '../../../../core/errors/error_handler.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../../../core/widgets/cards/info_card.dart';
-import '../../../../core/widgets/feedback/app_snackbar.dart';
 import '../../providers/earnings_provider.dart';
 import '../widgets/earnings_chart.dart';
 import '../widgets/earnings_stat_card.dart';
@@ -149,20 +148,18 @@ class EarningsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSizes.md),
                 PrimaryButton(
-                  label: tr('Wallet & top-up', 'Pochi na kuongeza salio'),
-                  icon: Icons.account_balance_wallet_rounded,
-                  onPressed: () => context.push('/wallet'),
-                ),
-                const SizedBox(height: AppSizes.sm),
-                PrimaryButton(
                   label: tr('Cash out', 'Toa pesa'),
                   icon: Icons.payments_rounded,
-                  onPressed: () => AppSnackbar.showInfo(
-                    context,
-                    tr(
-                      'Payouts are processed in Phase 5 settlement.',
-                      'Malipo hushughulikiwa katika hatua ya malipo.',
-                    ),
+                  onPressed: () => context.push('/wallet?action=withdraw'),
+                ),
+                const SizedBox(height: AppSizes.sm),
+                SizedBox(
+                  height: 52,
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/wallet'),
+                    icon: const Icon(Icons.account_balance_wallet_rounded),
+                    label: Text(tr('Wallet', 'Pochi')),
                   ),
                 ),
               ],

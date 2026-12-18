@@ -47,16 +47,8 @@ class _LanguageScreenState extends ConsumerState<LanguageScreen> {
                 tr('Choose your language', 'Chagua lugha yako'),
                 style: const TextStyle(
                   fontSize: 26,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                tr(
-                  'You can change it any time in your profile.',
-                  'Unaweza kuibadilisha wakati wowote kwenye wasifu wako.',
-                ),
-                style: TextStyle(color: colors.onSurfaceVariant),
               ),
               const SizedBox(height: 28),
               LanguagePicker(

@@ -190,7 +190,7 @@ class ProfileScreen extends ConsumerWidget {
                 foregroundColor: context.colors.onError,
                 minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
             ),

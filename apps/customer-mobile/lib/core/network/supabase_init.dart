@@ -9,6 +9,20 @@ import 'secure_local_storage.dart';
 abstract final class SupabaseInit {
   static Future<void>? _initialization;
   static SupabaseClient? _client;
+  static SecureLocalStorage? _storage;
+
+  /// Whether a signed-in session is saved on this device. Read at startup,
+  /// before the SDK has finished restoring it, so the app can open straight
+  /// on home instead of flashing the login screen.
+  static Future<bool> hasStoredSession() async {
+    await ensureInitialized();
+    if (_client?.auth.currentSession != null) return true;
+    try {
+      return await _storage?.hasAccessToken() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// Ensures the Supabase SDK is initialized exactly once.
   ///
@@ -32,7 +46,7 @@ abstract final class SupabaseInit {
       debug: false,
       authOptions: FlutterAuthClientOptions(
         // Session is stored in Keychain / EncryptedSharedPreferences.
-        localStorage: SecureLocalStorage(
+        localStorage: _storage = SecureLocalStorage(
           persistSessionKey: 'sb-$host-auth-token',
         ),
         // Deep links are handled by DeepLinkService (getSessionFromUrl for OAuth).

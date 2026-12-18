@@ -47,7 +47,7 @@ class _AddressSuggestionSheetState extends State<AddressSuggestionSheet> {
         ),
         decoration: BoxDecoration(
           color: context.colors.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -58,7 +58,7 @@ class _AddressSuggestionSheetState extends State<AddressSuggestionSheet> {
                 height: 4,
                 decoration: BoxDecoration(
                   color: context.colors.outlineVariant,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
             ),

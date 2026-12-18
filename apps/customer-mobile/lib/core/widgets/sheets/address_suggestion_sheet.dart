@@ -408,7 +408,7 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
           height: height,
           decoration: BoxDecoration(
             color: context.colors.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
           ),
           child: ListenableBuilder(
             listenable: _search,
@@ -483,42 +483,6 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
                     AppSizes.lg,
                     0,
                   ),
-                  child: Row(
-                    children: <Widget>[
-                      ChoiceChip(
-                        label: const Text('Tanzania'),
-                        selected: !_search.worldwide,
-                        onSelected: (_) => _search.setWorldwide(false),
-                      ),
-                      const SizedBox(width: AppSizes.sm),
-                      ChoiceChip(
-                        label: Text(tr('Worldwide', 'Duniani kote')),
-                        selected: _search.worldwide,
-                        onSelected: (_) => _search.setWorldwide(true),
-                      ),
-                      const Spacer(),
-                      if (!_search.isProviderConfigured)
-                        Tooltip(
-                          message: tr(
-                            'Live place search is unavailable. Saved places and SafeShift areas still work.',
-                            'Utafutaji wa mahali haupatikani. Maeneo yaliyohifadhiwa na maeneo ya SafeShift bado yanafanya kazi.',
-                          ),
-                          child: Icon(
-                            Icons.info_outline_rounded,
-                            size: 18,
-                            color: context.colors.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSizes.lg,
-                    AppSizes.sm,
-                    AppSizes.lg,
-                    0,
-                  ),
                   child: _CurrentLocationTile(
                     state: locationState,
                     onUse: _useCurrentLocation,
@@ -565,7 +529,7 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
                             : tr('Powered by Google', 'Inaendeshwa na Google'),
                         style: TextStyles.caption.copyWith(
                           color: context.colors.onSurfaceVariant,
-                          fontSize: 10,
+                          fontSize: 11,
                         ),
                       ),
                     ],
@@ -595,8 +559,8 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
           message:
               _search.savedErrorMessage ??
               tr(
-                'Type a landmark, street, business, or neighbourhood. Results are ranked near your current location when location access is available.',
-                'Andika alama maarufu, mtaa, biashara, au mtaa wa makazi. Matokeo hupangwa kulingana na ukaribu na mahali ulipo ruhusa ikiwepo.',
+                'Type a street, landmark or area.',
+                'Andika mtaa, alama maarufu au eneo.',
               ),
         );
       }
@@ -673,19 +637,10 @@ class _AddressSuggestionSheetState extends ConsumerState<AddressSuggestionSheet>
       return _EmptyState(
         icon: Icons.search_off_rounded,
         title: tr('No places found', 'Hakuna maeneo yaliyopatikana'),
-        message: _search.worldwide
-            ? tr(
-                'Try a different name or spelling.',
-                'Jaribu jina au tahajia tofauti.',
-              )
-            : tr(
-                'Try a different name, or search worldwide for places outside Tanzania.',
-                'Jaribu jina tofauti, au tafuta duniani kote kwa maeneo nje ya Tanzania.',
-              ),
-        actionLabel: _search.worldwide
-            ? null
-            : tr('Search worldwide', 'Tafuta duniani kote'),
-        onAction: _search.worldwide ? null : () => _search.setWorldwide(true),
+        message: tr(
+          'Try a different name or spelling.',
+          'Jaribu jina au tahajia tofauti.',
+        ),
       );
     }
 
@@ -724,7 +679,7 @@ class _DragHandle extends StatelessWidget {
         height: 4,
         decoration: BoxDecoration(
           color: context.colors.outlineVariant,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(8),
         ),
       ),
     ),
@@ -762,22 +717,17 @@ class _CurrentLocationTile extends StatelessWidget {
         : tr('Use my current location', 'Tumia mahali nilipo sasa');
 
     final subtitle = isLoading
-        ? tr('Checking GPS and permission…', 'Inaangalia GPS na ruhusa…')
+        ? null
         : isReady
-        ? '${location.accuracyLabel} · ${location.ageLabel}'
-              '${location.isPoorAccuracy ? ' · Low accuracy' : ''}'
-        : state.message ??
-              tr(
-                'Search results will not be ranked near you.',
-                'Matokeo ya utafutaji hayatapangwa kwa ukaribu nawe.',
-              );
+        ? (location.isPoorAccuracy ? tr('Low accuracy', 'Usahihi mdogo') : null)
+        : state.message;
 
     return Material(
       color: Theme.of(context).scaffoldBackgroundColor,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: isLoading ? null : (needsSettings ? onSettings : onUse),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(8),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSizes.sm,
@@ -790,7 +740,7 @@ class _CurrentLocationTile extends StatelessWidget {
                 height: 38,
                 decoration: BoxDecoration(
                   color: context.colors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
                   isReady
@@ -809,18 +759,17 @@ class _CurrentLocationTile extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyles.title.copyWith(fontSize: 12),
+                      style: TextStyles.title,
                     ),
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyles.caption.copyWith(
-                        color: context.colors.onSurfaceVariant,
-                        fontSize: 10,
+                    if (subtitle != null)
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyles.caption.copyWith(
+                          color: context.colors.onSurfaceVariant,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -878,7 +827,7 @@ class _SuggestionTile extends StatelessWidget {
           height: 38,
           decoration: BoxDecoration(
             color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(
             _suggestionIcon(suggestion.types),
@@ -976,7 +925,7 @@ class _InfoBanner extends StatelessWidget {
         color: isError
             ? context.colors.error.withValues(alpha: 0.08)
             : Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: isError
               ? context.colors.error.withValues(alpha: 0.25)
@@ -990,7 +939,7 @@ class _InfoBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: TextStyles.caption.copyWith(color: color, fontSize: 10),
+              style: TextStyles.caption.copyWith(color: color, fontSize: 11),
             ),
           ),
           if (onRetry != null)

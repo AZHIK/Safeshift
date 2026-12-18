@@ -71,6 +71,12 @@ verify_jwt = false
 [functions.wallet-topup-status]
 verify_jwt = false
 
+[functions.wallet-withdraw-initiate]
+verify_jwt = false
+
+[functions.wallet-withdraw-status]
+verify_jwt = false
+
 [functions.payment-refund]
 verify_jwt = false
 

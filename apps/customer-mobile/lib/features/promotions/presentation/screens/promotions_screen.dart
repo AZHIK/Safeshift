@@ -110,16 +110,6 @@ class PromotionsScreen extends ConsumerWidget {
                       tr('Offers for you', 'Ofa zako'),
                       style: TextStyles.headline,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      tr(
-                        'Choose an offer and we will check it against your route before booking.',
-                        'Chagua ofa; tutaihifadhi na kuikagua kwa safari yako kabla ya kuagiza.',
-                      ),
-                      style: TextStyles.body.copyWith(
-                        color: context.colors.onSurfaceVariant,
-                      ),
-                    ),
                     const SizedBox(height: 16),
                     for (final offer in items) ...[
                       _PromoOfferCard(
@@ -172,7 +162,7 @@ class _PromoOfferCard extends StatelessWidget {
               height: 46,
               decoration: BoxDecoration(
                 color: context.colors.primaryContainer,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
                 Icons.local_offer_rounded,
@@ -193,7 +183,7 @@ class _PromoOfferCard extends StatelessWidget {
                     _discountLabel(),
                     style: TextStyles.body.copyWith(
                       color: context.colors.primary,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   if (offer.description?.isNotEmpty == true) ...[
@@ -224,18 +214,6 @@ class _PromoOfferCard extends StatelessWidget {
                         ),
                     ],
                   ),
-                  if (offer.requiresQuoteCheck) ...[
-                    const SizedBox(height: 7),
-                    Text(
-                      tr(
-                        'Available for selected service zones; confirmed after you set a pickup.',
-                        'Inapatikana kwa maeneo maalum; thibitisha baada ya kuweka mahali pa kuchukua.',
-                      ),
-                      style: TextStyles.caption.copyWith(
-                        color: context.colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
                   if (offer.validTo != null) ...[
                     const SizedBox(height: 7),
                     Text(
@@ -273,13 +251,13 @@ class _CodePill extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
       color: context.colors.secondaryContainer,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(8),
     ),
     child: Text(
       code,
       style: TextStyles.caption.copyWith(
         color: context.colors.onSecondaryContainer,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         letterSpacing: 0.8,
       ),
     ),

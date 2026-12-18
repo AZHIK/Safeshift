@@ -42,8 +42,8 @@ class CargoVerifiedSheet extends ConsumerWidget {
             children: [
               Text(
                 tr(
-                  'The customer can see this step. Check the description, weight, value and photos before loading.',
-                  'Mteja anaona hatua hii. Hakiki maelezo, uzito, thamani na picha kabla ya kupakia.',
+                  'Check the cargo before loading.',
+                  'Hakiki mzigo kabla ya kupakia.',
                 ),
                 style: TextStyles.body,
               ),

@@ -153,26 +153,6 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       ),
       body: Stack(
         children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    context.colors.primaryContainer,
-                    context.colors.surface,
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.5],
-                ),
-              ),
-            ),
-          ),
-          const Positioned(
-            left: -60,
-            top: -40,
-            child: _TintOrb(size: 200, color: Color(0x222E9BFF)),
-          ),
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
@@ -191,16 +171,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                             child: Container(
                               width: 76,
                               height: 76,
-                              decoration: BoxDecoration(
-                                gradient: AppColors.brandGradient,
-                                borderRadius: const BorderRadius.all(
-                                  Radius.circular(24),
+                              decoration: const BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(8),
                                 ),
-                                border: Border.all(
-                                  color: context.colors.outlineVariant,
-                                  width: 2,
-                                ),
-                                boxShadow: AppColors.cardShadow,
                               ),
                               child: const Icon(
                                 Icons.mark_chat_read_rounded,
@@ -251,7 +226,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                               decoration: BoxDecoration(
                                 color: Theme.of(context)
                                     .scaffoldBackgroundColor,
-                                borderRadius: BorderRadius.circular(999),
+                                borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: context.colors.outlineVariant,
                                 ),
@@ -262,7 +237,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                                   'Hatua 2 kati ya 2 · Msimbo',
                                 ),
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: context.colors.onSurfaceVariant,
                                 ),
@@ -277,7 +252,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: context.colors.surface,
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: context.colors.outlineVariant,
                               ),
@@ -352,19 +327,4 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       ),
     );
   }
-}
-
-class _TintOrb extends StatelessWidget {
-  const _TintOrb({required this.size, required this.color});
-  final double size;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      gradient: RadialGradient(colors: [color, Colors.transparent]),
-    ),
-  );
 }

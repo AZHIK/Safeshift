@@ -88,6 +88,17 @@ export const walletTopupStatusSchema = z.object({
   topup_id: z.string().uuid(),
 });
 
+export const walletWithdrawSchema = z.object({
+  amount: z.number().int().min(1_000).max(5_000_000),
+  phone: mobileMoneyPhone,
+  provider_code: gatewayCode.optional(),
+  fleet_id: optionalUuid,
+});
+
+export const walletWithdrawStatusSchema = z.object({
+  withdrawal_id: z.string().uuid(),
+});
+
 export const refundSchema = z.object({
   payment_id: z.string().uuid(),
   amount: z.number().positive(),

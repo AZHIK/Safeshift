@@ -84,7 +84,7 @@ class _LanguageCard extends StatelessWidget {
             ? colors.primary.withValues(alpha: 0.10)
             : colors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(8),
           side: BorderSide(
             color: selected ? colors.primary : colors.outlineVariant,
             width: selected ? 2 : 1,
@@ -92,7 +92,7 @@ class _LanguageCard extends StatelessWidget {
         ),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(8),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(

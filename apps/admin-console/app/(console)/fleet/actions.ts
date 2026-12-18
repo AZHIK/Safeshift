@@ -388,3 +388,41 @@ export async function topUpFleetWalletAction(formData: FormData) {
       : 'Approve the payment on your phone. The balance updates once it is confirmed.',
   );
 }
+
+/** The fleet owner withdraws from the fleet wallet to mobile money. */
+export async function withdrawFleetWalletAction(formData: FormData) {
+  await requireArea('fleets');
+  const back = backTo(formData);
+  const fleetId = text(formData, 'fleet_id');
+  const amount = Number(text(formData, 'amount').replace(/[,\s]/g, ''));
+  const phone = text(formData, 'phone').replace(/[\s-]/g, '');
+  const idempotencyKey = text(formData, 'idempotency_key');
+
+  if (!UUID.test(fleetId)) go(back, 'failed', 'Missing fleet.');
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey)) {
+    go(back, 'failed', 'The form expired. Reload the page and try again.');
+  }
+  if (!Number.isInteger(amount) || amount < 1000 || amount > 5_000_000) {
+    go(back, 'failed', 'Enter a whole amount between 1,000 and 5,000,000.');
+  }
+  if (!/^\+?[0-9]{9,15}$/.test(phone)) go(back, 'failed', 'Enter the mobile money number to pay.');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.functions.invoke('wallet-withdraw-initiate', {
+    body: { amount, phone, fleet_id: fleetId },
+    headers: { 'X-Idempotency-Key': idempotencyKey },
+  });
+  if (error) go(back, 'failed', await edgeErrorMessage(error));
+  const status = (data as { data?: { status?: string } } | null)?.data?.status;
+  refresh();
+  if (status === 'failed' || status === 'cancelled') {
+    go(back, 'failed', 'The transfer did not go through. The money is back in the wallet.');
+  }
+  go(
+    back,
+    'done',
+    status === 'succeeded'
+      ? 'Money sent.'
+      : 'Withdrawal sent. It can take a few minutes to arrive.',
+  );
+}

@@ -66,8 +66,8 @@ class _TripCompletedSheetState extends ConsumerState<TripCompletedSheet> {
               const SizedBox(height: AppSizes.sm),
               Text(
                 tr(
-                  'Your payout is recorded after the customer payment settles. Check Earnings for confirmed amounts.',
-                  'Malipo yako hurekodiwa baada ya malipo ya mteja kukamilika. Angalia Mapato kwa kiasi kilichothibitishwa.',
+                  'Confirmed amounts appear in Earnings.',
+                  'Kiasi kilichothibitishwa kinaonekana kwenye Mapato.',
                 ),
                 textAlign: TextAlign.center,
                 style: TextStyles.caption.copyWith(

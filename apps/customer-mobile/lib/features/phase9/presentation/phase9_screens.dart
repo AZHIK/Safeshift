@@ -64,7 +64,7 @@ class _Pill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: tint.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         label,
@@ -1845,7 +1845,7 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
                                   message['sender_profile_id'] == _userId(ref)
                                   ? context.colors.primaryContainer
                                   : context.colors.surface,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: context.colors.outlineVariant,
                               ),
@@ -2189,7 +2189,7 @@ class _SupportDetailScreenState extends ConsumerState<SupportDetailScreen> {
                             color: message['sender_profile_id'] == _userId(ref)
                                 ? context.colors.primaryContainer
                                 : context.colors.surface,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: context.colors.outlineVariant,
                             ),
