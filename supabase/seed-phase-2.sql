@@ -54,7 +54,8 @@ insert into public.document_types (id, country_id, code, name, description, appl
   ('20000000-0000-4000-8000-000000000007', null, 'business_licence', 'Business licence', 'Registered business licence.', 'business', true, true, 365),
   ('20000000-0000-4000-8000-000000000008', null, 'tin_certificate', 'TIN certificate', 'Taxpayer identification certificate.', 'business', true, false, null),
   ('20000000-0000-4000-8000-000000000009', null, 'road_service_licence', 'Road service licence', 'Commercial road service licence.', 'vehicle', true, true, 365),
-  ('20000000-0000-4000-8000-000000000010', '33333333-0000-4000-8000-000000000001', 'latra_permit', 'LATRA permit', 'Tanzania LATRA operating permit.', 'vehicle', false, true, 365);
+  ('20000000-0000-4000-8000-000000000010', '33333333-0000-4000-8000-000000000001', 'latra_permit', 'LATRA permit', 'Tanzania LATRA operating permit.', 'vehicle', false, true, 365)
+on conflict do nothing; -- migration 0213 already adds the four the app collects
 
 insert into public.vehicle_makes (id, name, country_of_origin) values
   ('21000000-0000-4000-8000-000000000001', 'Toyota', 'Japan'),

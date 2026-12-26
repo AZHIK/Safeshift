@@ -68,7 +68,7 @@ export default async function VerificationsPage({
     const subject =
       request.request_type === 'business_verification' ? (
         (business?.legal_name ?? shortId(request.business_account_id))
-      ) : request.request_type === 'vehicle_verification' ? (
+      ) : request.vehicle_id ? (
         <Link href={`/verifications/vehicles/${request.vehicle_id}`}>
           {vehicle?.registration_number ?? shortId(request.vehicle_id)}
         </Link>

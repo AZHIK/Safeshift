@@ -200,7 +200,9 @@ function DocumentCard({
         <strong>{document.document_name ?? titleize(document.document_code)}</strong>
         {document.document_number ? (
           <span className="small muted">No. {document.document_number}</span>
-        ) : null}
+        ) : (
+          <span className="small muted">No number recorded. Check the file.</span>
+        )}
         <span className="small muted">
           {document.expires_at
             ? `Expires ${formatDate(document.expires_at)}`
@@ -298,6 +300,9 @@ export default async function DriverDetailPage({
     (request) => request.status !== 'pending' && request.status !== 'in_review',
   );
   const history = detail.verification_history ?? [];
+  const nationalId = driverDocuments.find(
+    (document) => document.document_code === 'national_id' && document.is_current,
+  );
 
   const name = profile.full_name ?? profile.display_name ?? shortId(id);
   // The profile picture every driver must have (migration 0194): a path in
@@ -369,12 +374,20 @@ export default async function DriverDetailPage({
             )}
             <div className="driver-detail-grid">
               <DetailItem label="Full name">{profile.full_name ?? '—'}</DetailItem>
+              <DetailItem label="National ID (NIDA) number">
+                {!permissions.can_review_driver
+                  ? 'Your role cannot view this'
+                  : (nationalId?.document_number ??
+                    (nationalId ? 'Not recorded. Check the National ID file below.' : '—'))}
+              </DetailItem>
               <DetailItem label="Display name">{profile.display_name ?? '—'}</DetailItem>
               <DetailItem label="Phone">
-                {profile.phone ?? '—'} {profile.phone_verified ? '· verified' : ''}
+                {profile.phone ?? '—'}{' '}
+                {profile.phone_verified ? <StatusBadge value="verified" /> : null}
               </DetailItem>
               <DetailItem label="Email">
-                {profile.email ?? '—'} {profile.email_verified ? '· verified' : ''}
+                {profile.email ?? '—'}{' '}
+                {profile.email_verified ? <StatusBadge value="verified" /> : null}
               </DetailItem>
               <DetailItem label="Language">{profile.preferred_language ?? '—'}</DetailItem>
               <DetailItem label="Default country">{profile.default_country ?? '—'}</DetailItem>

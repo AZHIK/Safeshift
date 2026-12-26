@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_colors.dart';
 
-/// Simple dots showing the current onboarding page.
+/// Page dots; the current one stretches into a short bar.
 class PageIndicator extends StatelessWidget {
   const PageIndicator({super.key, required this.currentIndex, this.count = 3});
 
@@ -18,13 +18,13 @@ class PageIndicator extends StatelessWidget {
         children: List<Widget>.generate(count, (index) {
           final active = index == currentIndex;
           return AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            width: 8,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+            width: active ? 22 : 8,
             height: 8,
-            margin: const EdgeInsets.symmetric(horizontal: 4),
+            margin: const EdgeInsets.only(right: 6),
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(4),
               color: active
                   ? context.colors.primary
                   : context.colors.outlineVariant,
