@@ -16,10 +16,20 @@ class VehicleNotifier extends AsyncNotifier<DriverVehicleSnapshot?> {
     final cache = ref.read(cacheServiceProvider);
     final cached = _readCache(cache, user.id);
     if (cached != null) {
-      unawaited(_refresh(user.id));
+      unawaited(_update(user.id));
       return cached;
     }
     return _refresh(user.id);
+  }
+
+  /// Replaces the saved copy on screen once the server has answered.
+  Future<void> _update(String userId) async {
+    try {
+      final vehicle = await _refresh(userId);
+      if (ref.mounted) state = AsyncData(vehicle);
+    } catch (_) {
+      // Offline: the saved copy stays.
+    }
   }
 
   Future<DriverVehicleSnapshot?> _refresh(String userId) async {

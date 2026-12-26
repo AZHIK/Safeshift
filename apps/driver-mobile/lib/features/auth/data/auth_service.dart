@@ -10,6 +10,7 @@ import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 import '../../../core/config/env_config.dart';
 import '../../../core/errors/failures.dart';
 import '../domain/entities/user.dart';
+import '../../phase9/domain/driver_application.dart';
 
 /// Result of [AuthService.signInWithGoogle].
 enum GoogleSignInOutcome {
@@ -294,8 +295,8 @@ class AuthService {
 
   /// Loads the drivers row registration and verification status.
   ///
-  /// A missing row is not an error: the router sends those users through
-  /// guided onboarding. `verificationStatus` is only meaningful when
+  /// A missing row, or an application whose documents are not all on file, is
+  /// not an error: the router sends those users through guided onboarding. `verificationStatus` is only meaningful when
   /// [DriverRegistrationStatus.registered] is true.
   Future<DriverRegistrationStatus> fetchDriverRegistration({
     String? userId,
@@ -308,10 +309,57 @@ class AuthService {
         .eq('id', id)
         .maybeSingle();
     if (row == null) return const DriverRegistrationStatus.unregistered();
-    return DriverRegistrationStatus(
-      registered: true,
-      verificationStatus: row['verification_status'] as String?,
+    final status = row['verification_status'] as String?;
+    var registered = isApplicationComplete(
+      verificationStatus: status,
+      inFleet: false,
+      documentCodes: const {},
     );
+    if (!registered) {
+      registered = isApplicationComplete(
+        verificationStatus: status,
+        inFleet: await _isInFleet(id),
+        documentCodes: await _documentCodes(id),
+      );
+    }
+    return DriverRegistrationStatus(
+      registered: registered,
+      verificationStatus: status,
+    );
+  }
+
+  Future<bool> _isInFleet(String driverId) async {
+    final rows = await _client
+        .from('fleet_members')
+        .select('id')
+        .eq('driver_id', driverId)
+        .eq('is_active', true)
+        .limit(1);
+    return rows.isNotEmpty;
+  }
+
+  /// Codes of the documents on file for the driver and their own vehicles.
+  Future<Set<String>> _documentCodes(String driverId) async {
+    final driverRows = await _client
+        .from('driver_documents')
+        .select('document_types(code)')
+        .eq('driver_id', driverId)
+        .eq('is_current', true);
+    final vehicles = await _client
+        .from('vehicles')
+        .select('id')
+        .eq('owner_profile_id', driverId);
+    final vehicleRows = vehicles.isEmpty
+        ? const <Map<String, dynamic>>[]
+        : await _client
+              .from('vehicle_documents')
+              .select('document_types(code)')
+              .inFilter('vehicle_id', [for (final row in vehicles) row['id']])
+              .eq('is_current', true);
+    return {
+      for (final row in [...driverRows, ...vehicleRows])
+        if (row['document_types'] case {'code': final String code}) code,
+    };
   }
 
   /// Creates or completes the profile for any authenticated sign-in method.

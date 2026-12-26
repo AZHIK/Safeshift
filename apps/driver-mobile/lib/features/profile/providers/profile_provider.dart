@@ -41,7 +41,7 @@ class DriverProfileNotifier extends AsyncNotifier<DriverProfile?> {
       client
           .from('profiles')
           .select(
-            'phone, email, terms_accepted_at, privacy_accepted_at, '
+            'phone, email, phone_verified, email_verified, terms_accepted_at, privacy_accepted_at, '
             'last_login_at',
           )
           .eq('id', user.id)
@@ -58,13 +58,22 @@ class DriverProfileNotifier extends AsyncNotifier<DriverProfile?> {
     // there by the server (migration 0202), nothing is guessed here.
     final phone = text('phone') ?? '';
 
+    final email = text('email') ?? user.email;
+    // A Google email is confirmed by the sign-in itself.
+    final signIn = client.auth.currentUser;
+    final signInEmailConfirmed =
+        signIn?.emailConfirmedAt != null &&
+        signIn?.email?.toLowerCase() == email.toLowerCase();
+
     return DriverProfile(
       id: user.id,
       fullName: user.fullName.isEmpty
           ? tr('SafeShift driver', 'Dereva wa SafeShift')
           : user.fullName,
       phone: phone,
-      email: text('email') ?? user.email,
+      email: email,
+      phoneVerified: account?['phone_verified'] == true,
+      emailVerified: account?['email_verified'] == true || signInEmailConfirmed,
       rating: (row['rating'] as num?)?.toDouble() ?? 0,
       completedTrips: (row['total_trips'] as num?)?.toInt() ?? 0,
       verified: row['verification_status'] == 'verified',

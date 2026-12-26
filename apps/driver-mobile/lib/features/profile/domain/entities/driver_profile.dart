@@ -8,6 +8,8 @@ class DriverProfile {
     required this.fullName,
     required this.phone,
     required this.email,
+    this.phoneVerified = false,
+    this.emailVerified = false,
     required this.rating,
     required this.completedTrips,
     required this.verified,
@@ -24,6 +26,10 @@ class DriverProfile {
   final String fullName;
   final String phone;
   final String email;
+
+  /// Confirmed with a code or by the sign-in, not only typed in.
+  final bool phoneVerified;
+  final bool emailVerified;
   final double rating;
   final int completedTrips;
   final bool verified;
@@ -62,6 +68,8 @@ class DriverProfile {
     String? fullName,
     String? phone,
     String? email,
+    bool? phoneVerified,
+    bool? emailVerified,
     double? rating,
     int? completedTrips,
     bool? verified,
@@ -78,6 +86,8 @@ class DriverProfile {
       fullName: fullName ?? this.fullName,
       phone: phone ?? this.phone,
       email: email ?? this.email,
+      phoneVerified: phoneVerified ?? this.phoneVerified,
+      emailVerified: emailVerified ?? this.emailVerified,
       rating: rating ?? this.rating,
       completedTrips: completedTrips ?? this.completedTrips,
       verified: verified ?? this.verified,

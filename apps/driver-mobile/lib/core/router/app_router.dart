@@ -120,6 +120,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const DriverVerificationStatusScreen(),
       ),
       GoRoute(
+        path: '/verification/edit',
+        builder: (context, state) =>
+            const DriverOnboardingScreen(editing: true),
+      ),
+      GoRoute(
         path: '/settings/notifications',
         builder: (context, state) => const NotificationPreferencesScreen(),
       ),

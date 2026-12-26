@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 
 import '../../../core/cache/cache_service.dart';
 import '../../../core/network/supabase_client.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../home/data/driver_repository.dart';
+
+/// Not the key older versions used: their rows lack the owner and number.
+const _cacheKey = 'driver_my_documents';
 
 class DocumentsNotifier extends AsyncNotifier<List<DriverDocumentSnapshot>> {
   @override
@@ -24,25 +27,9 @@ class DocumentsNotifier extends AsyncNotifier<List<DriverDocumentSnapshot>> {
 
   Future<List<DriverDocumentSnapshot>> _refresh(String userId) async {
     final docs = await DriverRepository(ref.read(supabaseProvider)).documents();
-    await ref
-        .read(cacheServiceProvider)
-        .putJson(
-          userId,
-          'driver_documents',
-          docs
-              .map(
-                (doc) => {
-                  'id': doc.id,
-                  'document_type_id': doc.documentTypeId,
-                  'title': doc.title,
-                  'status': doc.status,
-                  'expires_at': doc.expiresAt?.toIso8601String(),
-                  'file_path': doc.filePath,
-                  'rejection_reason': doc.rejectionReason,
-                },
-              )
-              .toList(growable: false),
-        );
+    await ref.read(cacheServiceProvider).putJson(userId, _cacheKey, [
+      for (final doc in docs) doc.toJson(),
+    ]);
     return docs;
   }
 
@@ -56,47 +43,35 @@ class DocumentsNotifier extends AsyncNotifier<List<DriverDocumentSnapshot>> {
     state = await AsyncValue.guard(() => _refresh(user.id));
   }
 
-  Future<void> upload({
-    required String documentTypeId,
-    required List<int> bytes,
-    required String fileName,
-    String? mimeType,
+  Future<void> replace(
+    DriverDocumentSnapshot document, {
+    required Uint8List bytes,
+    required String extension,
+    required String mimeType,
+    required String documentNumber,
     DateTime? expiresAt,
-    String? documentNumber,
     String? issuer,
   }) async {
-    await DriverRepository(ref.read(supabaseProvider)).uploadDocument(
-      documentTypeId: documentTypeId,
+    await DriverRepository(ref.read(supabaseProvider)).replaceDocument(
+      document,
       bytes: bytes,
-      fileName: fileName,
+      extension: extension,
       mimeType: mimeType,
-      expiresAt: expiresAt,
       documentNumber: documentNumber,
+      expiresAt: expiresAt,
       issuer: issuer,
     );
     await refresh();
   }
 
   List<DriverDocumentSnapshot> _readCache(CacheService cache, String userId) {
-    final raw = cache.getJson(userId, 'driver_documents');
+    final raw = cache.getJson(userId, _cacheKey);
     if (raw is! List) return const <DriverDocumentSnapshot>[];
-    final docs = <DriverDocumentSnapshot>[];
-    for (final item in raw) {
-      if (item is! Map) continue;
-      final map = item.cast<String, dynamic>();
-      docs.add(
-        DriverDocumentSnapshot(
-          id: map['id'] as String? ?? '',
-          documentTypeId: map['document_type_id'] as String? ?? '',
-          title: map['title'] as String? ?? tr('Document', 'Hati'),
-          status: map['status'] as String? ?? 'pending',
-          expiresAt: DateTime.tryParse('${map['expires_at'] ?? ''}'),
-          filePath: map['file_path'] as String?,
-          rejectionReason: map['rejection_reason'] as String?,
-        ),
-      );
-    }
-    return docs;
+    return [
+      for (final item in raw)
+        if (item is Map)
+          DriverDocumentSnapshot.fromJson(item.cast<String, dynamic>()),
+    ];
   }
 }
 

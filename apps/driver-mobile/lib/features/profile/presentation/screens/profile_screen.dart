@@ -14,9 +14,13 @@ import '../../../../core/theme/text_styles.dart';
 import '../../../../core/widgets/cards/info_card.dart';
 import '../../../../core/widgets/feedback/app_snackbar.dart';
 import '../../../../features/auth/providers/auth_provider.dart';
+import '../../../phase9/domain/driver_application.dart';
+import '../../../phase9/providers/driver_application_provider.dart';
 import '../../../vehicle/presentation/widgets/make_model_fields.dart';
 import '../../../vehicle/providers/vehicle_provider.dart';
+import '../../data/contact_verifier.dart';
 import '../../providers/profile_provider.dart';
+import '../widgets/verify_contact_sheet.dart';
 
 /// Pushed route: driver profile with links to vehicle/documents/ratings.
 class ProfileScreen extends ConsumerWidget {
@@ -148,18 +152,7 @@ class ProfileScreen extends ConsumerWidget {
                               style: TextStyles.title.copyWith(fontSize: 16),
                             ),
                           ),
-                          if (driver.verified)
-                            Tooltip(
-                              message: tr(
-                                'Verified driver',
-                                'Dereva aliyethibitishwa',
-                              ),
-                              child: Icon(
-                                Icons.verified_rounded,
-                                size: 18,
-                                color: context.colors.primary,
-                              ),
-                            ),
+                          if (driver.verified) const _VerifiedBadge(),
                         ],
                       ),
                       const SizedBox(height: 2),
@@ -201,12 +194,30 @@ class ProfileScreen extends ConsumerWidget {
                 Icons.phone_outlined,
                 tr('Phone', 'Simu'),
                 driver.phone.isEmpty ? null : driver.phone,
+                verified: driver.phone.isEmpty ? null : driver.phoneVerified,
+                onTap: driver.phone.isEmpty || driver.phoneVerified
+                    ? null
+                    : () => verifyContact(
+                        context,
+                        ref,
+                        ContactKind.phone,
+                        driver.phone,
+                      ),
               ),
               if (driver.email.isNotEmpty)
                 _Detail(
                   Icons.mail_outline_rounded,
                   tr('Email', 'Barua pepe'),
                   driver.email,
+                  verified: driver.emailVerified,
+                  onTap: driver.emailVerified
+                      ? null
+                      : () => verifyContact(
+                          context,
+                          ref,
+                          ContactKind.email,
+                          driver.email,
+                        ),
                 ),
               _Detail(
                 Icons.translate_rounded,
@@ -240,6 +251,12 @@ class ProfileScreen extends ConsumerWidget {
           const _VehicleDetails(),
           const SizedBox(height: AppSizes.sm),
           _SectionTitle(tr('Driver', 'Dereva')),
+          if (ref.watch(driverApplicationProvider).value?.canEdit ?? false)
+            _Tile(
+              icon: Icons.edit_outlined,
+              label: tr('Edit my details', 'Hariri taarifa zangu'),
+              onTap: () => context.push('/verification/edit'),
+            ),
           _Tile(
             icon: Icons.local_shipping_outlined,
             label: tr('Vehicle', 'Gari'),
@@ -352,14 +369,49 @@ class ProfileScreen extends ConsumerWidget {
 String? _when(DateTime? value) =>
     value == null ? null : formatDarEsSalaamDateTime(value);
 
+/// The green "Verified" badge, for the driver and for their contacts.
+class _VerifiedBadge extends StatelessWidget {
+  const _VerifiedBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final green = dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: green.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.verified_rounded, size: 14, color: green),
+          const SizedBox(width: 4),
+          Text(
+            tr('Verified', 'Imethibitishwa'),
+            style: TextStyles.caption.copyWith(
+              color: green,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// One labelled value; a missing value reads "Not added".
 class _Detail {
-  const _Detail(this.icon, this.label, this.value, {this.onTap});
+  const _Detail(this.icon, this.label, this.value, {this.onTap, this.verified});
 
   final IconData icon;
   final String label;
   final String? value;
   final VoidCallback? onTap;
+
+  /// For a contact: confirmed, or still to verify by tapping the row.
+  final bool? verified;
 }
 
 class _DetailCard extends StatelessWidget {
@@ -391,7 +443,16 @@ class _DetailCard extends StatelessWidget {
                       : null,
                 ),
               ),
-              trailing: row.onTap == null
+              trailing: row.verified == true
+                  ? const _VerifiedBadge()
+                  : row.verified == false
+                  ? Text(
+                      tr('Verify', 'Thibitisha'),
+                      style: TextStyles.title.copyWith(
+                        color: context.colors.primary,
+                      ),
+                    )
+                  : row.onTap == null
                   ? null
                   : const Icon(Icons.chevron_right_rounded),
               onTap: row.onTap,
@@ -438,8 +499,18 @@ class _VehicleDetails extends ConsumerWidget {
           Icons.directions_car_outlined,
           tr('Make & model', 'Mtengenezaji na modeli'),
           makeModel.isEmpty ? null : makeModel,
-          onTap: () =>
-              _editMakeModel(context, ref, vehicle.id, vehicle.vehicleTypeId),
+          // Once staff have checked the vehicle, only blanks can be filled.
+          onTap:
+              isEditableStatus(vehicle.verificationStatus) ||
+                  vehicle.make == null ||
+                  vehicle.model == null
+              ? () => _editMakeModel(
+                  context,
+                  ref,
+                  vehicle.id,
+                  vehicle.vehicleTypeId,
+                )
+              : null,
         ),
         _Detail(
           Icons.pin_outlined,
@@ -472,6 +543,24 @@ class _VehicleDetails extends ConsumerWidget {
     final client = ref.read(supabaseProvider);
     String? makeId;
     String? modelId;
+    try {
+      final current = await client
+          .from('vehicles')
+          .select('make_id, model_id')
+          .eq('id', vehicleId)
+          .maybeSingle();
+      makeId = current?['make_id'] as String?;
+      modelId = current?['model_id'] as String?;
+    } catch (error, stack) {
+      if (context.mounted) {
+        AppSnackbar.showError(
+          context,
+          ErrorHandler.map(error, stackTrace: stack).message,
+        );
+      }
+      return;
+    }
+    if (!context.mounted) return;
     final save = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -538,6 +627,11 @@ class _VehicleDetails extends ConsumerWidget {
             ? tr(
                 'Only the vehicle owner can change these details.',
                 'Ni mmiliki wa gari tu anayeweza kubadilisha taarifa hizi.',
+              )
+            : error is PostgrestException && error.code == '42501'
+            ? tr(
+                'SafeShift has already checked this vehicle. Contact support to change its details.',
+                'SafeShift imeshakagua gari hili. Wasiliana na msaada kubadilisha taarifa zake.',
               )
             : ErrorHandler.map(error, stackTrace: stack).message,
       );

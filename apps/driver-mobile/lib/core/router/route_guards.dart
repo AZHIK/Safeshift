@@ -7,7 +7,8 @@
 ///   a session still exists ([hasSession]): the profile just failed to load
 ///   (e.g. offline) and the driver has not signed out. Registration is then
 ///   unknown, so no registration redirect happens either.
-/// - Authenticated users without a drivers row go to /driver-onboarding.
+/// - Authenticated users without a drivers row, or whose documents are not all
+///   on file, go to /driver-onboarding.
 /// - Registered drivers visiting /login, /otp, /onboarding, or
 ///   /driver-onboarding go to /home.
 String? authRedirect({

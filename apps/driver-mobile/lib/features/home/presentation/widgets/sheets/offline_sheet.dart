@@ -65,9 +65,7 @@ class OfflineSheet extends ConsumerWidget {
                 style: TextStyles.caption,
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => context.push(
-                status == 'rejected' ? '/documents' : '/verification',
-              ),
+              onTap: () => context.push('/verification'),
             ),
           ),
           const SizedBox(height: AppSizes.sm),

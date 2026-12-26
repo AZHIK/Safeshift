@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:safeshift_shared/safeshift_shared.dart' show tr;
+import 'package:go_router/go_router.dart';
+import 'package:safeshift_shared/safeshift_shared.dart' show codeLabel, tr;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -11,62 +11,37 @@ import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../../../core/widgets/cards/info_card.dart';
 import '../../../../core/widgets/feedback/app_snackbar.dart';
 import '../../../home/data/driver_repository.dart';
+import '../../../phase9/providers/driver_application_provider.dart';
 import '../../providers/documents_provider.dart';
+import '../widgets/replace_document_sheet.dart';
 
 /// Pushed route: driver documents with verification statuses.
 class DocumentsScreen extends ConsumerWidget {
   const DocumentsScreen({super.key});
 
-  Future<void> _reupload(
+  Future<void> _replace(
     BuildContext context,
-    WidgetRef ref,
     DriverDocumentSnapshot doc,
   ) async {
-    if (doc.documentTypeId.isEmpty) {
-      AppSnackbar.showError(
-        context,
-        tr(
-          'This document type is unavailable.',
-          'Aina hii ya hati haipatikani.',
-        ),
-      );
-      return;
-    }
-    final picked = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-      maxWidth: 2000,
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => ReplaceDocumentSheet(document: doc),
     );
-    if (picked == null) return;
-    try {
-      final bytes = await picked.readAsBytes();
-      await ref
-          .read(documentsStateProvider.notifier)
-          .upload(
-            documentTypeId: doc.documentTypeId,
-            bytes: bytes,
-            fileName: picked.name,
-            mimeType: picked.mimeType ?? 'image/jpeg',
-          );
-      if (context.mounted) {
-        AppSnackbar.showSuccess(
-          context,
-          tr('Document uploaded for review.', 'Hati imepakiwa kwa ukaguzi.'),
-        );
-      }
-    } catch (error, stack) {
-      if (context.mounted) {
-        AppSnackbar.showError(
-          context,
-          ErrorHandler.map(error, stackTrace: stack).message,
-        );
-      }
+    if (sent == true && context.mounted) {
+      AppSnackbar.showSuccess(
+        context,
+        tr('Document uploaded for review.', 'Hati imepakiwa kwa ukaguzi.'),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final docsAsync = ref.watch(documentsStateProvider);
+    final canEdit =
+        ref.watch(driverApplicationProvider).value?.canEdit ?? false;
     return Scaffold(
       appBar: AppBar(title: Text(tr('Documents', 'Nyaraka'))),
       body: docsAsync.when(
@@ -116,7 +91,7 @@ class DocumentsScreen extends ConsumerWidget {
                       _ => context.colors.error,
                     };
                     final expiry = doc.expiresAt == null
-                        ? tr('No expiry', 'Haiishi muda')
+                        ? tr('No expiry date', 'Hakuna tarehe ya kuisha')
                         : tr(
                             'Expires ${doc.expiresAt!.toIso8601String().split('T').first}',
                             'Inaisha ${doc.expiresAt!.toIso8601String().split('T').first}',
@@ -131,9 +106,12 @@ class DocumentsScreen extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(doc.title, style: TextStyles.title),
                                 Text(
-                                  '${doc.status} · $expiry',
+                                  [doc.title, ?doc.subjectLabel].join(' · '),
+                                  style: TextStyles.title,
+                                ),
+                                Text(
+                                  '${codeLabel(doc.status)} · $expiry',
                                   style: TextStyles.caption.copyWith(
                                     color: color,
                                   ),
@@ -149,8 +127,14 @@ class DocumentsScreen extends ConsumerWidget {
                             ),
                           ),
                           TextButton(
-                            onPressed: () => _reupload(context, ref, doc),
-                            child: Text(tr('Re-upload', 'Pakia upya')),
+                            onPressed: canEdit
+                                ? () => context.push('/verification/edit')
+                                : () => _replace(context, doc),
+                            child: Text(
+                              canEdit
+                                  ? tr('Edit', 'Hariri')
+                                  : tr('Replace', 'Badilisha'),
+                            ),
                           ),
                         ],
                       ),

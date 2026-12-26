@@ -1,9 +1,12 @@
 // The driver's application to be verified, as a short guided flow:
-// photo → identity → vehicle → insurance → review.
+// about you → identity → vehicle → insurance → review.
 //
 // Each step checks its own fields before moving on and shows what is missing
 // beside the field. Submitting remembers what it has already saved, so a
 // retry after a dropped connection carries on instead of starting over.
+//
+// Until staff approve the driver, the same form reopens with what they sent
+// (`editing`): it starts at the review, and every step returns there.
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,16 +19,22 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/config/env_config.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/network/supabase_client.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/feedback/app_snackbar.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../vehicle/presentation/widgets/make_model_fields.dart';
+import '../../documents/providers/documents_provider.dart';
+import '../../profile/providers/profile_provider.dart';
+import '../../vehicle/providers/vehicle_provider.dart';
+import '../domain/driver_application.dart';
+import '../providers/driver_application_provider.dart';
 import 'verification_photos.dart';
 
 final _iconBaseUrl = EnvConfig.current.supabaseUrl;
 final _dateFormat = DateFormat('d MMM yyyy');
 
 List<String> get _stepTitles => [
-  tr('Photo', 'Picha'),
+  tr('About you', 'Kukuhusu'),
   tr('Identity', 'Utambulisho'),
   tr('Vehicle', 'Gari'),
   tr('Insurance', 'Bima'),
@@ -36,9 +45,6 @@ const _identityStep = 1;
 const _vehicleStep = 2;
 const _insuranceStep = 3;
 const _reviewStep = 4;
-
-const _driverCodes = ['national_id', 'driving_licence'];
-const _vehicleCodes = ['vehicle_registration', 'insurance_certificate'];
 
 /// A message a driver can act on, from whatever the backend threw.
 String _friendlyError(Object error) {
@@ -61,7 +67,10 @@ String _friendlyError(Object error) {
 }
 
 class DriverOnboardingScreen extends ConsumerStatefulWidget {
-  const DriverOnboardingScreen({super.key});
+  const DriverOnboardingScreen({super.key, this.editing = false});
+
+  /// Changing an application that was already sent.
+  final bool editing;
 
   @override
   ConsumerState<DriverOnboardingScreen> createState() =>
@@ -71,6 +80,10 @@ class DriverOnboardingScreen extends ConsumerStatefulWidget {
 class _DriverOnboardingScreenState
     extends ConsumerState<DriverOnboardingScreen> {
   final _scroll = ScrollController();
+  final _firstName = TextEditingController();
+  final _lastName = TextEditingController();
+  final _phone = TextEditingController();
+  final _email = TextEditingController();
   final _nationalId = TextEditingController();
   final _licenceNumber = TextEditingController();
   final _registration = TextEditingController();
@@ -80,10 +93,15 @@ class _DriverOnboardingScreenState
   final _insuranceProvider = TextEditingController();
   final _insurancePolicy = TextEditingController();
 
+  // The contact the driver signed in with is taken from their account; they
+  // only enter the other one.
+  String? _signInPhone;
+  String? _signInEmail;
+
   PickedPhoto? _profilePhoto;
   final List<PickedPhoto> _vehiclePhotos = [];
   final Map<String, PickedPhoto?> _documents = {
-    for (final code in [..._driverCodes, ..._vehicleCodes]) code: null,
+    for (final code in applicationDocumentCodes) code: null,
   };
   DateTime? _licenceExpiry;
   DateTime? _insuranceExpiry;
@@ -108,10 +126,20 @@ class _DriverOnboardingScreenState
 
   // What a failed submit already saved, so a retry carries on from there.
   bool _savedProfile = false;
-  bool _savedDriver = false;
   String? _savedVehicleId;
   bool _savedVehiclePhotos = false;
   final Set<String> _savedDocuments = {};
+
+  // What is already on the server, from this or an earlier visit.
+  final Map<String, String> _documentIds = {};
+  final Map<String, Map<String, dynamic>> _documentDetails = {};
+  String? _photoUrl;
+  String _loadedAnswers = '';
+  List<Map<String, dynamic>> _documentTypes = const [];
+  bool _driverExists = false;
+  bool _photoOnFile = false;
+  bool _vehicleLocked = false;
+  List<String> _vehiclePhotosOnFile = const [];
   bool _savedDriverRequest = false;
   bool _savedVehicleRequest = false;
 
@@ -125,6 +153,10 @@ class _DriverOnboardingScreenState
   void dispose() {
     _scroll.dispose();
     for (final controller in [
+      _firstName,
+      _lastName,
+      _phone,
+      _email,
       _nationalId,
       _licenceNumber,
       _registration,
@@ -155,9 +187,23 @@ class _DriverOnboardingScreenState
           ? null
           : await client
                 .from('profiles')
-                .select('default_country_id')
+                .select(
+                  'default_country_id, avatar_url, full_name, phone, email',
+                )
                 .eq('id', uid)
                 .maybeSingle();
+      final name = _nameParts(profile?['full_name'] as String?);
+      _firstName.text = name.first;
+      _lastName.text = name.skip(1).join(' ');
+      final account = client.auth.currentUser;
+      final signInPhone = account?.phone?.trim() ?? '';
+      final signInEmail = account?.email?.trim() ?? '';
+      _signInPhone = signInPhone.isEmpty
+          ? null
+          : '+${signInPhone.replaceFirst('+', '')}';
+      _signInEmail = signInEmail.isEmpty ? null : signInEmail;
+      _phone.text = _signInPhone ?? profile?['phone'] as String? ?? '';
+      _email.text = _signInEmail ?? profile?['email'] as String? ?? '';
       final countries = await client
           .from('countries')
           .select('id, name, iso_code')
@@ -172,13 +218,188 @@ class _DriverOnboardingScreenState
               _countries.any((row) => row['id'].toString() == preferred)
           ? preferred
           : (_countries.isNotEmpty ? _countries.first['id'].toString() : null);
+      _photoOnFile =
+          (profile?['avatar_url'] as String?)?.trim().isNotEmpty ?? false;
+      if (widget.editing) await _loadPhotoUrl(client, profile?['avatar_url']);
+      _documentTypes = await client
+          .from('document_types')
+          .select('id, code, country_id')
+          .eq('is_active', true);
+      // Without its types a document cannot be recorded: say so now, before
+      // the driver fills everything in.
+      _requireDocumentTypes();
+      if (uid != null) await _loadSaved(client, uid);
       await _loadCountryContext();
+      if (widget.editing) {
+        _step = _furthestStep = _reviewStep;
+        _loadedAnswers = _answers;
+      }
     } catch (error) {
       _loadError = _friendlyError(error);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  /// The photo on file, to show in the form. The form works without it.
+  Future<void> _loadPhotoUrl(SupabaseClient client, Object? avatar) async {
+    final path = avatar?.toString().trim() ?? '';
+    if (path.isEmpty) return;
+    if (path.startsWith('http')) {
+      _photoUrl = path;
+      return;
+    }
+    try {
+      _photoUrl = await client.storage
+          .from('profile-photos')
+          .createSignedUrl(path, 60 * 60);
+    } catch (_) {
+      _photoUrl = null;
+    }
+  }
+
+  /// Everything entered, to tell whether leaving would lose a change.
+  String get _answers => [
+    for (final field in [
+      _firstName,
+      _lastName,
+      _phone,
+      _email,
+      _nationalId,
+      _licenceNumber,
+      _registration,
+      _capacity,
+      _year,
+      _color,
+      _insuranceProvider,
+      _insurancePolicy,
+    ])
+      field.text.trim(),
+    _isoDate(_licenceExpiry),
+    _isoDate(_insuranceExpiry),
+    _vehicleTypeId,
+    _makeId,
+    _modelId,
+    _profilePhoto != null,
+    _vehiclePhotos.length,
+    for (final photo in _documents.values) photo != null,
+  ].join('\n');
+
+  /// Catalogue type ids by code, for the chosen country.
+  Map<String, String> _requireDocumentTypes() {
+    final ids = <String, String>{};
+    for (final row in _documentTypes) {
+      final country = row['country_id']?.toString();
+      if (country != null && country != _countryId) continue;
+      final code = row['code'].toString();
+      if (country != null || !ids.containsKey(code)) {
+        ids[code] = row['id'].toString();
+      }
+    }
+    if (!applicationDocumentCodes.every(ids.containsKey)) {
+      throw StateError(
+        tr(
+          'SafeShift cannot receive driver documents right now. Please contact support.',
+          'SafeShift haiwezi kupokea nyaraka za madereva kwa sasa. Tafadhali wasiliana na msaada.',
+        ),
+      );
+    }
+    return ids;
+  }
+
+  /// Picks up an application that was started but not finished.
+  Future<void> _loadSaved(SupabaseClient client, String uid) async {
+    final driver = await client
+        .from('drivers')
+        .select('country_id, licence_number, licence_expiry')
+        .eq('id', uid)
+        .maybeSingle();
+    _driverExists = driver != null;
+    if (driver == null) return;
+    final country = driver['country_id']?.toString();
+    if (_countries.any((row) => row['id'].toString() == country)) {
+      _countryId = country;
+    }
+    _licenceNumber.text = driver['licence_number'] as String? ?? '';
+    _licenceExpiry = DateTime.tryParse('${driver['licence_expiry'] ?? ''}');
+
+    void restore(List<Map<String, dynamic>> rows) {
+      for (final row in rows) {
+        final code = (row['document_types'] as Map?)?['code'] as String?;
+        if (code == null || !_documents.containsKey(code)) continue;
+        _documentIds[code] = row['id'].toString();
+        _documentDetails[code] = row;
+        final number = row['document_number'] as String? ?? '';
+        if (code == 'national_id') _nationalId.text = number;
+        if (code == 'insurance_certificate') {
+          _insurancePolicy.text = number;
+          _insuranceProvider.text = row['issuer'] as String? ?? '';
+          _insuranceExpiry = DateTime.tryParse('${row['expires_at'] ?? ''}');
+        }
+      }
+    }
+
+    const columns =
+        'id, document_number, expires_at, issuer, document_types(code)';
+    restore(
+      await client
+          .from('driver_documents')
+          .select(columns)
+          .eq('driver_id', uid)
+          .eq('is_current', true),
+    );
+    final requests = await client
+        .from('verification_requests')
+        .select('id')
+        .eq('driver_id', uid)
+        .inFilter('status', ['pending', 'in_review'])
+        .limit(1);
+    _savedDriverRequest = requests.isNotEmpty;
+
+    final vehicle = await client
+        .from('vehicles')
+        .select(
+          'id, vehicle_type_id, registration_number, capacity_kg, year, '
+          'color, make_id, model_id, photo_urls, verification_status',
+        )
+        .eq('owner_profile_id', uid)
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    if (vehicle == null) return;
+    final vehicleId = vehicle['id'].toString();
+    _savedVehicleId = vehicleId;
+    _vehicleLocked = !isEditableStatus(
+      vehicle['verification_status'] as String?,
+    );
+    _vehicleTypeId = vehicle['vehicle_type_id']?.toString();
+    _makeId = vehicle['make_id']?.toString();
+    _modelId = vehicle['model_id']?.toString();
+    _registration.text = vehicle['registration_number'] as String? ?? '';
+    _capacity.text = '${vehicle['capacity_kg'] ?? ''}';
+    _year.text = '${vehicle['year'] ?? ''}';
+    _color.text = vehicle['color'] as String? ?? '';
+    _vehiclePhotosOnFile = [
+      for (final path in vehicle['photo_urls'] as List? ?? const []) '$path',
+    ];
+    restore(
+      await client
+          .from('vehicle_documents')
+          .select(columns)
+          .eq('vehicle_id', vehicleId)
+          .eq('is_current', true),
+    );
+    final vehicleRequests = await client
+        .from('verification_requests')
+        .select('id')
+        .eq('vehicle_id', vehicleId)
+        .inFilter('status', ['pending', 'in_review'])
+        .limit(1);
+    _savedVehicleRequest = _vehicleLocked || vehicleRequests.isNotEmpty;
+  }
+
+  bool _hasDocument(String code) =>
+      _documents[code] != null || _documentIds.containsKey(code);
 
   Future<void> _loadCountryContext() async {
     final client = ref.read(supabaseProvider);
@@ -196,10 +417,14 @@ class _DriverOnboardingScreenState
     }
     _vehicleTypes = await CatalogRepository(client)
         .getVehicleTypes(countryId: _countryId ?? '');
-    if (_vehicleTypeId == null ||
-        !_vehicleTypes.any((row) => row.id == _vehicleTypeId)) {
-      _vehicleTypeId = _vehicleTypes.isNotEmpty ? _vehicleTypes.first.id : null;
+    if (_vehicleLocked ||
+        _vehicleTypes.any((row) => row.id == _vehicleTypeId)) {
+      return;
     }
+    // A saved type that is no longer offered is chosen again, not guessed.
+    _vehicleTypeId = _vehicleTypeId != null && _savedVehicleId != null
+        ? null
+        : _vehicleTypes.firstOrNull?.id;
   }
 
   Future<void> _onCountryChanged(String? value) async {
@@ -243,8 +468,38 @@ class _DriverOnboardingScreenState
       case _photoStep:
         need(
           'profilePhoto',
-          _profilePhoto != null,
+          _profilePhoto != null || _photoOnFile,
           tr('Add a photo of your face', 'Ongeza picha ya uso wako'),
+        );
+        need(
+          'firstName',
+          _firstName.text.trim().isNotEmpty,
+          tr('Enter your first name', 'Weka jina lako la kwanza'),
+        );
+        // Approval asks for both names, five letters or more in all.
+        need(
+          'lastName',
+          _lastName.text.trim().isNotEmpty && _fullName.length >= 5,
+          _lastName.text.trim().isEmpty
+              ? tr('Enter your last name', 'Weka jina lako la mwisho')
+              : tr(
+                  'Enter your full name as on your ID',
+                  'Weka jina lako kamili kama kwenye kitambulisho',
+                ),
+        );
+        if (_signInPhone == null) {
+          final phone = checkPhone(_phone.text);
+          need(
+            'phone',
+            phone.isValid,
+            phone.error ??
+                tr('Enter your phone number', 'Weka namba yako ya simu'),
+          );
+        }
+        need(
+          'email',
+          _signInEmail != null || Validators.isValidEmail(_email.text.trim()),
+          tr('Enter a valid email address', 'Weka barua pepe sahihi'),
         );
       case _identityStep:
         need(
@@ -257,7 +512,7 @@ class _DriverOnboardingScreenState
         );
         need(
           'national_id',
-          _documents['national_id'] != null,
+          _hasDocument('national_id'),
           tr('Add a photo of your ID', 'Ongeza picha ya kitambulisho chako'),
         );
         need(
@@ -269,7 +524,7 @@ class _DriverOnboardingScreenState
         if (licence != null) problems['licenceExpiry'] = licence;
         need(
           'driving_licence',
-          _documents['driving_licence'] != null,
+          _hasDocument('driving_licence'),
           tr('Add a photo of your licence', 'Ongeza picha ya leseni yako'),
         );
       case _vehicleStep:
@@ -301,18 +556,24 @@ class _DriverOnboardingScreenState
             'Weka kilo ngapi linaweza kubeba',
           ),
         );
-        final year = _year.text.trim();
-        if (year.isNotEmpty) {
-          final value = int.tryParse(year);
+        // Approval asks for both; make and model stay optional. An approved
+        // vehicle's details are not shown here, so they are not asked for.
+        if (!_vehicleLocked) {
+          final year = int.tryParse(_year.text.trim());
           need(
             'year',
-            value != null && value >= 1950 && value <= DateTime.now().year + 1,
+            year != null && year >= 1950 && year <= DateTime.now().year + 1,
             tr('Enter a valid year', 'Weka mwaka sahihi'),
+          );
+          need(
+            'color',
+            _color.text.trim().length >= 3,
+            tr('Enter the colour', 'Weka rangi'),
           );
         }
         need(
           'vehiclePhotos',
-          _vehiclePhotos.isNotEmpty,
+          _vehiclePhotos.isNotEmpty || _vehiclePhotosOnFile.isNotEmpty,
           tr(
             'Add at least one photo of your vehicle',
             'Ongeza angalau picha moja ya gari lako',
@@ -320,7 +581,7 @@ class _DriverOnboardingScreenState
         );
         need(
           'vehicle_registration',
-          _documents['vehicle_registration'] != null,
+          _hasDocument('vehicle_registration'),
           tr(
             'Add a photo of the registration card',
             'Ongeza picha ya kadi ya usajili',
@@ -341,7 +602,7 @@ class _DriverOnboardingScreenState
         if (insurance != null) problems['insuranceExpiry'] = insurance;
         need(
           'insurance_certificate',
-          _documents['insurance_certificate'] != null,
+          _hasDocument('insurance_certificate'),
           tr('Add a photo of the certificate', 'Ongeza picha ya cheti'),
         );
       case _reviewStep:
@@ -395,12 +656,46 @@ class _DriverOnboardingScreenState
     if (_step == _reviewStep) {
       _submit();
     } else {
-      _goTo(_step + 1);
+      _goTo(widget.editing ? _reviewStep : _step + 1);
     }
   }
 
   void _back() {
-    if (_step > 0 && !_saving) _goTo(_step - 1);
+    if (_saving) return;
+    if (widget.editing) {
+      _step == _reviewStep ? _leaveEditing() : _goTo(_reviewStep);
+    } else if (_step > 0) {
+      _goTo(_step - 1);
+    }
+  }
+
+  Future<void> _leaveEditing() async {
+    if (!_loading && _loadError == null && _answers != _loadedAnswers) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('Discard changes?', 'Uache mabadiliko?')),
+          content: Text(
+            tr(
+              'Your changes have not been sent.',
+              'Mabadiliko yako hayajatumwa.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(tr('Keep editing', 'Endelea kuhariri')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(tr('Discard', 'Acha')),
+            ),
+          ],
+        ),
+      );
+      if (leave != true) return;
+    }
+    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _signOut() async {
@@ -451,7 +746,7 @@ class _DriverOnboardingScreenState
   Future<void> _addVehiclePhotos() async {
     final photos = await pickVehiclePhotos(
       context,
-      limit: maxVehiclePhotos - _vehiclePhotos.length,
+      limit: maxVehiclePhotos - _vehiclePhotoCount,
     );
     if (photos.isNotEmpty && mounted) {
       setState(() {
@@ -516,59 +811,82 @@ class _DriverOnboardingScreenState
     final router = GoRouter.of(context);
     setState(() => _saving = true);
     try {
+      if (widget.editing) await _checkStillEditable(client, uid);
+      final typeIds = _requireDocumentTypes();
+      await _saveContact(client, uid);
       if (!_savedProfile) {
         _progress(tr('Saving your photo…', 'Inahifadhi picha yako…'), 0.05);
-        await client
-            .from('profiles')
-            .update({'default_country_id': _countryId})
-            .eq('id', uid);
-        await uploadProfilePhoto(client, uid, _profilePhoto!);
+        if (!_driverExists) {
+          await client
+              .from('profiles')
+              .update({'default_country_id': _countryId})
+              .eq('id', uid);
+        }
+        if (_profilePhoto != null) {
+          await uploadProfilePhoto(client, uid, _profilePhoto!);
+        }
         _savedProfile = true;
       }
 
-      if (!_savedDriver) {
-        _progress(
-          tr(
-            'Creating your driver account…',
-            'Inaunda akaunti yako ya dereva…',
-          ),
-          0.15,
-        );
+      _progress(
+        _driverExists
+            ? tr('Saving your details…', 'Inahifadhi taarifa zako…')
+            : tr(
+                'Creating your driver account…',
+                'Inaunda akaunti yako ya dereva…',
+              ),
+        0.15,
+      );
+      // Country and city are set once, when the record is created.
+      final licence = {
+        'licence_number': _licenceNumber.text.trim(),
+        'licence_expiry': _isoDate(_licenceExpiry),
+      };
+      if (_driverExists) {
+        await client.from('drivers').update(licence).eq('id', uid);
+      } else {
         await client.from('drivers').insert({
+          ...licence,
           'id': uid,
           'country_id': _countryId,
           'home_city_id': _cityId,
-          'licence_number': _licenceNumber.text.trim(),
-          'licence_expiry': _isoDate(_licenceExpiry),
           'licence_country_id': _countryId,
           'verification_status': 'pending',
         });
-        _savedDriver = true;
+        _driverExists = true;
       }
 
+      final vehicleDetails = {
+        'vehicle_type_id': _vehicleTypeId,
+        'registration_number': _registration.text.trim().toUpperCase(),
+        'capacity_kg': double.parse(_capacity.text.trim()),
+        'year': int.tryParse(_year.text.trim()),
+        'color': _color.text.trim(),
+        'make_id': _makeId,
+        'model_id': _modelId,
+      };
       if (_savedVehicleId == null) {
         _progress(tr('Adding your vehicle…', 'Inaongeza gari lako…'), 0.25);
         final vehicle = await client
             .from('vehicles')
             .insert({
+              ...vehicleDetails,
               'country_id': _countryId,
               'home_city_id': _cityId,
+              'registration_country_id': _countryId,
               'primary_driver_id': uid,
               'owner_type': 'individual',
               'owner_profile_id': uid,
-              'vehicle_type_id': _vehicleTypeId,
-              'registration_number': _registration.text.trim().toUpperCase(),
-              'registration_country_id': _countryId,
-              'capacity_kg': double.parse(_capacity.text.trim()),
-              'year': int.tryParse(_year.text.trim()),
-              'color': _color.text.trim().isEmpty ? null : _color.text.trim(),
-              'make_id': _makeId,
-              'model_id': _modelId,
               'verification_status': 'pending',
             })
             .select('id')
             .single();
         _savedVehicleId = vehicle['id'] as String;
+      } else if (!_vehicleLocked) {
+        await client
+            .from('vehicles')
+            .update(vehicleDetails)
+            .eq('id', _savedVehicleId!);
       }
       final vehicleId = _savedVehicleId!;
 
@@ -577,19 +895,17 @@ class _DriverOnboardingScreenState
           tr('Uploading vehicle photos…', 'Inapakia picha za gari…'),
           0.35,
         );
-        await addVehiclePhotos(client, vehicleId, _vehiclePhotos);
+        if (_vehiclePhotos.isNotEmpty) {
+          await addVehiclePhotos(
+            client,
+            vehicleId,
+            _vehiclePhotos,
+            existing: _vehiclePhotosOnFile,
+          );
+        }
         _savedVehiclePhotos = true;
       }
 
-      final documentTypes = await client
-          .from('document_types')
-          .select('id, code')
-          .eq('is_active', true)
-          .inFilter('applies_to', ['driver', 'vehicle', 'both']);
-      final typeIds = <String, String>{
-        for (final row in documentTypes)
-          row['code'].toString(): row['id'].toString(),
-      };
       final numbers = <String, String>{
         'national_id': _nationalId.text.trim(),
         'driving_licence': _licenceNumber.text.trim(),
@@ -600,10 +916,9 @@ class _DriverOnboardingScreenState
         'driving_licence': _licenceExpiry,
         'insurance_certificate': _insuranceExpiry,
       };
-      final codes = [..._driverCodes, ..._vehicleCodes];
+      const codes = applicationDocumentCodes;
       for (var i = 0; i < codes.length; i++) {
         final code = codes[i];
-        if (_savedDocuments.contains(code)) continue;
         _progress(
           tr(
             'Uploading documents (${i + 1} of ${codes.length})…',
@@ -611,36 +926,68 @@ class _DriverOnboardingScreenState
           ),
           0.45 + 0.4 * (i / codes.length),
         );
-        final photo = _documents[code]!;
-        final isDriverDoc = _driverCodes.contains(code);
-        final path =
-            '${isDriverDoc ? uid : vehicleId}/${DateTime.now().microsecondsSinceEpoch}_$code.${photo.extension}';
-        await client.storage
-            .from(isDriverDoc ? 'driver-documents' : 'vehicle-documents')
-            .uploadBinary(
-              path,
-              photo.bytes,
-              fileOptions: FileOptions(
-                contentType: photo.mimeType,
-                upsert: false,
+        // A retry does not upload the same photo twice, but still saves the
+        // numbers and dates, which may have changed since.
+        final photo = _savedDocuments.contains(code) ? null : _documents[code];
+        final isDriverDoc = driverDocumentCodes.contains(code);
+        final table = isDriverDoc ? 'driver_documents' : 'vehicle_documents';
+        final details = <String, dynamic>{
+          'document_number': numbers[code],
+          'expires_at': _isoDate(expiries[code]),
+          if (code == 'insurance_certificate')
+            'issuer': _insuranceProvider.text.trim(),
+        };
+        if (photo != null) {
+          final path =
+              '${isDriverDoc ? uid : vehicleId}/${DateTime.now().microsecondsSinceEpoch}_$code.${photo.extension}';
+          await client.storage
+              .from(isDriverDoc ? 'driver-documents' : 'vehicle-documents')
+              .uploadBinary(
+                path,
+                photo.bytes,
+                fileOptions: FileOptions(
+                  contentType: photo.mimeType,
+                  upsert: false,
+                ),
+              );
+          details.addAll({
+            'file_path': path,
+            'file_mime_type': photo.mimeType,
+            'file_size_bytes': photo.bytes.length,
+          });
+        }
+        // One current document per type: a replacement updates the record.
+        final existingId = _documentIds[code];
+        if (existingId != null) {
+          final updated = await client
+              .from(table)
+              .update(details)
+              .eq('id', existingId)
+              .eq('verification_status', 'pending')
+              .select('id');
+          // Staff already decided on this one: never drop a change silently.
+          final before = _documentDetails[code];
+          if (updated.isEmpty &&
+              details.entries.any((e) => before?[e.key] != e.value)) {
+            throw StateError(
+              tr(
+                'A document SafeShift has already checked cannot be changed here. Contact support.',
+                'Hati ambayo SafeShift imeshaikagua haiwezi kubadilishwa hapa. Wasiliana na msaada.',
               ),
             );
-        final typeId = typeIds[code];
-        if (typeId != null) {
-          await client
-              .from(isDriverDoc ? 'driver_documents' : 'vehicle_documents')
+          }
+        } else {
+          final saved = await client
+              .from(table)
               .insert({
+                ...details,
                 if (isDriverDoc) 'driver_id': uid else 'vehicle_id': vehicleId,
-                'document_type_id': typeId,
-                'document_number': numbers[code],
-                'expires_at': _isoDate(expiries[code]),
-                if (code == 'insurance_certificate')
-                  'issuer': _insuranceProvider.text.trim(),
-                'file_path': path,
-                'file_mime_type': photo.mimeType,
-                'file_size_bytes': photo.bytes.length,
+                'document_type_id': typeIds[code],
                 'verification_status': 'pending',
-              });
+              })
+              .select('id')
+              .single();
+          _documentIds[code] = saved['id'].toString();
         }
         _savedDocuments.add(code);
       }
@@ -669,6 +1016,23 @@ class _DriverOnboardingScreenState
 
       _progress(tr('Done', 'Imekamilika'), 1);
       await ref.read(authProvider.notifier).refreshProfile();
+      if (widget.editing) {
+        if (!mounted) return;
+        ref.invalidate(driverApplicationProvider);
+        ref.invalidate(driverProfileStateProvider);
+        // These two show their cached copy first, so refresh them fully.
+        await Future.wait([
+          ref.read(vehicleStateProvider.notifier).refresh(),
+          ref.read(documentsStateProvider.notifier).refresh(),
+        ]);
+        if (!mounted) return;
+        AppSnackbar.showSuccess(
+          context,
+          tr('Your changes were sent.', 'Mabadiliko yako yametumwa.'),
+        );
+        Navigator.of(context).pop();
+        return;
+      }
       router.go('/home');
       router.push('/verification');
     } catch (error) {
@@ -692,6 +1056,56 @@ class _DriverOnboardingScreenState
     }
   }
 
+  static List<String> _nameParts(String? name) =>
+      (name ?? '').trim().split(RegExp(r'\s+'));
+
+  String get _fullName =>
+      _nameParts('${_firstName.text} ${_lastName.text}').join(' ');
+
+  /// Saves the driver's name and the contact they typed in. The one they signed in with is
+  /// already on their profile.
+  Future<void> _saveContact(SupabaseClient client, String uid) async {
+    final contact = {
+      'full_name': _fullName,
+      if (_signInPhone == null) 'phone': checkPhone(_phone.text).e164,
+      if (_signInEmail == null) 'email': _email.text.trim().toLowerCase(),
+    };
+    try {
+      await client.from('profiles').update(contact).eq('id', uid);
+    } on PostgrestException catch (error) {
+      if (error.code != '23505') rethrow;
+      if (mounted) _goTo(_photoStep);
+      throw StateError(
+        error.message.contains('phone')
+            ? tr(
+                'This phone number belongs to another SafeShift account.',
+                'Namba hii ya simu ni ya akaunti nyingine ya SafeShift.',
+              )
+            : tr(
+                'This email belongs to another SafeShift account.',
+                'Barua pepe hii ni ya akaunti nyingine ya SafeShift.',
+              ),
+      );
+    }
+  }
+
+  /// Staff may have approved the driver while the form was open.
+  Future<void> _checkStillEditable(SupabaseClient client, String uid) async {
+    final row = await client
+        .from('drivers')
+        .select('verification_status')
+        .eq('id', uid)
+        .single();
+    if (!isEditableStatus(row['verification_status'] as String?)) {
+      throw StateError(
+        tr(
+          'SafeShift has already decided on your application, so these details can no longer be changed here.',
+          'SafeShift imeshaamua kuhusu maombi yako, hivyo taarifa hizi haziwezi kubadilishwa hapa tena.',
+        ),
+      );
+    }
+  }
+
   static String? _isoDate(DateTime? value) =>
       value?.toIso8601String().split('T').first;
 
@@ -702,14 +1116,18 @@ class _DriverOnboardingScreenState
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _step == 0 && !_saving,
+      canPop: !widget.editing && _step == 0 && !_saving,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(tr('Get verified', 'Thibitishwa')),
-          leading: _step > 0
+          title: Text(
+            widget.editing
+                ? tr('Edit your details', 'Hariri taarifa zako')
+                : tr('Get verified', 'Thibitishwa'),
+          ),
+          leading: widget.editing || _step > 0
               ? IconButton(
                   tooltip: tr('Back', 'Rudi'),
                   onPressed: _saving ? null : _back,
@@ -717,18 +1135,19 @@ class _DriverOnboardingScreenState
                 )
               : null,
           actions: [
-            PopupMenuButton<String>(
-              enabled: !_saving,
-              onSelected: (value) {
-                if (value == 'sign_out') _signOut();
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'sign_out',
-                  child: Text(tr('Sign out', 'Toka')),
-                ),
-              ],
-            ),
+            if (!widget.editing)
+              PopupMenuButton<String>(
+                enabled: !_saving,
+                onSelected: (value) {
+                  if (value == 'sign_out') _signOut();
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'sign_out',
+                    child: Text(tr('Sign out', 'Toka')),
+                  ),
+                ],
+              ),
           ],
         ),
         body: _loading
@@ -816,7 +1235,7 @@ class _DriverOnboardingScreenState
             ],
             Row(
               children: [
-                if (_step > 0) ...[
+                if (_step > 0 && !widget.editing) ...[
                   OutlinedButton(
                     onPressed: _saving ? null : _back,
                     style: OutlinedButton.styleFrom(
@@ -836,10 +1255,14 @@ class _DriverOnboardingScreenState
                       last
                           ? (_saving
                                 ? tr('Submitting…', 'Inatuma…')
+                                : widget.editing
+                                ? tr('Send changes', 'Tuma mabadiliko')
                                 : tr(
                                     'Submit for verification',
                                     'Tuma kwa uthibitisho',
                                   ))
+                          : widget.editing
+                          ? tr('Done', 'Tayari')
                           : tr('Continue', 'Endelea'),
                     ),
                   ),
@@ -852,7 +1275,7 @@ class _DriverOnboardingScreenState
     );
   }
 
-  // --- Step 1: photo -------------------------------------------------------
+  // --- Step 1: about you -------------------------------------------------------
 
   Widget _photoStepView() {
     final error = _error(_photoStep, 'profilePhoto');
@@ -860,7 +1283,7 @@ class _DriverOnboardingScreenState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _StepIntro(
-          title: tr('Add your photo', 'Ongeza picha yako'),
+          title: tr('About you', 'Kukuhusu'),
           body: tr(
             'Customers see this photo so they know who is arriving. SafeShift staff also match it to your ID.',
             'Wateja huona picha hii ili wajue nani anakuja. Wafanyakazi wa SafeShift pia huilinganisha na kitambulisho chako.',
@@ -875,6 +1298,7 @@ class _DriverOnboardingScreenState
               children: [
                 ProfilePhotoAvatar(
                   bytes: _profilePhoto?.bytes,
+                  url: _photoUrl,
                   radius: 72,
                   missing: error != null,
                 ),
@@ -908,12 +1332,12 @@ class _DriverOnboardingScreenState
           child: FilledButton.tonalIcon(
             onPressed: _pickProfilePhoto,
             icon: Icon(
-              _profilePhoto == null
+              _profilePhoto == null && !_photoOnFile
                   ? Icons.photo_camera_front_outlined
                   : Icons.refresh_rounded,
             ),
             label: Text(
-              _profilePhoto == null
+              _profilePhoto == null && !_photoOnFile
                   ? tr('Add your photo', 'Ongeza picha yako')
                   : tr('Retake photo', 'Piga picha upya'),
             ),
@@ -938,8 +1362,80 @@ class _DriverOnboardingScreenState
           icon: Icons.person_outline,
           text: tr('Only you in the photo', 'Wewe peke yako kwenye picha'),
         ),
+        const SizedBox(height: AppSizes.lg),
+        ..._contactFields(),
       ],
     );
+  }
+
+  List<Widget> _contactFields() {
+    final phoneError = _error(_photoStep, 'phone');
+    // The phone field judges a full-length number itself.
+    final phoneIsShort = _phone.text.replaceAll(RegExp(r'\D'), '').length < 9;
+    return [
+      TextField(
+        controller: _firstName,
+        textInputAction: TextInputAction.next,
+        textCapitalization: TextCapitalization.words,
+        autofillHints: const [AutofillHints.givenName],
+        onChanged: _refresh,
+        decoration: InputDecoration(
+          labelText: tr('First name', 'Jina la kwanza'),
+          prefixIcon: const Icon(Icons.person_outline),
+          errorText: _error(_photoStep, 'firstName'),
+        ),
+      ),
+      const SizedBox(height: AppSizes.sm),
+      TextField(
+        controller: _lastName,
+        textInputAction: TextInputAction.next,
+        textCapitalization: TextCapitalization.words,
+        autofillHints: const [AutofillHints.familyName],
+        onChanged: _refresh,
+        decoration: InputDecoration(
+          labelText: tr('Last name', 'Jina la mwisho'),
+          prefixIcon: const Icon(Icons.person_outline),
+          helperText: tr('As on your ID', 'Kama kwenye kitambulisho chako'),
+          errorText: _error(_photoStep, 'lastName'),
+        ),
+      ),
+      const SizedBox(height: AppSizes.sm),
+      if (_signInPhone != null)
+        _SignInContact(
+          label: tr('Phone number', 'Namba ya simu'),
+          value: _signInPhone!,
+          icon: Icons.phone_outlined,
+        )
+      else ...[
+        PhoneNumberField(
+          controller: _phone,
+          textInputAction: TextInputAction.next,
+          onChanged: _refresh,
+        ),
+        if (phoneError != null && phoneIsShort) _ErrorLine(phoneError),
+      ],
+      const SizedBox(height: AppSizes.sm),
+      if (_signInEmail != null)
+        _SignInContact(
+          label: tr('Email', 'Barua pepe'),
+          value: _signInEmail!,
+          icon: Icons.mail_outline_rounded,
+        )
+      else
+        TextField(
+          controller: _email,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.done,
+          autocorrect: false,
+          autofillHints: const [AutofillHints.email],
+          onChanged: _refresh,
+          decoration: InputDecoration(
+            labelText: tr('Email', 'Barua pepe'),
+            prefixIcon: const Icon(Icons.mail_outline_rounded),
+            errorText: _error(_photoStep, 'email'),
+          ),
+        ),
+    ];
   }
 
   // --- Step 2: identity ----------------------------------------------------
@@ -982,6 +1478,7 @@ class _DriverOnboardingScreenState
             'Upande wa mbele, pembe zote nne zionekane',
           ),
           photo: _documents['national_id'],
+          onFile: _documentIds.containsKey('national_id'),
           error: _error(step, 'national_id'),
           onTap: () => _pickDocument('national_id'),
         ),
@@ -1019,6 +1516,7 @@ class _DriverOnboardingScreenState
             'Upande wenye picha yako na namba',
           ),
           photo: _documents['driving_licence'],
+          onFile: _documentIds.containsKey('driving_licence'),
           error: _error(step, 'driving_licence'),
           onTap: () => _pickDocument('driving_licence'),
         ),
@@ -1058,143 +1556,27 @@ class _DriverOnboardingScreenState
                 child: Text(row['name'].toString()),
               ),
           ],
-          onChanged: _countries.isEmpty ? null : _onCountryChanged,
-        ),
-        const SizedBox(height: AppSizes.sm),
-        DropdownButtonFormField<String>(
-          key: ValueKey('vehicle-type-$_countryId'),
-          initialValue: _vehicleTypeId,
-          isExpanded: true,
-          decoration: InputDecoration(
-            labelText: tr('Vehicle type', 'Aina ya gari'),
-            errorText: _error(step, 'vehicleType'),
-          ),
-          items: [
-            for (final row in _vehicleTypes)
-              DropdownMenuItem(
-                value: row.id,
-                child: Row(
-                  children: [
-                    CatalogIcon(
-                      iconUrl: row.iconUrl,
-                      supabaseUrl: _iconBaseUrl,
-                      fallbackIcon: Icons.local_shipping_outlined,
-                      size: 20,
-                      width: 36,
-                      height: 24,
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        row.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-          onChanged: _vehicleTypes.isEmpty
+          onChanged: _countries.isEmpty || _driverExists
               ? null
-              : (value) => setState(() => _vehicleTypeId = value),
-        ),
-        if (_countryId != null && _vehicleTypes.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSizes.xs),
-            child: CatalogEmptyNotice(
-              kind: CatalogKind.vehicles,
-              message: tr(
-                'No vehicle categories are published for this country. Contact support to get one added.',
-                'Hakuna aina za magari zilizochapishwa kwa nchi hii. Wasiliana na msaada ili iongezwe.',
-              ),
-            ),
-          ),
-        const SizedBox(height: AppSizes.sm),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 3,
-              child: TextField(
-                controller: _registration,
-                textInputAction: TextInputAction.next,
-                textCapitalization: TextCapitalization.characters,
-                onChanged: _refresh,
-                decoration: InputDecoration(
-                  labelText: tr('Plate number', 'Namba ya usajili'),
-                  errorText: _error(step, 'registration'),
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSizes.sm),
-            Expanded(
-              flex: 2,
-              child: TextField(
-                controller: _capacity,
-                textInputAction: TextInputAction.next,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                onChanged: _refresh,
-                decoration: InputDecoration(
-                  labelText: tr('Capacity', 'Uwezo wa kubeba'),
-                  suffixText: 'kg',
-                  errorText: _error(step, 'capacity'),
-                ),
-              ),
-            ),
-          ],
+              : _onCountryChanged,
         ),
         const SizedBox(height: AppSizes.sm),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _year,
-                textInputAction: TextInputAction.next,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(4),
-                ],
-                onChanged: _refresh,
-                decoration: InputDecoration(
-                  labelText: tr('Year (optional)', 'Mwaka (si lazima)'),
-                  errorText: _error(step, 'year'),
-                ),
-              ),
+        if (_vehicleLocked)
+          _Tip(
+            icon: Icons.lock_outline_rounded,
+            text: tr(
+              'SafeShift has already checked this vehicle. Contact support to change its details.',
+              'SafeShift imeshakagua gari hili. Wasiliana na msaada kubadilisha taarifa zake.',
             ),
-            const SizedBox(width: AppSizes.sm),
-            Expanded(
-              child: TextField(
-                controller: _color,
-                textInputAction: TextInputAction.done,
-                textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(
-                  labelText: tr('Colour (optional)', 'Rangi (si lazima)'),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSizes.sm),
-        MakeModelFields(
-          client: ref.read(supabaseProvider),
-          vehicleTypeId: _vehicleTypeId,
-          makeId: _makeId,
-          modelId: _modelId,
-          onChanged: (makeId, modelId) => setState(() {
-            _makeId = makeId;
-            _modelId = modelId;
-          }),
-        ),
+          )
+        else
+          ..._vehicleDetailFields(step),
         const SizedBox(height: AppSizes.lg),
         _FieldLabel(
           title: tr('Vehicle photos', 'Picha za gari'),
           hint: tr(
-            'The whole vehicle with the plate visible. ${_vehiclePhotos.length} of $maxVehiclePhotos added.',
-            'Gari zima na namba ya usajili ionekane. Picha ${_vehiclePhotos.length} kati ya $maxVehiclePhotos zimeongezwa.',
+            'The whole vehicle with the plate visible. $_vehiclePhotoCount of $maxVehiclePhotos added.',
+            'Gari zima na namba ya usajili ionekane. Picha $_vehiclePhotoCount kati ya $maxVehiclePhotos zimeongezwa.',
           ),
         ),
         const SizedBox(height: AppSizes.sm),
@@ -1210,7 +1592,7 @@ class _DriverOnboardingScreenState
                   _savedVehiclePhotos = false;
                 }),
               ),
-            if (_vehiclePhotos.length < maxVehiclePhotos)
+            if (_vehiclePhotoCount < maxVehiclePhotos)
               AddVehiclePhotoTile(
                 onTap: _addVehiclePhotos,
                 missing: photosError != null,
@@ -1229,12 +1611,146 @@ class _DriverOnboardingScreenState
             'Kadi ya gari au cheti cha usajili',
           ),
           photo: _documents['vehicle_registration'],
+          onFile: _documentIds.containsKey('vehicle_registration'),
           error: _error(step, 'vehicle_registration'),
           onTap: () => _pickDocument('vehicle_registration'),
         ),
       ],
     );
   }
+
+  List<Widget> _vehicleDetailFields(int step) => [
+    DropdownButtonFormField<String>(
+      key: ValueKey('vehicle-type-$_countryId'),
+      initialValue: _vehicleTypeId,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: tr('Vehicle type', 'Aina ya gari'),
+        errorText: _error(step, 'vehicleType'),
+      ),
+      items: [
+        for (final row in _vehicleTypes)
+          DropdownMenuItem(
+            value: row.id,
+            child: Row(
+              children: [
+                CatalogIcon(
+                  iconUrl: row.iconUrl,
+                  supabaseUrl: _iconBaseUrl,
+                  fallbackIcon: Icons.local_shipping_outlined,
+                  size: 20,
+                  width: 36,
+                  height: 24,
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    row.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+      onChanged: _vehicleTypes.isEmpty
+          ? null
+          : (value) => setState(() => _vehicleTypeId = value),
+    ),
+    if (_countryId != null && _vehicleTypes.isEmpty)
+      Padding(
+        padding: const EdgeInsets.only(top: AppSizes.xs),
+        child: CatalogEmptyNotice(
+          kind: CatalogKind.vehicles,
+          message: tr(
+            'No vehicle categories are published for this country. Contact support to get one added.',
+            'Hakuna aina za magari zilizochapishwa kwa nchi hii. Wasiliana na msaada ili iongezwe.',
+          ),
+        ),
+      ),
+    const SizedBox(height: AppSizes.sm),
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 3,
+          child: TextField(
+            controller: _registration,
+            textInputAction: TextInputAction.next,
+            textCapitalization: TextCapitalization.characters,
+            onChanged: _refresh,
+            decoration: InputDecoration(
+              labelText: tr('Plate number', 'Namba ya usajili'),
+              errorText: _error(step, 'registration'),
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSizes.sm),
+        Expanded(
+          flex: 2,
+          child: TextField(
+            controller: _capacity,
+            textInputAction: TextInputAction.next,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: _refresh,
+            decoration: InputDecoration(
+              labelText: tr('Capacity', 'Uwezo wa kubeba'),
+              suffixText: 'kg',
+              errorText: _error(step, 'capacity'),
+            ),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: AppSizes.sm),
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _year,
+            textInputAction: TextInputAction.next,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(4),
+            ],
+            onChanged: _refresh,
+            decoration: InputDecoration(
+              labelText: tr('Year', 'Mwaka'),
+              errorText: _error(step, 'year'),
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSizes.sm),
+        Expanded(
+          child: TextField(
+            controller: _color,
+            onChanged: _refresh,
+            textInputAction: TextInputAction.done,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              labelText: tr('Colour', 'Rangi'),
+              errorText: _error(step, 'color'),
+            ),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: AppSizes.sm),
+    MakeModelFields(
+      client: ref.read(supabaseProvider),
+      vehicleTypeId: _vehicleTypeId,
+      makeId: _makeId,
+      modelId: _modelId,
+      onChanged: (makeId, modelId) => setState(() {
+        _makeId = makeId;
+        _modelId = modelId;
+      }),
+    ),
+  ];
 
   // --- Step 4: insurance ---------------------------------------------------
 
@@ -1295,6 +1811,7 @@ class _DriverOnboardingScreenState
             'Ukurasa unaoonyesha namba ya bima na tarehe',
           ),
           photo: _documents['insurance_certificate'],
+          onFile: _documentIds.containsKey('insurance_certificate'),
           error: _error(step, 'insurance_certificate'),
           onTap: () => _pickDocument('insurance_certificate'),
         ),
@@ -1320,11 +1837,19 @@ class _DriverOnboardingScreenState
         _StepIntro(title: tr('Check and submit', 'Hakiki na utume')),
         const SizedBox(height: AppSizes.lg),
         _ReviewSection(
-          title: tr('Photo', 'Picha'),
+          title: tr('About you', 'Kukuhusu'),
           complete: _problems(_photoStep).isEmpty,
           onEdit: () => _goTo(_photoStep),
-          leading: ProfilePhotoAvatar(bytes: _profilePhoto?.bytes, radius: 22),
-          rows: const [],
+          leading: ProfilePhotoAvatar(
+            bytes: _profilePhoto?.bytes,
+            url: _photoUrl,
+            radius: 22,
+          ),
+          rows: [
+            (tr('Name', 'Jina'), _fullName),
+            (tr('Phone', 'Simu'), _phone.text.trim()),
+            (tr('Email', 'Barua pepe'), _email.text.trim()),
+          ],
         ),
         _ReviewSection(
           title: tr('Identity', 'Utambulisho'),
@@ -1340,8 +1865,8 @@ class _DriverOnboardingScreenState
             (
               tr('Documents', 'Nyaraka'),
               tr(
-                '${_photoCount(_driverCodes)} of 2 photos',
-                'Picha ${_photoCount(_driverCodes)} kati ya 2',
+                '${_photoCount(driverDocumentCodes)} of 2 photos',
+                'Picha ${_photoCount(driverDocumentCodes)} kati ya 2',
               ),
             ),
           ],
@@ -1358,7 +1883,7 @@ class _DriverOnboardingScreenState
               _registration.text.trim().toUpperCase(),
             ),
             (tr('Capacity', 'Uwezo wa kubeba'), '${_capacity.text.trim()} kg'),
-            (tr('Photos', 'Picha'), '${_vehiclePhotos.length}'),
+            (tr('Photos', 'Picha'), '$_vehiclePhotoCount'),
           ],
         ),
         _ReviewSection(
@@ -1430,8 +1955,10 @@ class _DriverOnboardingScreenState
     );
   }
 
-  int _photoCount(List<String> codes) =>
-      codes.where((code) => _documents[code] != null).length;
+  int _photoCount(List<String> codes) => codes.where(_hasDocument).length;
+
+  int get _vehiclePhotoCount =>
+      _vehiclePhotosOnFile.length + _vehiclePhotos.length;
 }
 
 // ---------------------------------------------------------------------------
@@ -1605,6 +2132,33 @@ class _FieldLabel extends StatelessWidget {
   );
 }
 
+/// The phone or email the driver signed in with: shown, not typed again.
+class _SignInContact extends StatelessWidget {
+  const _SignInContact({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => InputDecorator(
+    decoration: InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon),
+      suffixIcon: Icon(
+        Icons.check_circle_rounded,
+        color: context.colors.secondary,
+      ),
+      helperText: tr('From your sign-in', 'Kutoka ulivyoingia kwenye akaunti'),
+    ),
+    child: Text(value, style: TextStyles.body),
+  );
+}
+
 class _ErrorLine extends StatelessWidget {
   const _ErrorLine(this.message);
   final String message;
@@ -1677,6 +2231,7 @@ class _DocumentPicker extends StatelessWidget {
     required this.label,
     required this.hint,
     required this.photo,
+    required this.onFile,
     required this.error,
     required this.onTap,
   });
@@ -1684,13 +2239,16 @@ class _DocumentPicker extends StatelessWidget {
   final String label;
   final String hint;
   final PickedPhoto? photo;
+
+  /// Already uploaded on an earlier visit.
+  final bool onFile;
   final String? error;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final added = photo != null;
+    final added = photo != null || onFile;
     final borderColor = error != null
         ? colors.error
         : added
@@ -1719,12 +2277,14 @@ class _DocumentPicker extends StatelessWidget {
                     child: SizedBox(
                       width: 64,
                       height: 48,
-                      child: added
+                      child: photo != null
                           ? Image.memory(photo!.bytes, fit: BoxFit.cover)
                           : ColoredBox(
                               color: colors.surfaceContainerHighest,
                               child: Icon(
-                                Icons.add_a_photo_outlined,
+                                onFile
+                                    ? Icons.description_outlined
+                                    : Icons.add_a_photo_outlined,
                                 color: error != null
                                     ? colors.error
                                     : colors.onSurfaceVariant,

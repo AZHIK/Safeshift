@@ -14,6 +14,9 @@ import '../../../core/widgets/feedback/app_empty_state.dart';
 import '../../../core/widgets/feedback/app_error_view.dart';
 import '../../../core/widgets/feedback/app_snackbar.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../profile/data/contact_verifier.dart';
+import '../../profile/presentation/widgets/verify_contact_sheet.dart';
+import '../providers/driver_application_provider.dart';
 import 'verification_photos.dart';
 
 String _date(dynamic value) {
@@ -88,7 +91,15 @@ class DriverVerificationStatusScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
-    final status = auth.driverVerificationStatus ?? 'pending';
+    final application = ref.watch(driverApplicationProvider).value;
+    final canEdit = application?.canEdit ?? false;
+    final reason = application?.rejectionReason?.trim() ?? '';
+    final decided = auth.driverVerificationStatus ?? 'pending';
+    // Sent again after a rejection: it is with staff once more.
+    final status =
+        decided == 'rejected' && (application?.awaitingReview ?? false)
+        ? 'pending'
+        : decided;
     final verified = status == 'verified';
     final rejected = status == 'rejected';
     final colors = context.colors;
@@ -111,8 +122,8 @@ class DriverVerificationStatusScreen extends ConsumerWidget {
             Icons.report_gmailerrorred_rounded,
             tr('Changes needed', 'Mabadiliko yanahitajika'),
             tr(
-              'Your application was not approved. Replace the documents marked as rejected, then contact support.',
-              'Maombi yako hayakuidhinishwa. Badilisha nyaraka zilizokataliwa, kisha wasiliana na msaada.',
+              'Your application was not approved. Correct your details and send them again.',
+              'Maombi yako hayakuidhinishwa. Rekebisha taarifa zako kisha uzitume tena.',
             ),
           )
         : (
@@ -126,7 +137,10 @@ class DriverVerificationStatusScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Verification', 'Uthibitisho'))),
       body: RefreshIndicator(
-        onRefresh: () => ref.read(authProvider.notifier).refreshProfile(),
+        onRefresh: () {
+          ref.invalidate(driverApplicationProvider);
+          return ref.read(authProvider.notifier).refreshProfile();
+        },
         child: ListView(
           padding: const EdgeInsets.all(AppSizes.lg),
           children: [
@@ -157,6 +171,14 @@ class DriverVerificationStatusScreen extends ConsumerWidget {
                       color: colors.onSurfaceVariant,
                     ),
                   ),
+                  if (rejected && reason.isNotEmpty) ...[
+                    const SizedBox(height: AppSizes.sm),
+                    Text(
+                      reason,
+                      textAlign: TextAlign.center,
+                      style: TextStyles.title,
+                    ),
+                  ],
                   const SizedBox(height: AppSizes.lg),
                   _VerificationTimeline(status: status),
                 ],
@@ -174,14 +196,18 @@ class DriverVerificationStatusScreen extends ConsumerWidget {
             const SizedBox(height: AppSizes.sm),
             const VehiclePhotosCard(),
             const SizedBox(height: AppSizes.lg),
-            FilledButton.icon(
+            if (canEdit) ...[
+              FilledButton.icon(
+                onPressed: () => context.push('/verification/edit'),
+                icon: const Icon(Icons.edit_outlined),
+                label: Text(tr('Edit my details', 'Hariri taarifa zangu')),
+              ),
+              const SizedBox(height: AppSizes.sm),
+            ],
+            OutlinedButton.icon(
               onPressed: () => context.push('/documents'),
               icon: const Icon(Icons.badge_outlined),
-              label: Text(
-                rejected
-                    ? tr('Fix documents', 'Rekebisha nyaraka')
-                    : tr('View documents', 'Tazama nyaraka'),
-              ),
+              label: Text(tr('View documents', 'Tazama nyaraka')),
             ),
             const SizedBox(height: AppSizes.sm),
             OutlinedButton.icon(
@@ -569,7 +595,7 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
   }
 
   Future<void> _changeContact({required bool email}) async {
-    var value = (email ? _email : _phone).text.trim();
+    final value = (email ? _email : _phone).text.trim();
     if (value.isEmpty) return;
     if (!email) {
       final check = checkPhone(value);
@@ -584,27 +610,22 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
         );
         return;
       }
-      value = check.e164!;
+      // The number changes once the code sent to it is entered.
+      await verifyContact(context, ref, ContactKind.phone, check.e164!);
+      return;
     }
     try {
       await ref
           .read(supabaseProvider)
           .auth
-          .updateUser(
-            email ? UserAttributes(email: value) : UserAttributes(phone: value),
-          );
+          .updateUser(UserAttributes(email: value));
       if (mounted) {
         AppSnackbar.showInfo(
           context,
-          email
-              ? tr(
-                  'Check your inbox to confirm the new email.',
-                  'Angalia barua pepe yako kuthibitisha anwani mpya.',
-                )
-              : tr(
-                  'Check your SMS for the verification code.',
-                  'Angalia SMS yako kupata msimbo wa uthibitisho.',
-                ),
+          tr(
+            'Check your inbox to confirm the new email.',
+            'Angalia barua pepe yako kuthibitisha anwani mpya.',
+          ),
         );
       }
     } catch (error) {

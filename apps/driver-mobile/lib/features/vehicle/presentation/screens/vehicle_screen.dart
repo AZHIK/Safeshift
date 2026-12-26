@@ -9,6 +9,7 @@ import '../../../../core/errors/error_handler.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../../../core/widgets/cards/info_card.dart';
 import '../../providers/vehicle_provider.dart';
+import '../widgets/vehicle_photo_gallery.dart';
 
 /// Supabase project URL used to resolve the icons the catalogue serves.
 final _iconBaseUrl = EnvConfig.current.supabaseUrl;
@@ -57,6 +58,8 @@ class VehicleScreen extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.all(AppSizes.lg),
               children: [
+                const VehiclePhotoGallery(),
+                const SizedBox(height: AppSizes.md),
                 InfoCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

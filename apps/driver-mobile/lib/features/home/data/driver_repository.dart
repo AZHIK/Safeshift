@@ -45,24 +45,72 @@ class DailyEarning {
   final int amount;
 }
 
+/// A current document (`public.driver_my_documents`, migration 0214).
 class DriverDocumentSnapshot {
   const DriverDocumentSnapshot({
     required this.id,
-    required this.documentTypeId,
+    required this.isVehicle,
+    required this.subjectId,
+    required this.code,
     required this.title,
     required this.status,
+    required this.expiryRequired,
+    this.subjectLabel,
+    this.documentNumber,
+    this.issuer,
     this.expiresAt,
-    this.filePath,
     this.rejectionReason,
   });
 
+  factory DriverDocumentSnapshot.fromJson(Map<String, dynamic> json) =>
+      DriverDocumentSnapshot(
+        id: '${json['document_id']}',
+        isVehicle: json['kind'] == 'vehicle',
+        subjectId: '${json['subject_id']}',
+        subjectLabel: json['subject_label'] as String?,
+        code: '${json['code'] ?? ''}',
+        title: json['title'] as String? ?? tr('Document', 'Hati'),
+        status: json['status'] as String? ?? 'pending',
+        documentNumber: json['document_number'] as String?,
+        issuer: json['issuer'] as String?,
+        expiresAt: DateTime.tryParse('${json['expires_at'] ?? ''}'),
+        expiryRequired: json['expiry_required'] == true,
+        rejectionReason: json['rejection_reason'] as String?,
+      );
+
   final String id;
-  final String documentTypeId;
+
+  /// A vehicle's document rather than the driver's own.
+  final bool isVehicle;
+
+  /// The driver or vehicle it belongs to; also its storage folder.
+  final String subjectId;
+
+  /// The plate number, for a vehicle's document.
+  final String? subjectLabel;
+  final String code;
   final String title;
   final String status;
+  final String? documentNumber;
+  final String? issuer;
   final DateTime? expiresAt;
-  final String? filePath;
+  final bool expiryRequired;
   final String? rejectionReason;
+
+  Map<String, dynamic> toJson() => {
+    'document_id': id,
+    'kind': isVehicle ? 'vehicle' : 'driver',
+    'subject_id': subjectId,
+    'subject_label': subjectLabel,
+    'code': code,
+    'title': title,
+    'status': status,
+    'document_number': documentNumber,
+    'issuer': issuer,
+    'expires_at': expiresAt?.toIso8601String(),
+    'expiry_required': expiryRequired,
+    'rejection_reason': rejectionReason,
+  };
 }
 
 class DriverVehicleSnapshot {
@@ -422,57 +470,46 @@ class DriverRepository {
     return _tripFromRow((rows.first as Map).cast<String, dynamic>());
   }
 
+  /// The driver's own documents and those of the vehicles they own.
   Future<List<DriverDocumentSnapshot>> documents() async {
-    final rows = await _client.rpc<List<dynamic>>('driver_documents_list');
-    return rows
-        .map((row) {
-          final map = (row as Map).cast<String, dynamic>();
-          return DriverDocumentSnapshot(
-            id: map['document_id'] as String,
-            documentTypeId: map['document_type_id'] as String,
-            title: map['title'] as String? ?? tr('Document', 'Hati'),
-            status: map['status'] as String? ?? 'pending',
-            expiresAt: DateTime.tryParse('${map['expires_at'] ?? ''}'),
-            filePath: map['file_path'] as String?,
-            rejectionReason: map['rejection_reason'] as String?,
-          );
-        })
-        .toList(growable: false);
+    final rows = await _client.rpc<List<dynamic>>('driver_my_documents');
+    return [
+      for (final row in rows)
+        DriverDocumentSnapshot.fromJson((row as Map).cast<String, dynamic>()),
+    ];
   }
 
-  Future<void> uploadDocument({
-    required String documentTypeId,
-    required List<int> bytes,
-    required String fileName,
-    String? mimeType,
+  /// Uploads a newer version of [document] and asks staff to check it.
+  Future<void> replaceDocument(
+    DriverDocumentSnapshot document, {
+    required Uint8List bytes,
+    required String extension,
+    required String mimeType,
+    required String documentNumber,
     DateTime? expiresAt,
-    String? documentNumber,
     String? issuer,
   }) async {
-    final userId = _client.auth.currentUser?.id;
-    if (userId == null) throw StateError('Authentication required.');
-    final dot = fileName.lastIndexOf('.');
-    final ext = dot >= 0 ? fileName.substring(dot + 1) : 'bin';
     final path =
-        '$userId/${documentTypeId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+        '${document.subjectId}/${DateTime.now().microsecondsSinceEpoch}_${document.code}.$extension';
     await _client.storage
-        .from('driver-documents')
+        .from(document.isVehicle ? 'vehicle-documents' : 'driver-documents')
         .uploadBinary(
           path,
-          Uint8List.fromList(bytes),
+          bytes,
           fileOptions: FileOptions(contentType: mimeType, upsert: false),
         );
-    await _client.from('driver_documents').insert(<String, dynamic>{
-      'driver_id': userId,
-      'document_type_id': documentTypeId,
-      'file_path': path,
-      'file_mime_type': mimeType,
-      'file_size_bytes': bytes.length,
-      'expires_at': expiresAt?.toIso8601String().split('T').first,
-      if ((documentNumber ?? '').trim().isNotEmpty)
-        'document_number': documentNumber!.trim(),
-      if ((issuer ?? '').trim().isNotEmpty) 'issuer': issuer!.trim(),
-    });
+    await _client.rpc<String>(
+      'driver_replace_document',
+      params: <String, dynamic>{
+        'p_document': document.id,
+        'p_file_path': path,
+        'p_file_mime_type': mimeType,
+        'p_file_size_bytes': bytes.length,
+        'p_document_number': documentNumber,
+        'p_expires_at': expiresAt?.toIso8601String().split('T').first,
+        'p_issuer': issuer,
+      },
+    );
   }
 
   /// Uploads proof (pickup/delivery photo, signature, document) for the
@@ -556,8 +593,9 @@ class DriverRepository {
   }
 
   Future<DriverVehicleSnapshot?> vehicle() async {
-    final raw = await _client.rpc<Map<String, dynamic>>('driver_vehicle_info');
-    if (raw.isEmpty) return null;
+    // The server answers null for a driver without a vehicle.
+    final raw = await _client.rpc<Map<String, dynamic>?>('driver_vehicle_info');
+    if (raw == null || raw.isEmpty) return null;
     final photos = raw['photo_urls'];
     return DriverVehicleSnapshot(
       id: raw['id'] as String,
