@@ -12,6 +12,7 @@ import '../../../../../core/widgets/feedback/app_snackbar.dart';
 import '../../../providers/home_provider.dart';
 import '../../../data/driver_route_service.dart';
 import 'load_details.dart';
+import 'service_details.dart';
 import 'sheet_handle.dart';
 import 'trip_problem_sheet.dart';
 
@@ -155,6 +156,7 @@ class HeadingToPickupSheet extends ConsumerWidget {
                   Expanded(child: Text(job.pickup, style: TextStyles.body)),
                 ],
               ),
+              ServiceDetailsCard(jobId: job.id, leg: ServiceLeg.pickup),
               LoadDetails(job: job),
             ],
           ),

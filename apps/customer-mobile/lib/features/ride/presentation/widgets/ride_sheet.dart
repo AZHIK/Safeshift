@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:safeshift_shared/safeshift_shared.dart';
 
@@ -17,8 +16,12 @@ import '../../../auth/providers/auth_provider.dart';
 import '../../data/ride_repository.dart';
 import '../../providers/ride_provider.dart';
 import '../../../phase9/presentation/phase9_screens.dart';
+import '../../../services/domain/service_booking.dart';
+import '../../../services/presentation/service_intake.dart';
+import '../../../services/providers/service_booking_provider.dart';
 import 'parcel_dialog.dart';
 import 'move_rating_card.dart';
+import '../../../../shared/payments/payment_methods.dart';
 import 'payment_dialog.dart';
 
 final _tzs = NumberFormat('#,##0');
@@ -42,7 +45,8 @@ String _formatTzs(int? amount) {
 
 /// The morphing bottom sheet content. One widget, all stages.
 /// Height of the idle sheet's visible content: handle area (10 + 5 + 12),
-/// the greeting (headline + subtitle, one line each), a 12 gap, the route
+/// the greeting (headline + subtitle, one line each), a 12 gap, the service
+/// tiles ([kServiceTilesHeight]) and a 12 gap, the route
 /// card (2 x [_kInputRowHeight] + divider + padding + border) and a 12 gap
 /// below it. The ride screen opens the sheet at exactly this height so only
 /// the greeting and the pickup/destination fields show over the map.
@@ -54,6 +58,8 @@ double idleSheetContentHeight(TextScaler textScaler) {
       line(TextStyles.headline) +
       2 +
       line(TextStyles.body) +
+      12 +
+      kServiceTilesHeight +
       12 +
       (2 * _kInputRowHeight + 1 + 8 + 2) +
       12;
@@ -144,6 +150,9 @@ class _IdleSearch extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
+        const ServiceTiles(),
+        const SizedBox(height: 12),
+        const ServiceDetailsPanel(),
         _RouteInputs(
           onPickup: () => showAddressSuggestionSheet(
             context: context,
@@ -221,7 +230,9 @@ class _RouteAndVehicles extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ride = ref.watch(rideProvider);
     final notifier = ref.read(rideProvider.notifier);
-    final cargoAsync = ref.watch(rideCargoTypesProvider);
+    final service = ref.watch(serviceBookingProvider)?.service;
+    final isMove = service == SafeShiftService.kuhama;
+    final askedRecipient = service == SafeShiftService.delivery;
     final total = _totalFor(ride, ride.vehicleClass?.id);
     final pickup = ride.pickup;
     // Polls every 25 s while this picker is on screen; stops when it closes.
@@ -266,6 +277,7 @@ class _RouteAndVehicles extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 8),
+        const ServiceDetailsPanel(showHeader: true),
         _RouteInputs(
           onPickup: () => showAddressSuggestionSheet(
             context: context,
@@ -284,69 +296,19 @@ class _RouteAndVehicles extends ConsumerWidget {
         const SizedBox(height: 8),
         const _StopsEditor(),
         const SizedBox(height: 14),
-        Text(
-          tr('What are you moving?', 'Unahamisha nini?'),
-          style: TextStyles.title.copyWith(fontSize: 15),
-        ),
-        const SizedBox(height: 10),
-        cargoAsync.when(
-          loading: () => const SizedBox(
-            height: 38,
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        // A move needs neither a parcel description (the size says it) nor
+        // a receiver (the customer receives their own things).
+        if (!isMove)
+          _MoveDetailsCard(
+            onParcel: () => showParcelDialog(context, ref),
+            // Delivery takes the customer's name and phone in its
+            // own panel above; do not ask again.
+            showRecipient: !askedRecipient,
           ),
-          error: (_, _) => Text(
-            tr(
-              'Could not load cargo types.',
-              'Imeshindikana kupakia aina za mizigo.',
-            ),
-            style: TextStyles.caption.copyWith(
-              color: context.colors.onSurfaceVariant,
-            ),
-          ),
-          data: (cargoTypes) => cargoTypes.isEmpty
-              ? const CatalogEmptyNotice(kind: CatalogKind.cargo)
-              : SizedBox(
-                  height: 38,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: cargoTypes.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, i) {
-                      final c = cargoTypes[i];
-                      final sel = c.id == ride.cargo?.id;
-                      return ChoiceChip(
-                        label: Text(c.name),
-                        avatar: CatalogIcon(
-                          iconUrl: c.iconUrl,
-                          supabaseUrl: _iconBaseUrl,
-                          fallbackIcon: Icons.category_rounded,
-                          size: 16,
-                          color: sel
-                              ? context.colors.onPrimary
-                              : context.colors.onSurfaceVariant,
-                        ),
-                        selected: sel,
-                        showCheckmark: false,
-                        selectedColor: context.colors.primary,
-                        labelStyle: TextStyle(
-                          color: sel
-                              ? context.colors.onPrimary
-                              : context.colors.onSurface,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11,
-                        ),
-                        onSelected: (_) => notifier.selectCargo(c),
-                      );
-                    },
-                  ),
-                ),
-        ),
-        const SizedBox(height: 10),
-        _MoveDetailsCard(onParcel: () => showParcelDialog(context, ref)),
         const SizedBox(height: 16),
         // Vehicles and price appear once the parcel is described; the
         // parcel row above already says what is missing.
-        if (ride.hasRequiredParcelDetails) ...[
+        if (isMove || ride.hasRequiredParcelDetails) ...[
           Row(
             children: [
               Text(
@@ -372,13 +334,7 @@ class _RouteAndVehicles extends ConsumerWidget {
             ),
             data: (vehicles) {
               final compatible = vehicles
-                  .where(
-                    (v) => canVehicleCarryCargo(
-                      v,
-                      ride.cargo,
-                      ride.parcelWeightKg,
-                    ),
-                  )
+                  .where((v) => canVehicleCarryCargo(v, ride.cargo))
                   .toList(growable: false);
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 ref
@@ -501,10 +457,6 @@ class _RouteAndVehicles extends ConsumerWidget {
                               ride.parcelDescription!.trim().length > 36
                                   ? '${ride.parcelDescription!.trim().substring(0, 36)}…'
                                   : ride.parcelDescription!.trim(),
-                            if (ride.parcelWeightKg != null)
-                              '${ride.parcelWeightKg!.toStringAsFixed(ride.parcelWeightKg! % 1 == 0 ? 0 : 1)} kg',
-                            if (ride.parcelVolumeM3 != null)
-                              '${ride.parcelVolumeM3!.toStringAsFixed(ride.parcelVolumeM3! % 1 == 0 ? 0 : 1)} m³',
                             if (ride.parcelValueTzs != null)
                               'TZS ${_tzs.format(ride.parcelValueTzs!)}',
                             if (ride.parcelPhotoPaths.isNotEmpty)
@@ -525,7 +477,14 @@ class _RouteAndVehicles extends ConsumerWidget {
               ],
             ),
           ),
-        ],
+        ] else
+          // The next step needs the parcel's photo and value; the reminder
+          // shows only when the customer tries to go on without them.
+          PrimaryButton(
+            label: tr('Continue', 'Endelea'),
+            icon: Icons.arrow_forward_rounded,
+            onPressed: () => notifier.requireParcelDetails(),
+          ),
         if (ride.isQuoting)
           const Padding(
             padding: EdgeInsets.only(top: 8),
@@ -584,9 +543,7 @@ class _RouteAndVehicles extends ConsumerWidget {
               ride.hasRoute &&
                   !ride.isQuoting &&
                   ride.vehicleClass != null &&
-                  ride.parcelValueTzs != null &&
-                  ride.parcelValueTzs! > 0 &&
-                  ride.parcelPhotoPaths.isNotEmpty
+                  (isMove || ride.hasRequiredParcelDetails)
               ? (mustSchedule
                     ? () => _SchedulePill.pick(context, ref)
                     : () => ref
@@ -1105,8 +1062,9 @@ class _AvailabilityLine extends StatelessWidget {
 /// Parcel + recipient in one flat card with two rows. Each row opens a
 /// dialog, never a new screen.
 class _MoveDetailsCard extends ConsumerWidget {
-  const _MoveDetailsCard({required this.onParcel});
+  const _MoveDetailsCard({required this.onParcel, this.showRecipient = true});
   final VoidCallback onParcel;
+  final bool showRecipient;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1115,8 +1073,6 @@ class _MoveDetailsCard extends ConsumerWidget {
     final parcelSummary = [
       if ((ride.parcelDescription ?? '').trim().isNotEmpty)
         ride.parcelDescription!.trim(),
-      if (ride.parcelWeightKg != null)
-        '${ride.parcelWeightKg!.toStringAsFixed(ride.parcelWeightKg! % 1 == 0 ? 0 : 1)} kg',
       if (ride.parcelValueTzs != null)
         'TZS ${_tzs.format(ride.parcelValueTzs!)}',
       if (ride.parcelPhotoPaths.isNotEmpty)
@@ -1143,16 +1099,22 @@ class _MoveDetailsCard extends ConsumerWidget {
                 : tr('Add value and a photo', 'Weka thamani na picha'),
             onTap: onParcel,
           ),
-          Divider(height: 1, indent: 64, color: context.colors.outlineVariant),
-          _DetailRow(
-            icon: Icons.person_outline_rounded,
-            done: hasRecipient,
-            title: tr('Who receives it?', 'Nani atapokea?'),
-            subtitle: hasRecipient
-                ? '${ride.recipientName} · ${ride.recipientPhone}'
-                : tr('You', 'Wewe'),
-            onTap: () => _editRecipient(context, ref),
-          ),
+          if (showRecipient) ...[
+            Divider(
+              height: 1,
+              indent: 64,
+              color: context.colors.outlineVariant,
+            ),
+            _DetailRow(
+              icon: Icons.person_outline_rounded,
+              done: hasRecipient,
+              title: tr('Who receives it?', 'Nani atapokea?'),
+              subtitle: hasRecipient
+                  ? '${ride.recipientName} · ${ride.recipientPhone}'
+                  : tr('You', 'Wewe'),
+              onTap: () => _editRecipient(context, ref),
+            ),
+          ],
         ],
       ),
     );
@@ -1915,7 +1877,9 @@ class _TrackingView extends ConsumerWidget {
                           child: Text(
                             tr(
                               'Paying with ${ride.paymentMethod.name}',
-                              'Unalipa kwa ${ride.paymentMethod.name}',
+                              ride.paymentMethod.isCash
+                                  ? 'Unalipa kwa pesa taslimu'
+                                  : 'Unalipa kwa simu',
                             ),
                             style: TextStyles.caption.copyWith(
                               color: context.colors.onSurfaceVariant,
@@ -2125,10 +2089,7 @@ class _PaymentCollectionCard extends ConsumerWidget {
     }
 
     return PrimaryButton(
-      label: tr(
-        'Pay with ${ride.paymentMethod.name}',
-        'Lipa kwa ${ride.paymentMethod.name}',
-      ),
+      label: tr('Pay with mobile money', 'Lipa kwa simu'),
       icon: Icons.phone_android_rounded,
       isLoading: ride.isSubmitting,
       onPressed: ride.isSubmitting
@@ -2140,45 +2101,10 @@ class _PaymentCollectionCard extends ConsumerWidget {
 
 Future<void> _requestMobileMoney(BuildContext context, WidgetRef ref) async {
   final phone = ref.read(authProvider).currentUser?.phone ?? '';
-  final controller = TextEditingController(text: phone);
   final submittedPhone = await showDialog<String>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(tr('Approve payment', 'Thibitisha malipo')),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr(
-              'We will send the payment prompt to this number.',
-              'Tutatuma ombi la malipo kwenye namba hii.',
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: controller,
-            keyboardType: TextInputType.phone,
-            decoration: InputDecoration(
-              labelText: tr('Mobile-money number', 'Namba ya fedha za simu'),
-              hintText: '+255712345678',
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: Text(tr('Cancel', 'Ghairi')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, controller.text),
-          child: Text(tr('Send prompt', 'Tuma ombi')),
-        ),
-      ],
-    ),
+    builder: (_) => _PaymentPhoneDialog(initialPhone: phone),
   );
-  controller.dispose();
   if (submittedPhone == null || !context.mounted) return;
   final payment = await ref
       .read(rideProvider.notifier)
@@ -2194,6 +2120,85 @@ Future<void> _requestMobileMoney(BuildContext context, WidgetRef ref) async {
       ),
     ),
   );
+}
+
+/// Asks for the mobile-money number. It owns its text controller so the
+/// controller lives until the dialog has finished closing: disposing it as
+/// soon as showDialog returns tears down the still-visible, focused field
+/// and crashes with `_dependents.isEmpty`.
+class _PaymentPhoneDialog extends StatefulWidget {
+  const _PaymentPhoneDialog({required this.initialPhone});
+
+  final String initialPhone;
+
+  @override
+  State<_PaymentPhoneDialog> createState() => _PaymentPhoneDialogState();
+}
+
+class _PaymentPhoneDialogState extends State<_PaymentPhoneDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialPhone,
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    final result = checkMobileMoneyPhone(_controller.text);
+    if (result.phone == null) {
+      setState(() => _error = result.error);
+      return;
+    }
+    _close(result.phone);
+  }
+
+  void _close([String? phone]) {
+    FocusScope.of(context).unfocus();
+    Navigator.pop(context, phone);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tr('Approve payment', 'Thibitisha malipo')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr(
+              'We will send the payment prompt to this number. Any network works.',
+              'Tutatuma ombi la malipo kwenye namba hii. Mtandao wowote unakubalika.',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: tr('Mobile-money number', 'Namba ya fedha za simu'),
+              hintText: '0712 345 678',
+              errorText: _error,
+            ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: _close, child: Text(tr('Cancel', 'Ghairi'))),
+        FilledButton(
+          onPressed: _send,
+          child: Text(tr('Send prompt', 'Tuma ombi')),
+        ),
+      ],
+    );
+  }
 }
 
 /// Statuses in which the customer can still cancel from the app: the goods
@@ -2622,8 +2627,8 @@ class _StopsEditor extends ConsumerWidget {
   }
 }
 
-/// Optional services that change the price: loading help, equipment and a
-/// promo code.
+/// Optional services that change the price: the driver's help loading and
+/// unloading.
 class _ExtrasCard extends ConsumerWidget {
   const _ExtrasCard();
 
@@ -2631,7 +2636,6 @@ class _ExtrasCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ride = ref.watch(rideProvider);
     final notifier = ref.read(rideProvider.notifier);
-    final equipmentAsync = ref.watch(rideEquipmentProvider);
     final captionStyle = TextStyles.caption.copyWith(
       color: context.colors.onSurfaceVariant,
     );
@@ -2648,7 +2652,9 @@ class _ExtrasCard extends ConsumerWidget {
             dense: true,
             value: ride.loadingHelp,
             onChanged: notifier.setLoadingHelp,
-            title: Text(tr('Driver helps load', 'Dereva asaidie kupakia')),
+            title: Text(
+              tr('Driver helps you load', 'Dereva akusaidie kupakia'),
+            ),
             subtitle: Text(
               tr('At the pickup', 'Mahali pa kuchukua'),
               style: captionStyle,
@@ -2659,147 +2665,16 @@ class _ExtrasCard extends ConsumerWidget {
             dense: true,
             value: ride.unloadingHelp,
             onChanged: notifier.setUnloadingHelp,
-            title: Text(tr('Driver helps unload', 'Dereva asaidie kushusha')),
+            title: Text(
+              tr('Driver helps you unload', 'Dereva akusaidie kushusha'),
+            ),
             subtitle: Text(
               tr('At the destination', 'Unakoenda'),
               style: captionStyle,
             ),
           ),
-          equipmentAsync.maybeWhen(
-            data: (equipment) => equipment.isEmpty
-                ? const SizedBox.shrink()
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 6),
-                      Text(
-                        tr('Equipment needed', 'Vifaa vinavyohitajika'),
-                        style: TextStyles.caption.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          for (final item in equipment)
-                            FilterChip(
-                              label: Text(item.name),
-                              tooltip: item.description,
-                              selected: ride.equipmentIds.contains(item.id),
-                              onSelected: (_) =>
-                                  notifier.toggleEquipment(item.id),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-            orElse: () => const SizedBox.shrink(),
-          ),
-          const SizedBox(height: 10),
-          const _PromoField(),
         ],
       ),
-    );
-  }
-}
-
-class _PromoField extends ConsumerStatefulWidget {
-  const _PromoField();
-
-  @override
-  ConsumerState<_PromoField> createState() => _PromoFieldState();
-}
-
-class _PromoFieldState extends ConsumerState<_PromoField> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ride = ref.watch(rideProvider);
-    final notifier = ref.read(rideProvider.notifier);
-    final applied = ride.promoCode;
-    final captionStyle = TextStyles.caption.copyWith(
-      color: context.colors.onSurfaceVariant,
-    );
-    if (applied != null) {
-      final discount = ride.quote?.promoDiscount ?? 0;
-      return Row(
-        children: [
-          Icon(
-            Icons.local_offer_rounded,
-            size: 18,
-            color: context.colors.primary,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              discount > 0
-                  ? tr(
-                      '$applied · −TZS ${_tzs.format(discount.round())}',
-                      '$applied · −TZS ${_tzs.format(discount.round())}',
-                    )
-                  : applied,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              _controller.clear();
-              notifier.removePromoCode();
-            },
-            child: Text(tr('Remove', 'Ondoa')),
-          ),
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            TextButton.icon(
-              onPressed: () => context.push('/promotions'),
-              icon: const Icon(Icons.local_offer_outlined, size: 18),
-              label: Text(tr('Browse offers', 'Tazama ofa')),
-            ),
-            const Spacer(),
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                textCapitalization: TextCapitalization.characters,
-                textInputAction: TextInputAction.done,
-                onSubmitted: notifier.applyPromoCode,
-                decoration: InputDecoration(
-                  hintText: tr('Promo code', 'Msimbo wa punguzo'),
-                  prefixIcon: const Icon(Icons.local_offer_outlined, size: 18),
-                  isDense: true,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            TextButton(
-              onPressed: () => notifier.applyPromoCode(_controller.text),
-              child: Text(tr('Apply', 'Tumia')),
-            ),
-          ],
-        ),
-        if (ride.promoError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              ride.promoError!,
-              style: captionStyle.copyWith(color: context.colors.error),
-            ),
-          ),
-      ],
     );
   }
 }

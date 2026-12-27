@@ -9,13 +9,80 @@ export const coordinateSchema = z.object({
 const optionalUuid = z.string().uuid().optional();
 const optionalText = z.string().trim().min(1).max(2_000).optional();
 
-export const quoteSchema = z.object({
+const shortText = z.string().trim().min(1).max(120);
+const phone = z.string().trim().regex(/^\+?[0-9 ]{7,20}$/, 'phone number format is invalid');
+
+/** One floor/lift/parking description per move address. */
+const moveAccessSchema = z
+  .object({
+    floor: z.number().int().min(0).max(60),
+    has_lift: z.boolean(),
+    walk_metres: z.number().int().min(0).max(1_000).optional(),
+  })
+  .strict();
+
+/** Per-service booking details, keyed by service_type (0219_service_types.sql). */
+export const serviceDetailSchemas = {
+  general: z.object({}).strict(),
+  kuhama: z
+    .object({
+      move_kind: z.enum(['house', 'office']),
+      move_size: z.enum(['room', 'one_bedroom', 'two_bedroom', 'three_plus', 'small_office', 'large_office']),
+      helpers: z.number().int().min(0).max(12).optional(),
+      pickup_access: moveAccessSchema.optional(),
+      dropoff_access: moveAccessSchema.optional(),
+      needs_packing: z.boolean().optional(),
+      needs_assembly: z.boolean().optional(),
+    })
+    .strict(),
+  after_shopping: z
+    .object({
+      ride_along: z.boolean().optional(),
+      market_name: shortText.optional(),
+      shop_contact_phone: phone.optional(),
+    })
+    .strict(),
+  tuma_mkoani: z
+    .object({
+      bus_operator: shortText,
+      destination_town: shortText,
+      /** Kituo cha kupokelea mzigo: where the receiver collects it upcountry. */
+      receiving_station: shortText,
+      receiver_name: shortText.optional(),
+      receiver_phone: phone,
+      freight_payer: z.enum(['customer', 'receiver']).optional(),
+      bus_departure_at: z.string().datetime().optional(),
+    })
+    .strict(),
+  pokea_mkoani: z
+    .object({
+      bus_operator: shortText,
+      waybill_number: z.string().trim().min(1).max(60),
+      consignee_name: shortText.optional(),
+      origin_town: shortText.optional(),
+      expected_arrival_at: z.string().datetime().optional(),
+      office_fees_tzs: z.number().nonnegative().max(10_000_000).optional(),
+    })
+    .strict(),
+  delivery: z
+    .object({
+      recipient_name: shortText,
+      recipient_phone: phone,
+      order_reference: z.string().trim().min(1).max(60).optional(),
+      cod_amount_tzs: z.number().nonnegative().max(50_000_000).optional(),
+    })
+    .strict(),
+} as const;
+
+export type ServiceType = keyof typeof serviceDetailSchemas;
+export const serviceTypes = Object.keys(serviceDetailSchemas) as [ServiceType, ...ServiceType[]];
+
+export const quoteSchema = z
+  .object({
   pickup: coordinateSchema.extend({ address: z.string().trim().min(1).max(500) }),
   destination: coordinateSchema.extend({ address: z.string().trim().min(1).max(500) }),
   vehicle_type_id: z.string().uuid(),
   cargo_type_id: optionalUuid,
-  cargo_weight_kg: z.number().nonnegative().optional(),
-  cargo_volume_m3: z.number().nonnegative().optional(),
   cargo_description: z.string().trim().max(1_000).optional(),
   declared_value_tzs: z.number().nonnegative().optional(),
   scheduled_at: z.string().datetime().optional(),
@@ -37,7 +104,29 @@ export const quoteSchema = z.object({
     .optional(),
   loading_help: z.boolean().optional(),
   unloading_help: z.boolean().optional(),
-});
+  /** The SafeShift service being booked; general when left out. */
+  service_type: z.enum(serviceTypes).default('general'),
+  /** Details for service_type, checked against serviceDetailSchemas. */
+  service_details: z.record(z.unknown()).default({}),
+})
+  .transform((value, ctx) => {
+    const parsed = serviceDetailSchemas[value.service_type].safeParse(value.service_details);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        ctx.addIssue({ ...issue, path: ['service_details', ...issue.path] });
+      }
+      return z.NEVER;
+    }
+    if (value.service_type === 'kuhama' && !value.scheduled_at) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['scheduled_at'],
+        message: 'a move must be booked for a date and time',
+      });
+      return z.NEVER;
+    }
+    return { ...value, service_details: parsed.data as Record<string, unknown> };
+  });
 
 export const paymentInitiateSchema = z
   .object({

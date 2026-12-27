@@ -57,8 +57,6 @@ function draft(patch: Partial<PricingDraft> = {}): PricingDraft {
     regulated_tariff_id: null,
     base_rates: { ...EMPTY_BASE_RATES, base_fare: 2000, per_km_rate: 500, per_min_rate: 40 },
     distance_tiers: [{ min_km: 0, max_km: null, per_km_rate: 500 }],
-    weight_tiers: [],
-    volume_tiers: [],
     cargo_surcharges: [],
     equipment_surcharges: [],
     time_multipliers: [],
@@ -88,7 +86,6 @@ describe('pricing plan actions', () => {
     const { createPricingPlanAction } = await actions();
     const full = draft({
       base_rates: { ...draft().base_rates, loading_fee: 3000, multi_stop_fee: 1500 },
-      weight_tiers: [{ min_kg: 0, max_kg: null, surcharge_type: 'flat_fee', surcharge_value: 0 }],
     });
     const result = await createPricingPlanAction(details(), full);
     expect(result).toEqual({ ok: true, planId: PLAN, versionId: VERSION });
@@ -105,8 +102,9 @@ describe('pricing plan actions', () => {
     });
     expect(c.rpcCalls[0].args.p_draft).toMatchObject({
       base_rates: { loading_fee: 3000, multi_stop_fee: 1500 },
-      weight_tiers: [{ min_kg: 0 }],
     });
+    expect(c.rpcCalls[0].args.p_draft).not.toHaveProperty('weight_tiers');
+    expect(c.rpcCalls[0].args.p_draft).not.toHaveProperty('volume_tiers');
   });
 
   it('reports plan and rate problems together without calling the database', async () => {
@@ -381,8 +379,6 @@ describe('previewQuoteAction', () => {
     const result = await previewQuoteAction(VERSION, {
       distance_km: 12.5,
       duration_min: 35,
-      weight_kg: 300,
-      volume_m3: 2,
       cargo_type_id: null,
       equipment_ids: [],
       zone_id: null,
@@ -395,8 +391,8 @@ describe('previewQuoteAction', () => {
         p_pricing_plan_version_id: VERSION,
         p_distance_km: 12.5,
         p_duration_min: 35,
-        p_weight_kg: 300,
-        p_volume_m3: 2,
+        p_weight_kg: null,
+        p_volume_m3: null,
         p_cargo_type_id: null,
         p_equipment_ids: null,
         p_zone_id: null,
@@ -411,8 +407,6 @@ describe('previewQuoteAction', () => {
     const result = await previewQuoteAction(VERSION, {
       distance_km: -1,
       duration_min: 0,
-      weight_kg: 0,
-      volume_m3: 0,
       cargo_type_id: null,
       equipment_ids: [],
       zone_id: null,
@@ -421,7 +415,7 @@ describe('previewQuoteAction', () => {
     expect(c.rpcCalls).toEqual([]);
     expect(result).toEqual({
       ok: false,
-      error: 'Distance, duration, weight and volume must be 0 or more.',
+      error: 'Distance and duration must be 0 or more.',
     });
   });
 });

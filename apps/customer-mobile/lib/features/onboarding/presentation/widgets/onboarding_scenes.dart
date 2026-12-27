@@ -303,9 +303,10 @@ class _TrackScene extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      const _Tag(label: 'M-Pesa', neutral: true),
-                      const _Tag(label: 'Mixx by Yas', neutral: true),
-                      const _Tag(label: 'Airtel Money', neutral: true),
+                      _Tag(
+                        label: tr('Mobile money', 'Lipa kwa simu'),
+                        neutral: true,
+                      ),
                       _Tag(label: tr('Cash', 'Taslimu'), neutral: true),
                     ],
                   ),

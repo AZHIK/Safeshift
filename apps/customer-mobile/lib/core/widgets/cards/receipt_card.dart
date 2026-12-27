@@ -5,6 +5,7 @@ import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 import '../../constants/app_colors.dart';
 import '../../constants/app_sizes.dart';
 import '../../theme/text_styles.dart';
+import '../../../shared/payments/payment_methods.dart';
 import '../../../features/booking/domain/entities/job.dart';
 
 String formatTzs(num amount) => 'TZS ${NumberFormat('#,##0').format(amount)}';
@@ -33,7 +34,7 @@ class ReceiptCard extends StatelessWidget {
     pickup: job.pickupAddress,
     destination: job.destinationAddress,
     total: job.quoteAmount,
-    paymentMethod: job.paymentMethod ?? 'M-Pesa',
+    paymentMethod: paymentMethodLabel(job.paymentMethod),
   );
 
   final String jobId;

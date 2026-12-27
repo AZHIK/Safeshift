@@ -64,8 +64,6 @@ export default async function PricingVersionPage({
   const childTables = [
     'pricing_plan_base_rates',
     'pricing_distance_tiers',
-    'pricing_weight_tiers',
-    'pricing_volume_tiers',
     'pricing_cargo_surcharges',
     'pricing_equipment_surcharges',
     'pricing_time_multipliers',

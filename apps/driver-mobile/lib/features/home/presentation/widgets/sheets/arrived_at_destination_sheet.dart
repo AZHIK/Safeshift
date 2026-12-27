@@ -11,6 +11,7 @@ import '../../../../../core/widgets/cards/info_card.dart';
 import '../../../domain/entities/driver_status.dart';
 import '../../../providers/home_provider.dart';
 import '../../../providers/job_recipient_provider.dart';
+import 'service_details.dart';
 import 'sheet_handle.dart';
 
 /// Arrived-at-destination confirmation sheet.
@@ -95,6 +96,7 @@ class _ArrivedAtDestinationSheetState
             ],
           ),
         ),
+        ServiceDetailsCard(jobId: job.id, leg: ServiceLeg.dropoff),
         const SizedBox(height: AppSizes.md),
         if (!mock && home.driverStatus != DriverStatus.delivered) ...[
           TextField(

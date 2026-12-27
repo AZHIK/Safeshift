@@ -59,8 +59,8 @@ class _PaymentDialog extends ConsumerWidget {
                       ),
                       Text(
                         tr(
-                          'You will pay after delivery',
-                          'Utalipa baada ya kufikishwa',
+                          'You pay after delivery. Mobile money works on any network.',
+                          'Utalipa baada ya kufikishwa. Lipa kwa simu, mtandao wowote.',
                         ),
                         style: TextStyle(
                           fontSize: 11,

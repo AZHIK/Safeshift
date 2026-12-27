@@ -137,14 +137,6 @@ class CargoInfo extends StatelessWidget {
     if (description != null && description.isNotEmpty) {
       rows.add((tr('Description', 'Maelezo'), description));
     }
-    rows.add((tr('Cargo', 'Mzigo'), job.cargoClass));
-    final weight = job.cargoWeightKg;
-    if (weight != null) {
-      rows.add((
-        tr('Weight', 'Uzito'),
-        '${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} kg',
-      ));
-    }
     final value = job.declaredValueTzs;
     if (value != null && value > 0) {
       rows.add((

@@ -149,7 +149,6 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   @override
   Widget build(BuildContext context) {
     final vehiclesAsync = ref.watch(rideVehicleTypesProvider);
-    final cargoAsync = ref.watch(rideCargoTypesProvider);
     vehiclesAsync.whenData((vehicles) {
       if (_vehicle == null && vehicles.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -199,61 +198,6 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             icon: Icons.location_on_rounded,
             color: context.colors.error,
             onTap: () => _chooseAddress(pickup: false),
-          ),
-          const SizedBox(height: AppSizes.lg),
-          _SectionTitle(
-            title: tr('What are you moving?', 'Unahamisha nini?'),
-            subtitle: tr(
-              'Choose the closest cargo type.',
-              'Chagua aina ya mzigo inayokaribia zaidi.',
-            ),
-          ),
-          const SizedBox(height: AppSizes.md),
-          cargoAsync.when(
-            loading: () => const LinearProgressIndicator(),
-            error: (_, _) => Text(
-              tr(
-                'Could not load cargo types.',
-                'Imeshindikana kupakia aina za mizigo.',
-              ),
-            ),
-            data: (categories) => categories.isEmpty
-                ? const CatalogEmptyNotice(kind: CatalogKind.cargo)
-                : SizedBox(
-                    height: 42,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: categories.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(width: AppSizes.sm),
-                      itemBuilder: (context, index) {
-                        final category = categories[index];
-                        final selected = category.id == _cargo?.id;
-                        return ChoiceChip(
-                          avatar: CatalogIcon(
-                            iconUrl: category.iconUrl,
-                            supabaseUrl: _iconBaseUrl,
-                            fallbackIcon: Icons.category_rounded,
-                            size: 17,
-                            color: selected
-                                ? context.colors.onPrimary
-                                : context.colors.onSurfaceVariant,
-                          ),
-                          label: Text(category.name),
-                          selected: selected,
-                          showCheckmark: false,
-                          selectedColor: context.colors.primary,
-                          labelStyle: TextStyle(
-                            color: selected
-                                ? context.colors.onPrimary
-                                : context.colors.onSurface,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          onSelected: (_) => setState(() => _cargo = category),
-                        );
-                      },
-                    ),
-                  ),
           ),
           const SizedBox(height: AppSizes.lg),
           _SectionTitle(

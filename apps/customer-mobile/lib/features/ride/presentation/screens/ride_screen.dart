@@ -8,6 +8,7 @@ import 'package:safeshift_shared/safeshift_shared.dart' show tr;
 import '../../../../core/constants/app_colors.dart';
 import '../../../../shared/models/user_location.dart';
 import '../../../../shared/providers/location_provider.dart';
+import '../../../services/providers/service_booking_provider.dart';
 import '../../providers/ride_provider.dart';
 import '../widgets/ride_sheet.dart';
 import '../widgets/shiny_map_view.dart';
@@ -35,6 +36,7 @@ class _RideScreenState extends ConsumerState<RideScreen> {
   /// user drags: then the stage's opening size applies.
   double? _sheetExtent;
   bool? _wasIdle;
+  bool? _hadService;
 
   /// On the idle home screen the sheet opens just tall enough for the
   /// greeting and the pickup/destination fields, leaving the rest to the map.
@@ -46,8 +48,18 @@ class _RideScreenState extends ConsumerState<RideScreen> {
     return ((content + bottom) / height).clamp(0.12, 0.6);
   }
 
-  double _openingExtent(BuildContext context, bool idle) =>
-      idle ? _idleSheetExtent(context) : _activeSheetExtent;
+  /// The idle sheet with a service chosen also shows that service's few
+  /// questions, so it opens taller.
+  static const _serviceSheetExtent = 0.66;
+
+  double _openingExtent(BuildContext context, bool idle, bool withService) {
+    if (!idle) return _activeSheetExtent;
+    final base = _idleSheetExtent(context);
+    return withService && base < _serviceSheetExtent
+        ? _serviceSheetExtent
+        : base;
+  }
+
   Timer? _sheetSettle;
 
   bool _onSheetMoved(DraggableScrollableNotification notification) {
@@ -153,12 +165,16 @@ class _RideScreenState extends ConsumerState<RideScreen> {
   Widget build(BuildContext context) {
     final ride = ref.watch(rideProvider);
     final idle = ride.stage == RideStage.idle;
-    if (_wasIdle != idle) {
-      // Stage group changed: the sheet is rebuilt at its new opening size.
+    final service = ref.watch(serviceBookingProvider)?.service;
+    final withService = service != null;
+    if (_wasIdle != idle || _hadService != withService) {
+      // Stage group or service changed: the sheet is rebuilt at its new
+      // opening size.
       _wasIdle = idle;
+      _hadService = withService;
       _sheetExtent = null;
     }
-    final opening = _openingExtent(context, idle);
+    final opening = _openingExtent(context, idle, withService);
     final extent = _sheetExtent ?? opening;
 
     final notifier = ref.read(rideProvider.notifier);
@@ -249,14 +265,16 @@ class _RideScreenState extends ConsumerState<RideScreen> {
               DraggableScrollableSheet(
                 // New key per stage group so the sheet reopens at that
                 // group's size (small on idle, larger once routing).
-                key: ValueKey<bool>(idle),
+                key: ValueKey<(bool, bool)>((idle, withService)),
                 initialChildSize: opening,
-                minChildSize: idle ? opening : 0.32,
+                minChildSize: idle ? _idleSheetExtent(context) : 0.32,
                 maxChildSize: 0.92,
                 snap: true,
                 // A snap point must sit above the minimum; on small screens or
                 // with large text the idle sheet can already be taller.
-                snapSizes: opening < _activeSheetExtent - 0.02
+                snapSizes: idle && _idleSheetExtent(context) < opening - 0.02
+                    ? [opening]
+                    : opening < _activeSheetExtent - 0.02
                     ? const [_activeSheetExtent]
                     : const [],
                 builder: (context, scrollController) => Container(

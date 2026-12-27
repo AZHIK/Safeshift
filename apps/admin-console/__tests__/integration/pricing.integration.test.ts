@@ -134,10 +134,6 @@ describe.skipIf(!config)('pricing editor against Supabase', () => {
         { min_km: 0, max_km: 10, per_km_rate: 700 },
         { min_km: 10, max_km: null, per_km_rate: 500 },
       ],
-      weight_tiers: [
-        { min_kg: 500, max_kg: null, surcharge_type: 'flat_fee', surcharge_value: 5000 },
-      ],
-      volume_tiers: [],
       cargo_surcharges: [],
       equipment_surcharges: [],
       time_multipliers: [],

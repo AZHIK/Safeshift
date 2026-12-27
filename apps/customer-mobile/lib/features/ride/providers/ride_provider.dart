@@ -15,6 +15,8 @@ import '../../../shared/providers/places_provider.dart';
 import '../../../shared/utils/polyline.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../tracking/domain/entities/driver.dart';
+import '../../services/domain/service_booking.dart';
+import '../../services/providers/service_booking_provider.dart';
 import '../data/ride_repository.dart';
 import '../data/route_service.dart';
 
@@ -56,7 +58,6 @@ class RideState {
     this.distanceKm = 0,
     this.durationMin = 0,
     this.parcelDescription,
-    this.parcelWeightKg,
     this.parcelValueTzs,
     this.parcelPhotoPaths = const <String>[],
     this.cargoPhotoPaths = const <String>[],
@@ -94,7 +95,6 @@ class RideState {
     this.liveEtaMin,
     this.liveRemainingKm,
     this.stops = const <RidePlace>[],
-    this.parcelVolumeM3,
     this.equipmentIds = const <String>[],
     this.loadingHelp = false,
     this.unloadingHelp = false,
@@ -108,9 +108,6 @@ class RideState {
 
   /// Extra stops between pickup and destination, in visiting order.
   final List<RidePlace> stops;
-
-  /// Optional load volume, used for volume pricing and the capacity check.
-  final double? parcelVolumeM3;
 
   /// Catalogue equipment the vehicle must carry.
   final List<String> equipmentIds;
@@ -140,7 +137,6 @@ class RideState {
   final int durationMin;
   // Parcel details (filled via dialog, stays on the single screen).
   final String? parcelDescription;
-  final double? parcelWeightKg;
   final int? parcelValueTzs;
 
   /// Local filesystem paths chosen in the parcel dialog.
@@ -260,14 +256,13 @@ class RideState {
 
   bool get hasParcelDetails =>
       (parcelDescription?.trim().isNotEmpty ?? false) ||
-      parcelWeightKg != null ||
-      parcelVolumeM3 != null ||
       parcelValueTzs != null ||
       parcelPhotoPaths.isNotEmpty;
 
   /// True only when the parcel details the driver needs (value + photo) are
   /// complete. Vehicles and quotes must not be shown before this.
   bool get hasRequiredParcelDetails =>
+      (parcelDescription ?? '').trim().isNotEmpty &&
       parcelValueTzs != null &&
       parcelValueTzs! > 0 &&
       parcelPhotoPaths.isNotEmpty;
@@ -299,7 +294,6 @@ class RideState {
     double? distanceKm,
     int? durationMin,
     String? parcelDescription,
-    double? parcelWeightKg,
     int? parcelValueTzs,
     List<String>? parcelPhotoPaths,
     List<String>? cargoPhotoPaths,
@@ -352,7 +346,6 @@ class RideState {
     bool clearSchedule = false,
     bool clearVehicle = false,
     List<RidePlace>? stops,
-    double? parcelVolumeM3,
     List<String>? equipmentIds,
     bool? loadingHelp,
     bool? unloadingHelp,
@@ -362,14 +355,10 @@ class RideState {
     bool clearDestination = false,
     String? promoError,
     bool clearPromoError = false,
-    bool clearVolume = false,
     QuoteSnapshot? quote,
   }) {
     return RideState(
       stops: stops ?? this.stops,
-      parcelVolumeM3: clearParcel || clearVolume
-          ? null
-          : (parcelVolumeM3 ?? this.parcelVolumeM3),
       equipmentIds: equipmentIds ?? this.equipmentIds,
       loadingHelp: loadingHelp ?? this.loadingHelp,
       unloadingHelp: unloadingHelp ?? this.unloadingHelp,
@@ -389,9 +378,6 @@ class RideState {
       parcelDescription: clearParcel
           ? null
           : (parcelDescription ?? this.parcelDescription),
-      parcelWeightKg: clearParcel
-          ? null
-          : (parcelWeightKg ?? this.parcelWeightKg),
       parcelValueTzs: clearParcel
           ? null
           : (parcelValueTzs ?? this.parcelValueTzs),
@@ -489,6 +475,7 @@ class RideNotifier extends Notifier<RideState> {
   int _routeGen = 0;
   int _refreshGeneration = 0;
   Timer? _routeTimer;
+  Timer? _serviceTimer;
   RealtimeChannel? _channel;
   RealtimeChannel? _locationChannel;
   Timer? _poll;
@@ -892,12 +879,16 @@ class RideNotifier extends Notifier<RideState> {
     unawaited(refreshQuote());
   }
 
+  /// Removes the cargo type, e.g. for a house move where it is not asked.
+  void clearCargo() {
+    if (state.cargo == null) return;
+    _changeExtras(state.copyWith(clearCargo: true));
+  }
+
   void selectCargo(CargoTypeOption cargo) {
     final currentVehicle = state.vehicleClass;
-    final weight = state.parcelWeightKg;
     final clearVehicle =
-        currentVehicle != null &&
-        !canVehicleCarryCargo(currentVehicle, cargo, weight);
+        currentVehicle != null && !canVehicleCarryCargo(currentVehicle, cargo);
     // The customer must pick again when their vehicle no longer fits.
     if (clearVehicle) _vehiclePickedByUser = false;
     state = state.copyWith(
@@ -929,30 +920,37 @@ class RideNotifier extends Notifier<RideState> {
     state = state.copyWith(paymentMethod: method);
   }
 
+  /// Whether the booking still needs the parcel's photo and value. A house
+  /// or office move is described by its size, so it never does.
+  bool get _parcelMissing =>
+      ref.read(serviceBookingProvider)?.service != SafeShiftService.kuhama &&
+      !state.hasRequiredParcelDetails;
+
+  static String get _parcelMissingMessage => tr(
+    'Add a photo and the value of the parcel so the driver can handle it correctly.',
+    'Ongeza picha na thamani ya mzigo ili dereva aushughulikie ipasavyo.',
+  );
+
+  /// Called when the customer tries to go on to the next step. Returns true
+  /// when the parcel is described; otherwise shows the reminder and returns
+  /// false. The reminder is never shown before the customer tries.
+  bool requireParcelDetails() {
+    if (!_parcelMissing) return true;
+    state = state.copyWith(errorMessage: _parcelMissingMessage);
+    return false;
+  }
+
   void setParcelDetails({
     String? description,
-    double? weightKg,
-    double? volumeM3,
-    bool clearVolume = false,
     int? valueTzs,
     List<String>? photoPaths,
   }) {
-    final newWeight = weightKg ?? state.parcelWeightKg;
-    final currentVehicle = state.vehicleClass;
-    final cargo = state.cargo;
-    final clearVehicle =
-        currentVehicle != null &&
-        !canVehicleCarryCargo(currentVehicle, cargo, newWeight);
-    if (clearVehicle) _vehiclePickedByUser = false;
     state = state.copyWith(
       parcelDescription: description ?? state.parcelDescription,
-      parcelWeightKg: weightKg ?? state.parcelWeightKg,
-      parcelVolumeM3: volumeM3,
-      clearVolume: clearVolume,
       parcelValueTzs: valueTzs ?? state.parcelValueTzs,
       parcelPhotoPaths: photoPaths ?? state.parcelPhotoPaths,
-      clearVehicle: clearVehicle,
       clearQuote: true,
+      clearError: true,
     );
     if (state.hasRoute) unawaited(refreshQuote());
   }
@@ -1006,6 +1004,19 @@ class RideNotifier extends Notifier<RideState> {
 
   void removePromoCode() =>
       _changeExtras(state.copyWith(clearPromo: true, clearPromoError: true));
+
+  /// The service or one of its details changed: the old quote no longer
+  /// matches. Re-prices after a short pause so typing does not send a
+  /// request per keystroke.
+  void serviceChanged() {
+    state = state.copyWith(clearQuote: true, clearError: true);
+    _serviceTimer?.cancel();
+    if (!state.hasRoute) return;
+    _serviceTimer = Timer(
+      const Duration(milliseconds: 500),
+      () => unawaited(refreshQuote()),
+    );
+  }
 
   void _changeExtras(RideState next) {
     state = next.copyWith(clearQuote: true, clearError: true);
@@ -1064,28 +1075,6 @@ class RideNotifier extends Notifier<RideState> {
       );
     }
 
-    final weight = state.parcelWeightKg;
-    if (weight != null) {
-      if (weight <= 0) {
-        return tr(
-          'Enter a parcel weight greater than zero.',
-          'Weka uzito wa mzigo zaidi ya sifuri.',
-        );
-      }
-      if (vehicle.capacityKgMax > 0 && weight > vehicle.capacityKgMax) {
-        return tr(
-          'This load weighs ${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} kg but a ${vehicle.name} carries at most ${vehicle.capacityKgMax.round()} kg. Choose a larger vehicle.',
-          'Mzigo huu una uzito wa kg ${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} lakini ${vehicle.name} hubeba hadi kg ${vehicle.capacityKgMax.round()}. Chagua gari kubwa zaidi.',
-        );
-      }
-      if (vehicle.capacityKgMin > 0 && weight < vehicle.capacityKgMin) {
-        return tr(
-          'This load weighs ${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} kg but a ${vehicle.name} is for loads of at least ${vehicle.capacityKgMin.round()} kg. Choose a smaller vehicle.',
-          'Mzigo huu una uzito wa kg ${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} lakini ${vehicle.name} ni kwa mizigo ya angalau kg ${vehicle.capacityKgMin.round()}. Chagua gari dogo zaidi.',
-        );
-      }
-    }
-
     final cargo = state.cargo;
     if (cargo != null) {
       if (cargo.allowedVehicleTypeCodes.isNotEmpty &&
@@ -1110,19 +1099,6 @@ class RideNotifier extends Notifier<RideState> {
           'Thamani iliyotajwa imezidi kikomo cha TZS ${_tzs.format(maxValue)} kwa ${cargo.name}. Gawanya mzigo au wasiliana na msaada.',
         );
       }
-    }
-
-    if (state.parcelValueTzs == null || state.parcelValueTzs! <= 0) {
-      return tr(
-        'Add an approximate value for your parcel so the driver can handle it correctly.',
-        'Ongeza thamani ya takriban ya mzigo wako ili dereva aushughulikie ipasavyo.',
-      );
-    }
-    if (state.parcelPhotoPaths.isEmpty) {
-      return tr(
-        'Add at least one photo of the parcel.',
-        'Ongeza angalau picha moja ya mzigo.',
-      );
     }
 
     final scheduled = state.scheduledAt;
@@ -1174,6 +1150,26 @@ class RideNotifier extends Notifier<RideState> {
       return;
     }
 
+    // Nothing to price until the parcel is described; say so only when the
+    // customer tries to go on (requireParcelDetails / confirm).
+    if (_parcelMissing) {
+      _quoteGen++;
+      state = state.copyWith(isQuoting: false, clearQuote: true);
+      return;
+    }
+
+    final service = ref.read(serviceBookingProvider);
+    final missing = service?.missing(scheduledAt: state.scheduledAt);
+    if (missing != null) {
+      _quoteGen++;
+      state = state.copyWith(
+        isQuoting: false,
+        clearQuote: true,
+        errorMessage: missing,
+      );
+      return;
+    }
+
     final gen = ++_quoteGen;
     state = state.copyWith(isQuoting: true, clearError: true);
     try {
@@ -1182,16 +1178,16 @@ class RideNotifier extends Notifier<RideState> {
         destination: destination,
         vehicle: vehicle,
         cargo: state.cargo,
-        weightKg: state.parcelWeightKg,
         valueTzs: state.parcelValueTzs,
         scheduledAt: state.scheduledAt,
         cargoDescription: state.parcelDescription,
-        volumeM3: state.parcelVolumeM3,
         stops: state.stops,
         equipmentIds: state.equipmentIds,
         loadingHelp: state.loadingHelp,
         unloadingHelp: state.unloadingHelp,
         promoCode: state.promoCode,
+        serviceType: service?.service.apiValue,
+        serviceDetails: service?.apiDetails,
       );
       if (gen != _quoteGen) return;
       state = state.copyWith(
@@ -1250,6 +1246,11 @@ class RideNotifier extends Notifier<RideState> {
 
   Future<void> confirmAndFindDriver() async {
     if (!state.hasRoute || state.isSubmitting) return;
+    // Price now with the details as they stand, not after the pause.
+    if (_serviceTimer?.isActive ?? false) {
+      _serviceTimer!.cancel();
+      await refreshQuote();
+    }
     final user = ref.read(authProvider).currentUser;
     if (user == null) {
       state = state.copyWith(
@@ -1261,6 +1262,7 @@ class RideNotifier extends Notifier<RideState> {
       return;
     }
 
+    if (!requireParcelDetails()) return;
     final vehicle = state.vehicleClass;
     if (vehicle == null) {
       state = state.copyWith(
@@ -1488,7 +1490,7 @@ class RideNotifier extends Notifier<RideState> {
   /// Looks up other vehicle classes the customer could switch to when
   /// dispatch found no online driver with the booked class.
   ///
-  /// Only classes that are bookable, can carry the declared cargo and weight,
+  /// Only classes that are bookable, can carry the declared cargo,
   /// and have at least one free driver near the pickup are offered.
   Future<void> _updateAlternatives(
     String jobId,
@@ -1523,7 +1525,7 @@ class RideNotifier extends Notifier<RideState> {
         for (final vehicle in catalogue)
           if (vehicle.id != current.id &&
               (counts[vehicle.id] ?? 0) > 0 &&
-              canVehicleCarryCargo(vehicle, state.cargo, state.parcelWeightKg))
+              canVehicleCarryCargo(vehicle, state.cargo))
             AlternativeVehicle(
               vehicle: vehicle,
               driverCount: counts[vehicle.id]!,
@@ -1846,6 +1848,7 @@ class RideNotifier extends Notifier<RideState> {
 
   void reset() {
     _cleanup();
+    ref.read(serviceBookingProvider.notifier).clear();
     _quoteGen++;
     _vehiclePickedByUser = false;
     _availability = null;
@@ -1892,10 +1895,7 @@ class RideNotifier extends Notifier<RideState> {
         for (final c in cargoTypes) {
           if (c.id == cargoId) cargo = c;
         }
-        PaymentMethod? payment;
-        for (final m in paymentMethods) {
-          if (m.id == paymentId) payment = m;
-        }
+        final payment = paymentId == null ? null : paymentMethodFor(paymentId);
         state = state.copyWith(
           vehicleClass: state.vehicleClass ?? vehicle,
           cargo: state.cargo ?? cargo,
@@ -2187,7 +2187,6 @@ class RideNotifier extends Notifier<RideState> {
       acceptedAt: job.acceptedAt,
       dispatchAttempts: job.dispatchAttempts,
       parcelDescription: job.cargoDescription,
-      parcelWeightKg: job.cargoWeightKg,
       parcelValueTzs: job.declaredValueTzs?.round(),
       cargoPhotoPaths: job.cargoPhotoPaths,
       driver: driver,
@@ -2397,6 +2396,8 @@ class RideNotifier extends Notifier<RideState> {
     _refreshGeneration++;
     _routeTimer?.cancel();
     _routeTimer = null;
+    _serviceTimer?.cancel();
+    _serviceTimer = null;
     _poll?.cancel();
     _poll = null;
     _channel?.unsubscribe();
@@ -2471,32 +2472,16 @@ final rideSavedPlacesProvider = FutureProvider<List<RidePlace>>((ref) async {
   return ref.watch(placesRepositoryProvider).getSavedPlaces(user.id);
 });
 
-/// Whether [vehicle] can carry [cargo] with the optional [weightKg].
-///
-/// Cargo compatibility comes from the catalogue (`allowed`/`prohibited`
-/// vehicle type codes). When a weight is known, it must lie within the
-/// vehicle's capacity range, both ends included:
-/// `capacity_kg_min <= weight <= capacity_kg_max`. A bound of 0 means the
-/// vehicle type does not set it. Volume is not considered yet.
-bool canVehicleCarryCargo(
-  VehicleTypeOption vehicle,
-  CargoTypeOption? cargo,
-  double? weightKg,
-) {
+/// Whether [vehicle] can carry [cargo], from the catalogue's allowed and
+/// prohibited vehicle type codes. Weight and volume are not asked for and
+/// play no part in vehicle choice or price.
+bool canVehicleCarryCargo(VehicleTypeOption vehicle, CargoTypeOption? cargo) {
   if (cargo != null) {
     if (cargo.allowedVehicleTypeCodes.isNotEmpty &&
         !cargo.allowedVehicleTypeCodes.contains(vehicle.code)) {
       return false;
     }
     if (cargo.prohibitedVehicleTypeCodes.contains(vehicle.code)) {
-      return false;
-    }
-  }
-  if (weightKg != null && weightKg > 0) {
-    if (vehicle.capacityKgMax > 0 && weightKg > vehicle.capacityKgMax) {
-      return false;
-    }
-    if (vehicle.capacityKgMin > 0 && weightKg < vehicle.capacityKgMin) {
       return false;
     }
   }

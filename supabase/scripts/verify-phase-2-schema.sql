@@ -336,7 +336,8 @@ where n.nspname = 'public'
   and t.typtype = 'e'
   and t.typname not in (
     'user_role', 'driver_verification_status', 'driver_risk_tier', 'audit_action',
-    'job_status', 'payment_status', 'payment_method', 'evidence_type', 'trip_alert_type'
+    'job_status', 'payment_status', 'payment_method', 'evidence_type', 'trip_alert_type',
+    'service_type' -- 0219_service_types.sql
   );
 
 -- ----------------------------------------------------------------------------

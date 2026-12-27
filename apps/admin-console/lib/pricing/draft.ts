@@ -24,18 +24,6 @@ export type BaseRates = {
 };
 
 export type DistanceTier = { min_km: number; max_km: number | null; per_km_rate: number };
-export type WeightTier = {
-  min_kg: number;
-  max_kg: number | null;
-  surcharge_type: SurchargeType;
-  surcharge_value: number;
-};
-export type VolumeTier = {
-  min_m3: number;
-  max_m3: number | null;
-  surcharge_type: SurchargeType;
-  surcharge_value: number;
-};
 export type CargoSurcharge = {
   cargo_type_id: string;
   surcharge_type: CargoSurchargeType;
@@ -67,8 +55,6 @@ export type PricingDraft = {
   regulated_tariff_id: string | null;
   base_rates: BaseRates;
   distance_tiers: DistanceTier[];
-  weight_tiers: WeightTier[];
-  volume_tiers: VolumeTier[];
   cargo_surcharges: CargoSurcharge[];
   equipment_surcharges: EquipmentSurcharge[];
   time_multipliers: TimeMultiplier[];
@@ -137,18 +123,6 @@ export function draftFromVersion(version: Row): PricingDraft {
       max_km: numOrNull(t.max_km),
       per_km_rate: num(t.per_km_rate),
     })),
-    weight_tiers: [...rows('pricing_weight_tiers')].sort(byOrder).map((t) => ({
-      min_kg: num(t.min_kg),
-      max_kg: numOrNull(t.max_kg),
-      surcharge_type: str(t.surcharge_type) as SurchargeType,
-      surcharge_value: num(t.surcharge_value),
-    })),
-    volume_tiers: [...rows('pricing_volume_tiers')].sort(byOrder).map((t) => ({
-      min_m3: num(t.min_m3),
-      max_m3: numOrNull(t.max_m3),
-      surcharge_type: str(t.surcharge_type) as SurchargeType,
-      surcharge_value: num(t.surcharge_value),
-    })),
     cargo_surcharges: rows('pricing_cargo_surcharges').map((s) => ({
       cargo_type_id: str(s.cargo_type_id),
       surcharge_type: str(s.surcharge_type) as CargoSurchargeType,
@@ -187,8 +161,8 @@ export function draftFromVersion(version: Row): PricingDraft {
 export const VERSION_SELECT = [
   'id, pricing_plan_id, version_number, currency_code, effective_from, effective_to,',
   'published_at, published_by, superseded_by_version_id, regulated_tariff_id, notes, created_at,',
-  'pricing_plan_base_rates(*), pricing_distance_tiers(*), pricing_weight_tiers(*),',
-  'pricing_volume_tiers(*), pricing_cargo_surcharges(*), pricing_equipment_surcharges(*),',
+  'pricing_plan_base_rates(*), pricing_distance_tiers(*),',
+  'pricing_cargo_surcharges(*), pricing_equipment_surcharges(*),',
   'pricing_time_multipliers(*), pricing_zone_multipliers(*), pricing_plan_zones(*),',
   'pricing_plan_vehicle_types(*)',
 ].join(' ');
@@ -306,26 +280,6 @@ export function validateDraft(draft: PricingDraft): DraftIssue[] {
     }
   });
 
-  checkRanges(
-    issues,
-    'Weight tiers',
-    'kg',
-    draft.weight_tiers.map((t) => ({ min: t.min_kg, max: t.max_kg })),
-  );
-  draft.weight_tiers.forEach((t, i) =>
-    checkSurcharge(issues, 'Weight tiers', i + 1, t.surcharge_type, t.surcharge_value),
-  );
-
-  checkRanges(
-    issues,
-    'Volume tiers',
-    'm³',
-    draft.volume_tiers.map((t) => ({ min: t.min_m3, max: t.max_m3 })),
-  );
-  draft.volume_tiers.forEach((t, i) =>
-    checkSurcharge(issues, 'Volume tiers', i + 1, t.surcharge_type, t.surcharge_value),
-  );
-
   checkUnique(
     issues,
     'Cargo surcharges',
@@ -404,8 +358,6 @@ export function toSavePayload(draft: PricingDraft) {
     regulated_tariff_id: draft.regulated_tariff_id || null,
     base_rates: { ...draft.base_rates },
     distance_tiers: draft.distance_tiers.map((t) => ({ ...t })),
-    weight_tiers: draft.weight_tiers.map((t) => ({ ...t })),
-    volume_tiers: draft.volume_tiers.map((t) => ({ ...t })),
     cargo_surcharges: draft.cargo_surcharges.map((s) => ({ ...s })),
     equipment_surcharges: draft.equipment_surcharges.map((s) => ({ ...s })),
     time_multipliers: draft.time_multipliers.map((m) => ({
@@ -513,8 +465,6 @@ export function emptyDraft(): PricingDraft {
       per_min_rate: Number.NaN,
     },
     distance_tiers: [],
-    weight_tiers: [],
-    volume_tiers: [],
     cargo_surcharges: [],
     equipment_surcharges: [],
     time_multipliers: [],

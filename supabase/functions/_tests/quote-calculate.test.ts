@@ -229,3 +229,115 @@ Deno.test('quote-calculate rejects an unknown promo code', async () => {
   assertEquals(response.status, 422);
   assertEquals(body.error.message, 'Promo code NOPE99 does not exist');
 });
+
+function serviceRequest(body: Record<string, unknown>): Request {
+  return jsonRequest('http://localhost/functions/v1/quote-calculate', {
+    body: {
+      pickup: { lat: -6.79, lng: 39.2, address: 'Kariakoo' },
+      destination: { lat: -6.74, lng: 39.27, address: 'Mbezi Beach' },
+      vehicle_type_id: vehicleTypeId,
+      ...body,
+    },
+  });
+}
+
+function serviceHandler(calls: Array<{ name: string; args: Record<string, unknown> }>) {
+  const client = createSupabaseMock({
+    rpc(name, args) {
+      calls.push({ name, args });
+      if (name === 'quote_calculate_and_persist') {
+        return { data: '66666666-6666-4666-8666-666666666666', error: null };
+      }
+      return { data: null, error: null };
+    },
+    tables: {
+      quotes: {
+        select: () => ({
+          data: { pricing_breakdown_snapshot: {}, expires_at: '2026-10-29T00:00:00.000Z' },
+          error: null,
+        }),
+      },
+    },
+  });
+  return createHandler('quote-calculate', (req, ctx) =>
+    handle(req, ctx, {
+      auth: fakeAuthDeps(),
+      service: client,
+      userClient: () => client,
+      mapsDistance: async () => ({ distance_km: 5, duration_min: 12 }),
+    }),
+  );
+}
+
+Deno.test('quote-calculate attaches a service and its details after pricing', async () => {
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const details = {
+    bus_operator: 'Example Coach',
+    destination_town: 'Mbeya',
+    receiving_station: 'Mbeya bus stand',
+    receiver_phone: '+255700000000',
+  };
+  const response = await serviceHandler(calls)(
+    serviceRequest({ service_type: 'tuma_mkoani', service_details: details }),
+  );
+  const body = await response.json();
+
+  assertEquals(response.status, 201);
+  assertEquals(body.data.service_type, 'tuma_mkoani');
+  assertEquals(
+    calls.map((c) => c.name),
+    ['quote_calculate_and_persist', 'quote_set_service'],
+  );
+  assertEquals(calls[1].args, {
+    p_quote_id: '66666666-6666-4666-8666-666666666666',
+    p_service_type: 'tuma_mkoani',
+    p_service_details: details,
+  });
+});
+
+Deno.test('quote-calculate leaves a plain booking as general', async () => {
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const response = await serviceHandler(calls)(serviceRequest({}));
+  const body = await response.json();
+
+  assertEquals(response.status, 201);
+  assertEquals(body.data.service_type, 'general');
+  assertEquals(calls.map((c) => c.name), ['quote_calculate_and_persist']);
+});
+
+Deno.test('quote-calculate rejects missing or unknown service details', async () => {
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const handler = serviceHandler(calls);
+
+  const missing = await handler(
+    serviceRequest({ service_type: 'pokea_mkoani', service_details: { bus_operator: 'X' } }),
+  );
+  assertEquals(missing.status, 422);
+
+  const unknownKey = await handler(
+    serviceRequest({
+      service_type: 'delivery',
+      service_details: { recipient_name: 'A', recipient_phone: '0700000000', extra: 1 },
+    }),
+  );
+  assertEquals(unknownKey.status, 422);
+
+  const unscheduledMove = await handler(
+    serviceRequest({
+      service_type: 'kuhama',
+      service_details: { move_kind: 'house', move_size: 'two_bedroom' },
+    }),
+  );
+  assertEquals(unscheduledMove.status, 422);
+  assertEquals(calls.length, 0);
+});
+
+Deno.test('quote-calculate never sends weight or volume to pricing', async () => {
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const response = await serviceHandler(calls)(
+    serviceRequest({ cargo_weight_kg: 950, cargo_volume_m3: 4 }),
+  );
+  assertEquals(response.status, 201);
+  assertEquals(calls[0].args.p_cargo_weight_kg, null);
+  assertEquals(calls[0].args.p_cargo_volume_m3, null);
+});

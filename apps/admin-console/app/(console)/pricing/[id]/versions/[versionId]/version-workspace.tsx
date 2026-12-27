@@ -19,8 +19,6 @@ const LINES: [string, string][] = [
   ['base_fare', 'Base fare'],
   ['distance_charge', 'Distance'],
   ['time_charge', 'Time'],
-  ['weight_surcharge', 'Weight surcharge'],
-  ['volume_surcharge', 'Volume surcharge'],
   ['cargo_surcharge', 'Cargo surcharge'],
   ['equipment_surcharge', 'Equipment'],
   ['waiting_charge', 'Waiting'],
@@ -103,8 +101,6 @@ function PreviewPanel({
       const response = await previewQuoteAction(versionId, {
         distance_km: n('distance_km'),
         duration_min: n('duration_min'),
-        weight_kg: n('weight_kg'),
-        volume_m3: n('volume_m3'),
         cargo_type_id: String(formData.get('cargo_type_id') || '') || null,
         equipment_ids: formData.getAll('equipment_ids').map(String),
         zone_id: String(formData.get('zone_id') || '') || null,
@@ -156,28 +152,6 @@ function PreviewPanel({
               min="0"
               step="1"
               defaultValue="35"
-            />
-          </label>
-          <label className="field">
-            Weight kg
-            <input
-              className="input"
-              name="weight_kg"
-              type="number"
-              min="0"
-              step="1"
-              defaultValue="300"
-            />
-          </label>
-          <label className="field">
-            Volume m³
-            <input
-              className="input"
-              name="volume_m3"
-              type="number"
-              min="0"
-              step="0.1"
-              defaultValue="2"
             />
           </label>
         </div>

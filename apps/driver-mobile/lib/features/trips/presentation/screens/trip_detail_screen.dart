@@ -118,17 +118,11 @@ class _TripDetails extends StatelessWidget {
                 value: '${trip.distanceKm.toStringAsFixed(1)} km',
               ),
               _Row(label: tr('Customer', 'Mteja'), value: trip.customerName),
-              _Row(label: tr('Cargo', 'Mzigo'), value: trip.cargoClass),
               if (trip.cargoDescription != null &&
                   trip.cargoDescription!.isNotEmpty)
                 _Row(
                   label: tr('Description', 'Maelezo'),
                   value: trip.cargoDescription!,
-                ),
-              if (trip.cargoWeightKg != null)
-                _Row(
-                  label: tr('Weight', 'Uzito'),
-                  value: '${trip.cargoWeightKg} kg',
                 ),
               _Row(
                 label: tr('Fare', 'Nauli'),

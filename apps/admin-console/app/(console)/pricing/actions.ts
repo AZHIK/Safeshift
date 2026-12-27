@@ -298,8 +298,6 @@ export async function discardDraftAction(formData: FormData) {
 export type PreviewInput = {
   distance_km: number;
   duration_min: number;
-  weight_kg: number;
-  volume_m3: number;
   cargo_type_id: string | null;
   equipment_ids: string[];
   zone_id: string | null;
@@ -317,9 +315,9 @@ export async function previewQuoteAction(
 ): Promise<PreviewResult> {
   await requireArea('pricing');
   if (!UUID_RE.test(versionId)) return { ok: false, error: 'Invalid version.' };
-  const numbers = [input.distance_km, input.duration_min, input.weight_kg, input.volume_m3];
+  const numbers = [input.distance_km, input.duration_min];
   if (numbers.some((n) => !Number.isFinite(n) || n < 0)) {
-    return { ok: false, error: 'Distance, duration, weight and volume must be 0 or more.' };
+    return { ok: false, error: 'Distance and duration must be 0 or more.' };
   }
   const at = new Date(input.at);
   if (Number.isNaN(at.getTime())) return { ok: false, error: 'Choose a valid trip time.' };
@@ -329,8 +327,9 @@ export async function previewQuoteAction(
     p_pricing_plan_version_id: versionId,
     p_distance_km: input.distance_km,
     p_duration_min: input.duration_min,
-    p_weight_kg: input.weight_kg,
-    p_volume_m3: input.volume_m3,
+    // Price never depends on weight or volume (0220).
+    p_weight_kg: null,
+    p_volume_m3: null,
     p_cargo_type_id: input.cargo_type_id || null,
     p_equipment_ids: input.equipment_ids.length ? input.equipment_ids : null,
     p_zone_id: input.zone_id || null,

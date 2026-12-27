@@ -14,7 +14,7 @@ import '../../providers/ride_provider.dart';
 final _tzs = NumberFormat('#,##0');
 
 /// Opens the parcel-details dialog (NOT a new screen): description,
-/// photos, weight and approximate value. Stays on top of RideScreen.
+/// photos and approximate value. Stays on top of RideScreen.
 Future<void> showParcelDialog(BuildContext context, WidgetRef ref) =>
     showDialog<void>(
       context: context,
@@ -31,8 +31,6 @@ class _ParcelDialog extends ConsumerStatefulWidget {
 
 class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
   late final TextEditingController _desc;
-  late final TextEditingController _weight;
-  late final TextEditingController _volume;
   late final TextEditingController _value;
   final _picker = ImagePicker();
   bool _picking = false;
@@ -43,20 +41,6 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
     super.initState();
     final ride = ref.read(rideProvider);
     _desc = TextEditingController(text: ride.parcelDescription ?? '');
-    _weight = TextEditingController(
-      text: ride.parcelWeightKg != null
-          ? ride.parcelWeightKg!.toStringAsFixed(
-              ride.parcelWeightKg! % 1 == 0 ? 0 : 1,
-            )
-          : '',
-    );
-    _volume = TextEditingController(
-      text: ride.parcelVolumeM3 != null
-          ? ride.parcelVolumeM3!.toStringAsFixed(
-              ride.parcelVolumeM3! % 1 == 0 ? 0 : 1,
-            )
-          : '',
-    );
     _value = TextEditingController(
       text: ride.parcelValueTzs != null ? '${ride.parcelValueTzs}' : '',
     );
@@ -65,8 +49,6 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
   @override
   void dispose() {
     _desc.dispose();
-    _weight.dispose();
-    _volume.dispose();
     _value.dispose();
     super.dispose();
   }
@@ -132,75 +114,39 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
     }
   }
 
+  /// Errors shown under each field after the customer tries to save.
+  String? _descError;
+  String? _photoError;
+  String? _valueError;
+
   void _save() {
-    final weightText = _weight.text.trim().replaceAll(',', '.');
-    final weight = weightText.isEmpty ? null : double.tryParse(weightText);
-    if (weight != null && weight <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(
-              'Enter a weight greater than zero.',
-              'Weka uzito zaidi ya sifuri.',
-            ),
-          ),
-        ),
-      );
-      return;
-    }
-    final volumeText = _volume.text.trim().replaceAll(',', '.');
-    final volume = volumeText.isEmpty ? null : double.tryParse(volumeText);
-    if (volumeText.isNotEmpty && (volume == null || volume <= 0)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(
-              'Enter a volume greater than zero.',
-              'Weka ujazo zaidi ya sifuri.',
-            ),
-          ),
-        ),
-      );
-      return;
-    }
+    final description = _desc.text.trim();
     final valueText = _value.text.trim().replaceAll(RegExp(r'[^0-9]'), '');
     final value = valueText.isEmpty ? null : int.tryParse(valueText);
-    if (value == null || value <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(
-              'Add an approximate value for the parcel.',
-              'Ongeza thamani ya takriban ya mzigo.',
-            ),
-          ),
-        ),
-      );
-      return;
-    }
     final photos = ref.read(rideProvider).parcelPhotoPaths;
-    if (photos.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(
+    setState(() {
+      _descError = description.isEmpty
+          ? tr('Say what you are moving.', 'Andika unahamisha nini.')
+          : null;
+      _photoError = photos.isEmpty
+          ? tr(
               'Add at least one photo of the parcel.',
               'Ongeza angalau picha moja ya mzigo.',
-            ),
-          ),
-        ),
-      );
+            )
+          : null;
+      _valueError = value == null || value <= 0
+          ? tr(
+              'Add an approximate value for the parcel.',
+              'Ongeza thamani ya takriban ya mzigo.',
+            )
+          : null;
+    });
+    if (_descError != null || _photoError != null || _valueError != null) {
       return;
     }
     ref
         .read(rideProvider.notifier)
-        .setParcelDetails(
-          description: _desc.text.trim().isEmpty ? null : _desc.text.trim(),
-          weightKg: weight != null && weight > 0 ? weight : null,
-          volumeM3: volume,
-          clearVolume: volume == null,
-          valueTzs: value,
-        );
+        .setParcelDetails(description: description, valueTzs: value);
     Navigator.pop(context);
   }
 
@@ -263,7 +209,7 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
                 children: [
                   Text(
-                    tr('What are you moving?', 'Unahamisha nini?'),
+                    tr('What are you moving? *', 'Unahamisha nini? *'),
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 12,
@@ -275,7 +221,13 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                     maxLines: 3,
                     minLines: 2,
                     textCapitalization: TextCapitalization.sentences,
+                    onChanged: (_) {
+                      if (_descError != null) {
+                        setState(() => _descError = null);
+                      }
+                    },
                     decoration: InputDecoration(
+                      errorText: _descError,
                       hintText: tr(
                         'e.g. 2-seater sofa + 4 boxes of kitchenware, fragile glassware on top',
                         'mfano sofa ya watu 2 + maboksi 4 ya vyombo vya jikoni, vyombo vya kioo juu',
@@ -318,69 +270,21 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                       },
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr(
-                                'Weight (kg, optional)',
-                                'Uzito (kg, si lazima)',
-                              ),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            TextField(
-                              controller: _weight,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              decoration: const InputDecoration(
-                                hintText: 'e.g. 120',
-                                suffixText: 'kg',
-                              ),
-                            ),
-                          ],
+                  // Hidden again as soon as a photo is added.
+                  if (_photoError != null && photos.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        _photoError!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.colors.error,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr(
-                                'Approx. value (TZS) *',
-                                'Thamani ya takriban (TZS) *',
-                              ),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            TextField(
-                              controller: _value,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                hintText: 'e.g. 850000',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
                   const SizedBox(height: 14),
                   Text(
-                    tr('Volume (m³, optional)', 'Ujazo (m³, si lazima)'),
+                    tr('Approx. value (TZS) *', 'Thamani ya takriban (TZS) *'),
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 12,
@@ -388,16 +292,16 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                   ),
                   const SizedBox(height: 8),
                   TextField(
-                    controller: _volume,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
+                    controller: _value,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) {
+                      if (_valueError != null) {
+                        setState(() => _valueError = null);
+                      }
+                    },
                     decoration: InputDecoration(
-                      hintText: tr(
-                        'e.g. 2.5 (a 1 m × 1 m × 1 m box is 1 m³)',
-                        'mfano 2.5 (boksi la m 1 × m 1 × m 1 ni m³ 1)',
-                      ),
-                      suffixText: 'm³',
+                      hintText: 'e.g. 850000',
+                      errorText: _valueError,
                     ),
                   ),
                   if (ride.parcelValueTzs != null ||
@@ -427,8 +331,6 @@ class _ParcelDialogState extends ConsumerState<_ParcelDialog> {
                       onPressed: () {
                         ref.read(rideProvider.notifier).clearParcelDetails();
                         _desc.clear();
-                        _weight.clear();
-                        _volume.clear();
                         _value.clear();
                       },
                       child: Text(tr('Clear', 'Futa')),

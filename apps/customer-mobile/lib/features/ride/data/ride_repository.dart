@@ -284,16 +284,16 @@ class RideRepository {
     required RidePlace destination,
     required VehicleTypeOption vehicle,
     CargoTypeOption? cargo,
-    double? weightKg,
     int? valueTzs,
     DateTime? scheduledAt,
     String? cargoDescription,
-    double? volumeM3,
     List<RidePlace> stops = const <RidePlace>[],
     List<String> equipmentIds = const <String>[],
     bool loadingHelp = false,
     bool unloadingHelp = false,
     String? promoCode,
+    String? serviceType,
+    Map<String, Object>? serviceDetails,
   }) async {
     final description = cargoDescription?.trim();
     final promo = promoCode?.trim();
@@ -312,13 +312,11 @@ class RideRepository {
         },
         'vehicle_type_id': vehicle.id,
         'cargo_type_id': ?cargo?.id,
-        'cargo_weight_kg': ?weightKg,
         'declared_value_tzs': ?valueTzs,
         if (scheduledAt != null)
           'scheduled_at': scheduledAt.toUtc().toIso8601String(),
         if (description != null && description.isNotEmpty)
           'cargo_description': description,
-        'cargo_volume_m3': ?volumeM3,
         if (stops.isNotEmpty)
           'stops': <Map<String, dynamic>>[
             for (final stop in stops)
@@ -332,6 +330,10 @@ class RideRepository {
         if (loadingHelp) 'loading_help': true,
         if (unloadingHelp) 'unloading_help': true,
         if (promo != null && promo.isNotEmpty) 'promo_code': promo,
+        if (serviceType != null) ...<String, dynamic>{
+          'service_type': serviceType,
+          'service_details': serviceDetails ?? const <String, Object>{},
+        },
       },
     );
     final envelope = response.data;

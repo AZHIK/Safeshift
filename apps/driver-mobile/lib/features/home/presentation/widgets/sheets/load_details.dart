@@ -9,7 +9,7 @@ import '../../../../../core/theme/text_styles.dart';
 import '../../../domain/entities/driver_job.dart';
 import 'cargo_review_sheet.dart';
 
-/// Compact summary of what is being moved: the customer's description, weight,
+/// Compact summary of what is being moved: the customer's description,
 /// declared value, pickup schedule and the customer's parcel photos.
 ///
 /// Used on the offer card (before accepting) and while heading to pickup, so
@@ -26,16 +26,6 @@ class LoadDetails extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final description = job.cargoDescription?.trim();
     final chips = <Widget>[];
-
-    final weight = job.cargoWeightKg;
-    if (weight != null) {
-      chips.add(
-        _Chip(
-          icon: Icons.scale_rounded,
-          label: '${weight.toStringAsFixed(weight % 1 == 0 ? 0 : 1)} kg',
-        ),
-      );
-    }
 
     final value = job.declaredValueTzs;
     if (value != null && value > 0) {

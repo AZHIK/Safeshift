@@ -47,6 +47,30 @@ fi
 grep -E 'PASS' "$output" | tail -12
 rm -f "$output"
 
+echo "==> Service types verification"
+output="$(mktemp)"
+if ! docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+  < "$ROOT/supabase/scripts/verify-service-types.sql" > "$output" 2>&1 \
+  || ! grep -Eq 'SERVICE TYPES VERIFICATION: [0-9]+ PASS, 0 FAIL' "$output"; then
+  cat "$output"
+  rm -f "$output"
+  exit 1
+fi
+grep -E 'SERVICE TYPES VERIFICATION' "$output"
+rm -f "$output"
+
+echo "==> Pricing without weight verification"
+output="$(mktemp)"
+if ! docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+  < "$ROOT/supabase/scripts/verify-pricing-without-weight.sql" > "$output" 2>&1 \
+  || ! grep -Eq 'PRICING WITHOUT WEIGHT VERIFICATION: [0-9]+ PASS, 0 FAIL' "$output"; then
+  cat "$output"
+  rm -f "$output"
+  exit 1
+fi
+grep -E 'PRICING WITHOUT WEIGHT VERIFICATION' "$output"
+rm -f "$output"
+
 echo "==> Production schema verification"
 docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
   < "$ROOT/supabase/scripts/verify-production-schema.sql"

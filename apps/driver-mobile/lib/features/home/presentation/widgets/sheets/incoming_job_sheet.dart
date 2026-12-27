@@ -3,19 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:safeshift_shared/safeshift_shared.dart';
 
-import '../../../../../core/config/env_config.dart';
 import '../../../../../core/constants/app_sizes.dart';
 import '../../../../../core/widgets/buttons/primary_button.dart';
 import '../../../../../core/widgets/cards/info_card.dart';
 import '../../../providers/home_provider.dart';
 import 'cargo_review_sheet.dart';
 import 'load_details.dart';
+import 'service_details.dart';
 import 'sheet_handle.dart';
 
 String _tzs(num amount) => 'TZS ${NumberFormat('#,##0').format(amount)}';
-
-/// Supabase project URL used to resolve the icons the catalogue serves.
-final _iconBaseUrl = EnvConfig.current.supabaseUrl;
 
 /// Full-height incoming-job request card with a 15s countdown ring.
 class IncomingJobSheet extends ConsumerWidget {
@@ -122,19 +119,6 @@ class IncomingJobSheet extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: _Meta(
-                            label: tr('Cargo', 'Mzigo'),
-                            value: job.cargoClass,
-                            leading: CatalogIcon(
-                              iconUrl: job.cargoIconUrl,
-                              supabaseUrl: _iconBaseUrl,
-                              fallbackIcon: Icons.inventory_2_outlined,
-                              size: 16,
-                              color: context.colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: _Meta(
                             label: tr('Trip', 'Safari'),
                             value: '${job.distanceKm.toStringAsFixed(1)} km',
                           ),
@@ -171,6 +155,7 @@ class IncomingJobSheet extends ConsumerWidget {
                         ),
                       ],
                     ),
+                    ServiceDetailsCard(jobId: job.id, leg: ServiceLeg.offer),
                     LoadDetails(job: job, showPhotoStrip: false),
                   ],
                 ),
@@ -218,13 +203,10 @@ class IncomingJobSheet extends ConsumerWidget {
 }
 
 class _Meta extends StatelessWidget {
-  const _Meta({required this.label, required this.value, this.leading});
+  const _Meta({required this.label, required this.value});
 
   final String label;
   final String value;
-
-  /// Optional catalogue icon shown next to the value.
-  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -237,12 +219,7 @@ class _Meta extends StatelessWidget {
             color: context.colors.onSurfaceVariant,
           ),
         ),
-        Row(
-          children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 6)],
-            Flexible(child: Text(value, style: TextStyles.title)),
-          ],
-        ),
+        Text(value, style: TextStyles.title),
       ],
     );
   }

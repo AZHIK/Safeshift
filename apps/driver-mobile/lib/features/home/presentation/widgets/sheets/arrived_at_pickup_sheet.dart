@@ -12,6 +12,7 @@ import '../../../../../core/widgets/cards/info_card.dart';
 import '../../../providers/home_provider.dart';
 import 'cargo_review_sheet.dart';
 import 'load_details.dart';
+import 'service_details.dart';
 import 'sheet_handle.dart';
 import 'trip_problem_sheet.dart';
 
@@ -54,6 +55,7 @@ class ArrivedAtPickupSheet extends ConsumerWidget {
                 ),
                 style: TextStyles.body,
               ),
+              ServiceDetailsCard(jobId: job.id, leg: ServiceLeg.pickup),
               LoadDetails(job: job),
               Align(
                 alignment: Alignment.centerLeft,

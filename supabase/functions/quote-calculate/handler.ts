@@ -88,8 +88,9 @@ export async function handle(
     p_destination_address: body.destination.address,
     p_vehicle_type_id: body.vehicle_type_id,
     p_cargo_type_id: body.cargo_type_id ?? null,
-    p_cargo_weight_kg: body.cargo_weight_kg ?? null,
-    p_cargo_volume_m3: body.cargo_volume_m3 ?? null,
+    // Price never depends on weight or volume (0220); none is sent.
+    p_cargo_weight_kg: null,
+    p_cargo_volume_m3: null,
     p_cargo_description: body.cargo_description ?? null,
     p_declared_value_tzs: body.declared_value_tzs ?? null,
     p_scheduled_at: body.scheduled_at ?? null,
@@ -107,6 +108,20 @@ export async function handle(
   if (error) throw error;
   if (!quoteId) throw new InternalError('Quote RPC returned no identifier');
 
+  // The route is priced the same for every service; the service and its
+  // details are attached (and checked against the service catalogue) after.
+  if (body.service_type !== 'general') {
+    const { error: serviceError } = await service.rpc('quote_set_service', {
+      p_quote_id: quoteId,
+      p_service_type: body.service_type,
+      p_service_details: body.service_details,
+    });
+    if (serviceError) {
+      if (serviceError.code === '22023') throw new ValidationError(serviceError.message);
+      throw serviceError;
+    }
+  }
+
   const { data: quote, error: quoteError } = await client
     .from('quotes')
     .select('pricing_breakdown_snapshot, expires_at')
@@ -119,6 +134,7 @@ export async function handle(
   return success(
     {
       quote_id: quoteId,
+      service_type: body.service_type,
       breakdown: quote.pricing_breakdown_snapshot,
       expires_at: quote.expires_at,
     },

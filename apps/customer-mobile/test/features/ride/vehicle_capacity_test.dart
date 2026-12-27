@@ -2,43 +2,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:safeshift_customer/features/ride/providers/ride_provider.dart';
 import 'package:safeshift_shared/safeshift_shared.dart';
 
-VehicleTypeOption vehicle(double min, double max) => VehicleTypeOption(
-  id: 'v-$min-$max',
-  code: 'v_${min.round()}_${max.round()}',
-  name: 'Vehicle',
-  capacityKgMin: min,
-  capacityKgMax: max,
-);
+VehicleTypeOption vehicle(String code, {double min = 0, double max = 0}) =>
+    VehicleTypeOption(
+      id: 'v-$code',
+      code: code,
+      name: code,
+      capacityKgMin: min,
+      capacityKgMax: max,
+    );
 
 void main() {
-  group('canVehicleCarryCargo weight range', () {
-    final pickup = vehicle(100, 1000);
-
-    test('shows the vehicle when the weight is inside its range', () {
-      expect(canVehicleCarryCargo(pickup, null, 500), isTrue);
+  group('canVehicleCarryCargo', () {
+    test('ignores the vehicle weight range: weight is never asked for', () {
+      expect(
+        canVehicleCarryCargo(vehicle('truck', min: 1000, max: 7000), null),
+        isTrue,
+      );
+      expect(canVehicleCarryCargo(vehicle('boda', max: 20), null), isTrue);
     });
 
-    test('includes both ends of the range', () {
-      expect(canVehicleCarryCargo(pickup, null, 100), isTrue);
-      expect(canVehicleCarryCargo(pickup, null, 1000), isTrue);
-    });
-
-    test('hides the vehicle when the load is too heavy', () {
-      expect(canVehicleCarryCargo(pickup, null, 1000.5), isFalse);
-    });
-
-    test('hides the vehicle when the load is lighter than its minimum', () {
-      expect(canVehicleCarryCargo(pickup, null, 99), isFalse);
-    });
-
-    test('shows every vehicle while no weight is entered', () {
-      expect(canVehicleCarryCargo(pickup, null, null), isTrue);
-    });
-
-    test('treats a zero bound as not set', () {
-      expect(canVehicleCarryCargo(vehicle(0, 500), null, 1), isTrue);
-      expect(canVehicleCarryCargo(vehicle(50, 0), null, 5000), isTrue);
-      expect(canVehicleCarryCargo(vehicle(50, 0), null, 10), isFalse);
+    test('follows the cargo type allowed and prohibited vehicles', () {
+      const fridge = CargoTypeOption(
+        id: 'c1',
+        code: 'appliance',
+        name: 'Appliance',
+        allowedVehicleTypeCodes: ['pickup', 'canter'],
+        prohibitedVehicleTypeCodes: ['canter'],
+      );
+      expect(canVehicleCarryCargo(vehicle('pickup'), fridge), isTrue);
+      expect(canVehicleCarryCargo(vehicle('boda'), fridge), isFalse);
+      expect(canVehicleCarryCargo(vehicle('canter'), fridge), isFalse);
     });
   });
 }

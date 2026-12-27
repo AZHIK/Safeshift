@@ -29,10 +29,10 @@ List<OnboardingSlide> get onboardingSlides => <OnboardingSlide>[
       'Fuatilia live,\nlipa unavyotaka',
     ),
     description: tr(
-      'Watch your goods on the map until they arrive. Pay with M-Pesa, '
-          'Mixx by Yas, Airtel Money or cash.',
-      'Fuatilia mzigo wako kwenye ramani hadi ufike. Lipa kwa M-Pesa, '
-          'Mixx by Yas, Airtel Money au pesa taslimu.',
+      'Watch your goods on the map until they arrive. Pay by mobile money '
+          'on any network, or cash.',
+      'Fuatilia mzigo wako kwenye ramani hadi ufike. Lipa kwa simu '
+          'mtandao wowote, au pesa taslimu.',
     ),
     scene: OnboardingScene.track,
   ),

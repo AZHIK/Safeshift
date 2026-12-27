@@ -113,7 +113,8 @@ void main() {
       expect(find.text('Accept').hitTestable(), findsOneWidget);
 
       expect(find.textContaining('Two crates'), findsOneWidget);
-      expect(find.textContaining('120 kg'), findsOneWidget);
+      // Weight is no longer collected or shown (pricing ignores it).
+      expect(find.textContaining('120 kg'), findsNothing);
       expect(find.byType(CargoThumbnail), findsNWidgets(2));
       expect(find.text('Review cargo & photos'), findsOneWidget);
 

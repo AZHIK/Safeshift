@@ -21,8 +21,6 @@ function draft(patch: Partial<PricingDraft> = {}): PricingDraft {
     regulated_tariff_id: null,
     base_rates: { ...EMPTY_BASE_RATES, base_fare: 2000, per_km_rate: 500, per_min_rate: 40 },
     distance_tiers: [],
-    weight_tiers: [],
-    volume_tiers: [],
     cargo_surcharges: [],
     equipment_surcharges: [],
     time_multipliers: [],
@@ -155,27 +153,9 @@ describe('validateDraft', () => {
         }),
       ),
     ).toContain('Distance tiers: Ranges overlap. Each distance or size may match only one row.');
-    expect(
-      messages(
-        draft({
-          weight_tiers: [
-            { min_kg: 100, max_kg: 50, surcharge_type: 'flat_fee', surcharge_value: 1 },
-          ],
-        }),
-      ),
-    ).toContain('Weight tiers: Row 1: the end must be greater than the start.');
   });
 
   it('checks surcharge amounts and multiplier bounds', () => {
-    expect(
-      messages(
-        draft({
-          volume_tiers: [
-            { min_m3: 0, max_m3: null, surcharge_type: 'multiplier', surcharge_value: 0.5 },
-          ],
-        }),
-      ),
-    ).toContain('Volume tiers: Row 1: a multiplier below 1 would reduce the fare.');
     expect(
       messages(
         draft({
