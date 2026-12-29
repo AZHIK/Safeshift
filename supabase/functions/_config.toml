@@ -62,6 +62,9 @@ verify_jwt = false
 [functions.payment-initiate]
 verify_jwt = false
 
+[functions.payment-status]
+verify_jwt = false
+
 [functions.payment-webhook]
 verify_jwt = false
 

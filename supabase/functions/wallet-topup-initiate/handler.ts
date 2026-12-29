@@ -9,7 +9,11 @@ import { serviceClient, type SupabaseClient, userClient } from '../_shared/db.ts
 import { recordDeadLetter } from '../_shared/dead_letter.ts';
 import { ValidationError } from '../_shared/errors.ts';
 import { getIdempotencyKey } from '../_shared/idempotency.ts';
-import { type PaymentGateway, paymentGateway } from '../_shared/payment_gateways.ts';
+import {
+  gatewayErrorReason,
+  type PaymentGateway,
+  paymentGateway,
+} from '../_shared/payment_gateways.ts';
 import { success } from '../_shared/response.ts';
 import { parseJsonBody, walletTopupSchema } from '../_shared/validation.ts';
 import type { RequestContext } from '../_shared/types/index.ts';
@@ -114,7 +118,7 @@ export async function handle(
       p_topup_id: row.topup_id,
       p_provider_reference: '',
       p_status: 'failed',
-      p_failure_reason: error instanceof Error ? error.message.slice(0, 500) : 'gateway_error',
+      p_failure_reason: gatewayErrorReason(error),
     });
     await recordDeadLetter(
       'wallet-topup-initiate',

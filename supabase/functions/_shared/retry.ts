@@ -7,7 +7,9 @@ export function isRetryableError(error: unknown): boolean {
   if (error instanceof RateLimitError) return true;
   if (error instanceof ProviderUnavailableError) return true;
   if (error instanceof ProviderError) {
-    const status = (error.details as { status?: number } | undefined)?.status;
+    const details = error.details as { status?: number; provider_status?: string } | undefined;
+    if (details?.provider_status === 'payment_failed') return false;
+    const status = details?.status;
     return status === undefined || status >= 500 || status === 408 || status === 429;
   }
   if (error instanceof AppError) {

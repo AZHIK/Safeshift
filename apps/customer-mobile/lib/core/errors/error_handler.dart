@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:logger/logger.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:safeshift_shared/safeshift_shared.dart' show tr;
+import 'package:safeshift_shared/safeshift_shared.dart'
+    show mobileMoneyErrorMessage, tr;
 
 import 'failures.dart';
 
@@ -252,6 +253,9 @@ abstract final class ErrorHandler {
   }
 
   static String _friendlyServerMessage(String raw) {
+    final moneyMessage = mobileMoneyErrorMessage(raw);
+    if (moneyMessage != null) return moneyMessage;
+
     final domainMessage = _friendlyDomainMessage(raw);
     if (domainMessage != null) return domainMessage;
 

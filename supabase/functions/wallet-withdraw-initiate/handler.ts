@@ -8,7 +8,8 @@
  * 3. The withdrawal finishes when the gateway says so, here or through
  *    payment-webhook/<code>. A failed transfer returns the money to the wallet.
  *
- * If the gateway call itself errors, the transfer may or may not have left,
+ * If the gateway refuses the transfer outright, the money goes straight back.
+ * If the gateway call errors any other way, the transfer may or may not have left,
  * so the money stays held (status pending) for staff to resolve instead of
  * being returned automatically: returning it could pay the driver twice.
  */
@@ -18,6 +19,8 @@ import { recordDeadLetter } from '../_shared/dead_letter.ts';
 import { ValidationError } from '../_shared/errors.ts';
 import { getIdempotencyKey } from '../_shared/idempotency.ts';
 import {
+  gatewayErrorReason,
+  isDefiniteRejection,
   type PaymentGateway,
   paymentGateway,
   requirePayouts,
@@ -169,6 +172,7 @@ export async function handle(
     }
     return reply(String(marked ?? 'processing'), 201);
   } catch (error) {
+    const refused = isDefiniteRejection(error);
     // Unknown outcome: keep the money held and flag it for staff.
     await recordDeadLetter(
       'wallet-withdraw-initiate',
@@ -177,6 +181,11 @@ export async function handle(
       4,
       service,
     );
+    if (refused) {
+      return reply(
+        await finish(service, row.withdrawal_id, 'failed', '', gatewayErrorReason(error)),
+      );
+    }
     return reply('pending');
   }
 }

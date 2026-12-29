@@ -402,8 +402,8 @@ export async function withdrawFleetWalletAction(formData: FormData) {
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey)) {
     go(back, 'failed', 'The form expired. Reload the page and try again.');
   }
-  if (!Number.isInteger(amount) || amount < 1000 || amount > 5_000_000) {
-    go(back, 'failed', 'Enter a whole amount between 1,000 and 5,000,000.');
+  if (!Number.isInteger(amount) || amount < 5000 || amount > 5_000_000) {
+    go(back, 'failed', 'Enter a whole amount between 5,000 and 5,000,000.');
   }
   if (!/^\+?[0-9]{9,15}$/.test(phone)) go(back, 'failed', 'Enter the mobile money number to pay.');
 

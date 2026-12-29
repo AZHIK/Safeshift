@@ -37,6 +37,7 @@ export const SNIPPE_WEBHOOK_TOLERANCE_SECONDS = 300;
 export function snippePhone(phone: string): string {
   const digits = phone.replace(/[^0-9]/g, '');
   if (digits.startsWith('0') && digits.length === 10) return `255${digits.slice(1)}`;
+  if (/^[67]\d{8}$/.test(digits)) return `255${digits}`;
   return digits;
 }
 
@@ -44,6 +45,8 @@ export function mapSnippeStatus(raw: unknown): 'pending' | 'succeeded' | 'failed
   const value = String(raw ?? '').toLowerCase();
   if (value === 'completed') return 'succeeded';
   if (value === 'failed') return 'failed';
+  // A customer who declines the prompt, or lets it expire, is 'cancelled'.
+  if (value === 'cancelled' || value === 'canceled') return 'cancelled';
   if (value === 'voided' || value === 'expired' || value === 'reversed') return 'cancelled';
   return 'pending';
 }
@@ -128,7 +131,8 @@ export class SnippeClient {
       'snippe',
       `${this.baseUrl}/v1/payments/${encodeURIComponent(reference)}`,
       { method: 'GET', headers: this.headers() },
-      this.options(),
+      // Apps poll this: the next poll is the retry.
+      { ...this.options(), maxRetries: 0 },
     );
     const payment = data?.data ?? {};
     const amount =
@@ -173,6 +177,18 @@ export class SnippeClient {
       reference: String(payout.reference ?? input.orderReference),
       status: status === 'succeeded' ? 'succeeded' : status === 'pending' ? 'pending' : 'failed',
     };
+  }
+
+  /** A payout's real status. `reference` is the one sendMobilePayout returned. */
+  async getPayout(reference: string): Promise<'pending' | 'succeeded' | 'failed'> {
+    const { data } = await requestJson<{ data?: Record<string, unknown> }>(
+      'snippe',
+      `${this.baseUrl}/v1/payouts/${encodeURIComponent(reference)}`,
+      { method: 'GET', headers: this.headers() },
+      { ...this.options(), maxRetries: 0 },
+    );
+    const status = mapSnippeStatus(data?.data?.status);
+    return status === 'cancelled' ? 'failed' : status;
   }
 
   async verifyWebhookSignature(headers: Headers, rawBody: string): Promise<boolean> {

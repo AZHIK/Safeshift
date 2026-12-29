@@ -74,13 +74,21 @@ export async function snippeClient(
   requestId?: string,
   fetchImpl?: FetchLike,
 ): Promise<SnippeClient> {
-  const apiKey = await readOptionalSecret('SNIPPE_API_KEY');
+  const apiKey = (await readOptionalSecret('SNIPPE_API_KEY'))?.trim();
   if (!apiKey) {
     throw new ProviderUnavailableError('snippe', 'Snippe API key is not configured');
   }
+  // A line break or a masked key (snp_••••) cannot be sent as a header: fetch
+  // would throw, which looks like Snippe being down.
+  if (!/^[\x21-\x7e]+$/.test(apiKey)) {
+    throw new ProviderUnavailableError(
+      'snippe',
+      'Snippe API key is not configured correctly: SNIPPE_API_KEY has a space, line break or hidden character',
+    );
+  }
   return new SnippeClient({
     apiKey,
-    webhookSecret: (await readOptionalSecret('SNIPPE_WEBHOOK_SECRET')) ?? undefined,
+    webhookSecret: (await readOptionalSecret('SNIPPE_WEBHOOK_SECRET'))?.trim() || undefined,
     baseUrl: Deno.env.get('SNIPPE_BASE_URL') ?? undefined,
     requestId,
     fetchImpl,

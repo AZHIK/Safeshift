@@ -1,5 +1,6 @@
 // deno-lint-ignore-file require-await
 import { assertEquals } from 'jsr:@std/assert@1.0.14';
+import { ProviderError } from '../_shared/errors.ts';
 import { createHandler } from '../_shared/handler.ts';
 import type { PaymentGateway, PayoutInput, PayoutResult } from '../_shared/payment_gateways.ts';
 import { handle as webhookHandle } from '../payment-webhook/handler.ts';
@@ -260,4 +261,23 @@ Deno.test('payment-webhook returns a failed withdrawal to the wallet', async () 
   assertEquals(rpcCalls[0].args.p_status, 'failed');
   assertEquals(rpcCalls[0].args.p_withdrawal_id, withdrawalId);
   assertEquals(marked, ['processed']);
+});
+
+Deno.test('a refused withdrawal returns the money and keeps the gateway reason', async () => {
+  const rpcCalls: RpcCall[] = [];
+  const response = await initiate(
+    initiateService(rpcCalls),
+    gateway(async () => {
+      throw new ProviderError('snippe', 'snippe rejected the request', {
+        status: 400,
+        provider_message: 'insufficient balance: available 5850, required 7500',
+      });
+    }),
+  );
+  assertEquals((await response.json()).data.status, 'failed');
+  assertEquals(rpcCalls.at(-1)?.name, 'wallet_withdrawal_complete');
+  assertEquals(
+    rpcCalls.at(-1)?.args.p_failure_reason,
+    'snippe rejected the request: insufficient balance: available 5850, required 7500',
+  );
 });

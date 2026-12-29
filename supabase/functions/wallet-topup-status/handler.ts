@@ -52,7 +52,8 @@ export async function handle(
       ? await deps.gateway(provider.code)
       : await paymentGateway(provider.code, ctx.requestId);
     if (gateway.confirm) {
-      const confirmed = await gateway.confirm(reference);
+      // The gateway being unreachable is not a failed top-up: ask again later.
+      const confirmed = await gateway.confirm(reference).catch(() => 'pending' as const);
       if (confirmed !== 'pending') {
         const { data: finished, error: completeError } = await service.rpc(
           'wallet_topup_complete',

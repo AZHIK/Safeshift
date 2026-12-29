@@ -12,16 +12,15 @@ import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../../../core/widgets/cards/info_card.dart';
 import '../../../../core/widgets/sheets/address_suggestion_sheet.dart';
 import '../../../../shared/models/ride_place.dart';
-import '../../../auth/providers/auth_provider.dart';
 import '../../data/ride_repository.dart';
 import '../../providers/ride_provider.dart';
+import '../../../payments/presentation/job_payment_card.dart';
 import '../../../phase9/presentation/phase9_screens.dart';
 import '../../../services/domain/service_booking.dart';
 import '../../../services/presentation/service_intake.dart';
 import '../../../services/providers/service_booking_provider.dart';
 import 'parcel_dialog.dart';
 import 'move_rating_card.dart';
-import '../../../../shared/payments/payment_methods.dart';
 import 'payment_dialog.dart';
 
 final _tzs = NumberFormat('#,##0');
@@ -2018,8 +2017,9 @@ class _TrackingView extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 10),
-        if (ride.jobStatus == 'delivered' || ride.jobStatus == 'completed')
-          _PaymentCollectionCard(ride: ride),
+        if (ride.jobId != null &&
+            (ride.jobStatus == 'delivered' || ride.jobStatus == 'completed'))
+          JobPaymentCard(jobId: ride.jobId!, isCash: ride.paymentMethod.isCash),
         if (ride.jobStatus == 'arrived_destination')
           PrimaryButton(
             label: tr('Confirm delivery', 'Thibitisha kufikishwa'),
@@ -2035,167 +2035,6 @@ class _TrackingView extends ConsumerWidget {
             onPressed: () => ref.read(rideProvider.notifier).complete(),
           ),
         ],
-      ],
-    );
-  }
-}
-
-class _PaymentCollectionCard extends ConsumerWidget {
-  const _PaymentCollectionCard({required this.ride});
-
-  final RideState ride;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (ride.paymentMethod.isCash) {
-      return InfoCard(
-        child: Row(
-          children: [
-            Icon(Icons.payments_rounded, color: context.colors.primary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                tr('Pay the driver in cash.', 'Mlipe dereva pesa taslimu.'),
-                style: TextStyles.caption.copyWith(
-                  color: context.colors.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (ride.paymentRequested) {
-      return InfoCard(
-        child: Row(
-          children: [
-            Icon(Icons.phonelink_ring_rounded, color: context.colors.primary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                tr(
-                  'Approve the payment on your phone.',
-                  'Thibitisha malipo kwenye simu yako.',
-                ),
-                style: TextStyles.caption.copyWith(
-                  color: context.colors.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return PrimaryButton(
-      label: tr('Pay with mobile money', 'Lipa kwa simu'),
-      icon: Icons.phone_android_rounded,
-      isLoading: ride.isSubmitting,
-      onPressed: ride.isSubmitting
-          ? null
-          : () => _requestMobileMoney(context, ref),
-    );
-  }
-}
-
-Future<void> _requestMobileMoney(BuildContext context, WidgetRef ref) async {
-  final phone = ref.read(authProvider).currentUser?.phone ?? '';
-  final submittedPhone = await showDialog<String>(
-    context: context,
-    builder: (_) => _PaymentPhoneDialog(initialPhone: phone),
-  );
-  if (submittedPhone == null || !context.mounted) return;
-  final payment = await ref
-      .read(rideProvider.notifier)
-      .requestPayment(submittedPhone);
-  if (!context.mounted || payment == null) return;
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(
-        tr(
-          'Payment prompt sent. Approve it on your phone.',
-          'Ombi la malipo limetumwa. Lithubitishe kwenye simu yako.',
-        ),
-      ),
-    ),
-  );
-}
-
-/// Asks for the mobile-money number. It owns its text controller so the
-/// controller lives until the dialog has finished closing: disposing it as
-/// soon as showDialog returns tears down the still-visible, focused field
-/// and crashes with `_dependents.isEmpty`.
-class _PaymentPhoneDialog extends StatefulWidget {
-  const _PaymentPhoneDialog({required this.initialPhone});
-
-  final String initialPhone;
-
-  @override
-  State<_PaymentPhoneDialog> createState() => _PaymentPhoneDialogState();
-}
-
-class _PaymentPhoneDialogState extends State<_PaymentPhoneDialog> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initialPhone,
-  );
-  String? _error;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _send() {
-    final result = checkMobileMoneyPhone(_controller.text);
-    if (result.phone == null) {
-      setState(() => _error = result.error);
-      return;
-    }
-    _close(result.phone);
-  }
-
-  void _close([String? phone]) {
-    FocusScope.of(context).unfocus();
-    Navigator.pop(context, phone);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(tr('Approve payment', 'Thibitisha malipo')),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr(
-              'We will send the payment prompt to this number. Any network works.',
-              'Tutatuma ombi la malipo kwenye namba hii. Mtandao wowote unakubalika.',
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _controller,
-            keyboardType: TextInputType.phone,
-            decoration: InputDecoration(
-              labelText: tr('Mobile-money number', 'Namba ya fedha za simu'),
-              hintText: '0712 345 678',
-              errorText: _error,
-            ),
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: _close, child: Text(tr('Cancel', 'Ghairi'))),
-        FilledButton(
-          onPressed: _send,
-          child: Text(tr('Send prompt', 'Tuma ombi')),
-        ),
       ],
     );
   }
@@ -2543,6 +2382,8 @@ class _DoneView extends ConsumerWidget {
           ),
         ),
         if (ride.jobId != null) ...[
+          const SizedBox(height: 14),
+          JobPaymentCard(jobId: ride.jobId!, isCash: ride.paymentMethod.isCash),
           const SizedBox(height: 14),
           MoveRatingCard(jobId: ride.jobId!, driverName: ride.driver?.name),
         ],

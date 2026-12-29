@@ -205,6 +205,19 @@ class PaymentInitiation {
   final String status;
 }
 
+/// Whether a job is paid, and how its latest mobile-money attempt is going.
+class JobPaymentStatus {
+  const JobPaymentStatus({required this.payment, this.attempt});
+
+  /// `jobs.payment_status`: pending, paid, refunded, ...
+  final String payment;
+
+  /// pending, succeeded, failed or cancelled; null when none was made.
+  final String? attempt;
+
+  bool get isPaid => payment != 'pending';
+}
+
 /// How available a vehicle type is near the pickup point.
 enum VehicleAvailabilityStatus {
   /// A free driver is close; booking now should match quickly.
@@ -619,6 +632,23 @@ class RideRepository {
       providerCode: providerCode,
       orderReference: orderReference,
       status: status,
+    );
+  }
+
+  Future<JobPaymentStatus> paymentStatus(String jobId) async {
+    final response = await _client.functions.invoke(
+      ApiConfig.paymentStatus,
+      body: <String, dynamic>{'job_id': jobId},
+    );
+    final data = response.data is Map ? response.data['data'] : null;
+    if (data is! Map || data['payment_status'] is! String) {
+      throw const FormatException(
+        'Payment service returned an invalid response.',
+      );
+    }
+    return JobPaymentStatus(
+      payment: data['payment_status'] as String,
+      attempt: data['attempt_status'] as String?,
     );
   }
 

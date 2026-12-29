@@ -17,6 +17,7 @@ import { type ClickPesaClient, mapClickPesaStatus } from './providers/clickpesa.
 import type { FlutterwaveClient } from './providers/flutterwave.ts';
 import type { SelcomClient } from './providers/selcom.ts';
 import { mapSnippeStatus, type SnippeClient } from './providers/snippe.ts';
+import type { SupabaseClient } from './db.ts';
 import type { RefundResult } from './types/index.ts';
 import { parseFlutterwaveWebhook, parseSelcomWebhook } from './webhooks.ts';
 
@@ -83,6 +84,8 @@ export interface PaymentGateway {
    * credited, so a forged or replayed webhook alone cannot credit anything.
    */
   confirm?(providerReference: string): Promise<GatewayStatus>;
+  /** The same check for a payout, so a lost webhook cannot leave it open. */
+  confirmPayout?(providerReference: string): Promise<PayoutResult['status']>;
   refund?(providerReference: string, amount: number, reason: string): Promise<RefundResult>;
   payout?(input: PayoutInput): Promise<PayoutResult>;
 }
@@ -226,6 +229,10 @@ export class SnippeGateway implements PaymentGateway {
     return (await this.client.getPayment(providerReference)).status;
   }
 
+  confirmPayout(providerReference: string): Promise<PayoutResult['status']> {
+    return this.client.getPayout(providerReference);
+  }
+
   payout(input: PayoutInput): Promise<PayoutResult> {
     return this.client
       .sendMobilePayout({
@@ -363,6 +370,54 @@ export async function paymentGateway(code: string, requestId?: string): Promise<
     default:
       throw new ValidationError(`Payment provider ${code} is not supported`);
   }
+}
+
+/** An error with the gateway's own explanation, for staff to act on. */
+export function gatewayErrorReason(error: unknown): string {
+  if (!(error instanceof Error)) return 'gateway_error';
+  const details = (error as { details?: { provider_message?: unknown } }).details;
+  const reason = typeof details?.provider_message === 'string' ? details.provider_message : '';
+  return (reason ? `${error.message}: ${reason}` : error.message).slice(0, 500);
+}
+
+/**
+ * True when the gateway definitely refused a request, so no money moved.
+ * Timeouts, outages and conflicts are not: the request may have gone through.
+ */
+export function isDefiniteRejection(error: unknown): boolean {
+  if (!(error instanceof ProviderError)) return false;
+  const details = error.details as
+    { status?: number; provider_status?: string; provider_message?: string } | undefined;
+  if (details?.provider_status === 'payment_failed') return true;
+  if (/idempotency/i.test(details?.provider_message ?? '')) return false;
+  const status = details?.status ?? 0;
+  return status >= 400 && status < 500 && ![408, 409, 429].includes(status);
+}
+
+/**
+ * Asks the gateway how a pending job payment ended and finishes it. Returns
+ * 'pending' when the gateway has no final answer or cannot be reached.
+ */
+export async function settleJobPayment(
+  service: SupabaseClient,
+  gateway: PaymentGateway,
+  payment: { id: string; provider_reference: string },
+): Promise<GatewayStatus> {
+  if (!gateway.confirm) return 'pending';
+  let status: GatewayStatus;
+  try {
+    status = await gateway.confirm(payment.provider_reference);
+  } catch {
+    return 'pending';
+  }
+  if (status === 'pending') return status;
+  const { error } = await service.rpc('job_pay_complete', {
+    p_payment_id: payment.id,
+    p_provider_reference: payment.provider_reference,
+    p_provider_status: status,
+  });
+  if (error) throw error;
+  return status;
 }
 
 export function requireRefunds(gateway: PaymentGateway): NonNullable<PaymentGateway['refund']> {

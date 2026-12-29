@@ -169,7 +169,7 @@ export default async function FleetWalletPage({
             </button>
           </form>
 
-          {summary?.can_withdraw && withdrawable >= 1000 && !summary.withdrawal_in_progress ? (
+          {summary?.can_withdraw && withdrawable >= 5000 && !summary.withdrawal_in_progress ? (
             <form action={withdrawFleetWalletAction} className="card card-pad form-row">
               <input name="fleet_id" type="hidden" value={ctx.fleetId} />
               <input name="back" type="hidden" value={back} />
@@ -180,7 +180,7 @@ export default async function FleetWalletPage({
                   className="input"
                   inputMode="numeric"
                   max={Math.min(Math.floor(withdrawable), 5_000_000)}
-                  min={1000}
+                  min={5000}
                   name="amount"
                   required
                   step={1}

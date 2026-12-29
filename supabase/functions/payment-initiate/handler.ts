@@ -21,10 +21,14 @@ import {
   orderReference,
   type PaymentGateway,
   paymentGateway,
+  settleJobPayment,
 } from '../_shared/payment_gateways.ts';
 import { success } from '../_shared/response.ts';
 import { gatewayPaymentInitiateSchema, parseJsonBody } from '../_shared/validation.ts';
 import type { RequestContext } from '../_shared/types/index.ts';
+
+/** Snippe prompts expire after 10 minutes. */
+const PROMPT_LIFETIME_MS = 10 * 60_000;
 
 export interface PaymentInitiateDeps {
   auth?: AuthDeps;
@@ -89,6 +93,33 @@ export async function handle(
   const gateway = deps.gateway
     ? await deps.gateway(providerCode)
     : await paymentGateway(providerCode, ctx.requestId);
+
+  // A prompt that is still waiting on the phone must not be joined by a second
+  // one: approving both would charge the customer twice.
+  const { data: open, error: openError } = await service
+    .from('payments')
+    .select('id, provider_reference, provider_status, metadata')
+    .eq('job_id', body.job_id)
+    .eq('payment_type', 'charge')
+    .eq('provider_status', 'pending')
+    .gt('created_at', new Date(Date.now() - PROMPT_LIFETIME_MS).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (openError) throw openError;
+  if (open?.provider_reference && !open.provider_reference.startsWith('init:')) {
+    const status = await settleJobPayment(service, gateway, open);
+    if (status === 'pending' || status === 'succeeded') {
+      const openReference = (open.metadata as Record<string, unknown> | null)?.order_reference;
+      return success({
+        payment_id: open.id,
+        provider_code: providerCode,
+        order_reference: String(openReference ?? open.provider_reference),
+        redirect_url: null,
+        status,
+      });
+    }
+  }
 
   const amount = Number(job.final_amount ?? quote.total);
   const newReference = orderReference('PY');

@@ -10,6 +10,8 @@ export interface HttpClientOptions {
   sleep?: SleepLike;
   requestId?: string;
   timeoutMs?: number;
+  /** Retries after the first try. Default 3; 0 for calls that are polled. */
+  maxRetries?: number;
 }
 
 export interface ProviderResponse<T> {
@@ -116,6 +118,13 @@ export function requestJson<T>(
         // Without it a wrong endpoint path and a bad enum value look
         // identical from the outside.
         const providerError = extractProviderError(body);
+        providerLog(provider, options.requestId, 'provider_rejected', {
+          url_path: new URL(url).pathname,
+          status: response.status,
+          provider_status: providerError.status,
+          // Phone and account numbers do not belong in the logs.
+          provider_message: providerError.message?.replace(/\d{7,}/g, '[redacted]'),
+        });
         const details = {
           status: response.status,
           ...(providerError.status ? { provider_status: providerError.status } : {}),
@@ -124,7 +133,9 @@ export function requestJson<T>(
         if (response.status === 429) {
           throw new ProviderUnavailableError(provider, `${provider} rate limited`, details);
         }
-        if (response.status >= 500) {
+        // Snippe answers 500 `payment_failed` when it refuses the transaction
+        // itself (e.g. the merchant balance is too low): final, not an outage.
+        if (response.status >= 500 && providerError.status !== 'payment_failed') {
           throw new ProviderUnavailableError(
             provider,
             `${provider} returned ${response.status}`,
@@ -138,6 +149,7 @@ export function requestJson<T>(
     },
     {
       sleep: options.sleep,
+      maxRetries: options.maxRetries,
       onRetry: (attempt, error, delayMs) => {
         providerLog(provider, options.requestId, 'provider_retry', {
           attempt,

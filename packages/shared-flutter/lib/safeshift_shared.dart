@@ -16,6 +16,7 @@ export 'src/geo/route_geometry.dart';
 export 'src/geo/vehicle_marker.dart';
 export 'src/l10n/language_picker.dart';
 export 'src/l10n/shared_strings.dart';
+export 'src/payments/mobile_money.dart';
 export 'src/phone/phone_number_field.dart';
 export 'src/phone/phone_validation.dart';
 export 'src/rating/job_rating.dart';

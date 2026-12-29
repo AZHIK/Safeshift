@@ -165,6 +165,10 @@ export const gatewayPaymentInitiateSchema = z.object({
   payment_method_id: optionalUuid,
 });
 
+export const paymentStatusSchema = z.object({
+  job_id: z.string().uuid(),
+});
+
 /** wallet-topup-initiate: a driver or fleet owner loads their wallet. */
 export const walletTopupSchema = z.object({
   amount: z.number().int().min(1_000).max(5_000_000),
@@ -177,8 +181,9 @@ export const walletTopupStatusSchema = z.object({
   topup_id: z.string().uuid(),
 });
 
+/** Snippe pays out 5,000 TZS or more. */
 export const walletWithdrawSchema = z.object({
-  amount: z.number().int().min(1_000).max(5_000_000),
+  amount: z.number().int().min(5_000).max(5_000_000),
   phone: mobileMoneyPhone,
   provider_code: gatewayCode.optional(),
   fleet_id: optionalUuid,

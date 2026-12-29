@@ -5,7 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:safeshift_shared/safeshift_shared.dart' show tr;
+import 'package:safeshift_shared/safeshift_shared.dart'
+    show checkMobileMoneyPhone, tr;
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
@@ -27,6 +28,17 @@ String newIdempotencyKey() {
     (_) => random.nextInt(16).toRadixString(16),
   ).join();
 }
+
+/// Whether the server gave a final answer to a request. If it did, a retry
+/// is a new request and needs a new key; if the reply was lost, the same key
+/// makes the retry safe.
+bool _serverAnswered(Object error) =>
+    error is FunctionException &&
+    error.details is Map &&
+    (error.details as Map)['error'] is Map;
+
+/// The least that can be withdrawn: the payout provider's own minimum.
+const minimumWithdrawal = 5000;
 
 class WalletSnapshot {
   const WalletSnapshot({
@@ -120,12 +132,16 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   bool _autoOpened = false;
 
   Future<void> _topUp(WalletSnapshot data) async {
-    final done = await showModalBottomSheet<bool>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // Closed with its button, so a request in progress is never lost to a
+      // stray tap or swipe.
+      isDismissible: false,
+      enableDrag: false,
       builder: (_) => TopUpSheet(currency: data.currency),
     );
-    if (done == true) ref.invalidate(walletProvider);
+    if (mounted) ref.invalidate(walletProvider);
   }
 
   Future<void> _withdraw(WalletSnapshot data) async {
@@ -154,23 +170,27 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       );
       return;
     }
-    if (data.withdrawable < 1000) {
+    if (data.withdrawable < minimumWithdrawal) {
       AppSnackbar.showInfo(
         context,
         tr(
-          'You need at least ${_money(data.currency, 1000)} to withdraw.',
-          'Unahitaji angalau ${_money(data.currency, 1000)} kutoa pesa.',
+          'You need at least ${_money(data.currency, minimumWithdrawal)} to withdraw.',
+          'Unahitaji angalau ${_money(data.currency, minimumWithdrawal)} kutoa pesa.',
         ),
       );
       return;
     }
-    final done = await showModalBottomSheet<bool>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // Closed with its button, so a request in progress is never lost to a
+      // stray tap or swipe.
+      isDismissible: false,
+      enableDrag: false,
       builder: (_) =>
           WithdrawSheet(currency: data.currency, available: data.withdrawable),
     );
-    if (done == true) ref.invalidate(walletProvider);
+    if (mounted) ref.invalidate(walletProvider);
   }
 
   @override
@@ -363,6 +383,25 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   };
 }
 
+class _SheetHeader extends StatelessWidget {
+  const _SheetHeader({required this.title, required this.onClose});
+
+  final String title;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: Text(title, style: TextStyles.title)),
+      IconButton(
+        onPressed: onClose,
+        tooltip: tr('Close', 'Funga'),
+        icon: const Icon(Icons.close_rounded),
+      ),
+    ],
+  );
+}
+
 /// Amount + phone, then a USSD prompt on the phone; polls until it settles.
 class TopUpSheet extends ConsumerStatefulWidget {
   const TopUpSheet({super.key, required this.currency, this.fleetId});
@@ -377,9 +416,12 @@ class TopUpSheet extends ConsumerStatefulWidget {
 class _TopUpSheetState extends ConsumerState<TopUpSheet> {
   final _amount = TextEditingController();
   final _phone = TextEditingController();
-  final _key = newIdempotencyKey();
+  String _key = newIdempotencyKey();
   bool _busy = false;
   String? _status;
+
+  /// Shown inside the sheet: a snackbar would be hidden behind it.
+  String? _error;
 
   @override
   void initState() {
@@ -397,26 +439,21 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
 
   Future<void> _submit() async {
     final amount = int.tryParse(_amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
-    final phone = _phone.text.replaceAll(RegExp(r'[\s-]'), '');
+    final checked = checkMobileMoneyPhone(_phone.text);
     if (amount == null || amount < 1000) {
-      AppSnackbar.showError(
-        context,
-        tr('Enter at least 1,000.', 'Weka angalau 1,000.'),
+      setState(
+        () => _error = tr('Enter at least 1,000.', 'Weka angalau 1,000.'),
       );
       return;
     }
-    if (!RegExp(r'^\+?[0-9]{9,15}$').hasMatch(phone)) {
-      AppSnackbar.showError(
-        context,
-        tr(
-          'Enter your mobile money number.',
-          'Weka namba yako ya pesa ya simu.',
-        ),
-      );
+    final phone = checked.phone;
+    if (phone == null) {
+      setState(() => _error = checked.error);
       return;
     }
     setState(() {
       _busy = true;
+      _error = null;
       _status = tr('Sending the request…', 'Inatuma ombi…');
     });
     final client = ref.read(supabaseProvider);
@@ -434,6 +471,7 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
           (response.data is Map ? response.data['data'] : null) as Map?;
       final topupId = data?['topup_id'] as String?;
       if (topupId == null) throw StateError('The top-up could not be started.');
+      if (!mounted) return;
       setState(
         () => _status = tr(
           'Approve the payment on your phone…',
@@ -447,7 +485,7 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
           context,
           tr('Wallet topped up.', 'Salio la pochi limeongezwa.'),
         );
-        Navigator.of(context).pop(true);
+        Navigator.of(context).pop();
       } else if (result == 'pending') {
         AppSnackbar.showInfo(
           context,
@@ -456,26 +494,31 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
             'Bado tunasubiri malipo. Salio lako litasasishwa yakithibitishwa.',
           ),
         );
-        Navigator.of(context).pop(true);
+        Navigator.of(context).pop();
       } else {
         setState(() {
           _busy = false;
-          _status = tr(
-            'The payment did not go through ($result). Try again.',
-            'Malipo hayakufanikiwa ($result). Jaribu tena.',
+          _key = newIdempotencyKey();
+          _status = null;
+          _error = tr(
+            result == 'cancelled'
+                ? 'The payment was cancelled or not approved in time. Try again.'
+                : 'The payment did not go through. Check your balance and try again.',
+            result == 'cancelled'
+                ? 'Malipo yameghairiwa au hayakuthibitishwa kwa wakati. Jaribu tena.'
+                : 'Malipo hayakufanikiwa. Angalia salio lako kisha ujaribu tena.',
           );
         });
       }
     } catch (error, stack) {
       if (!mounted) return;
+      final message = ErrorHandler.map(error, stackTrace: stack).message;
       setState(() {
         _busy = false;
         _status = null;
+        _error = message;
+        if (_serverAnswered(error)) _key = newIdempotencyKey();
       });
-      AppSnackbar.showError(
-        context,
-        ErrorHandler.map(error, stackTrace: stack).message,
-      );
     }
   }
 
@@ -500,6 +543,19 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
     return 'pending';
   }
 
+  void _close() {
+    if (_busy) {
+      AppSnackbar.showInfo(
+        context,
+        tr(
+          'Your request continues. The wallet updates once it is confirmed.',
+          'Ombi lako linaendelea. Pochi itasasishwa likithibitishwa.',
+        ),
+      );
+    }
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -513,9 +569,9 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            tr('Deposit to wallet', 'Weka pesa kwenye pochi'),
-            style: TextStyles.title,
+          _SheetHeader(
+            title: tr('Deposit to wallet', 'Weka pesa kwenye pochi'),
+            onClose: _close,
           ),
           const SizedBox(height: AppSizes.md),
           TextField(
@@ -543,6 +599,13 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
           if (_status != null) ...[
             const SizedBox(height: AppSizes.md),
             Text(_status!, style: TextStyles.body),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: AppSizes.md),
+            Text(
+              _error!,
+              style: TextStyles.body.copyWith(color: context.colors.error),
+            ),
           ],
           const SizedBox(height: AppSizes.md),
           PrimaryButton(
@@ -575,14 +638,16 @@ class WithdrawSheet extends ConsumerStatefulWidget {
 }
 
 class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
-  static const _minimum = 1000;
   static const _maximum = 5000000;
 
   final _amount = TextEditingController();
   final _phone = TextEditingController();
-  final _key = newIdempotencyKey();
+  String _key = newIdempotencyKey();
   bool _busy = false;
   String? _status;
+
+  /// Shown inside the sheet: a snackbar would be hidden behind it.
+  String? _error;
 
   int get _max => min(widget.available.floor(), _maximum);
 
@@ -602,36 +667,30 @@ class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
 
   Future<void> _submit() async {
     final amount = int.tryParse(_amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
-    final phone = _phone.text.replaceAll(RegExp(r'[\s-]'), '');
-    if (amount == null || amount < _minimum) {
-      AppSnackbar.showError(
-        context,
-        tr('Enter at least 1,000.', 'Weka angalau 1,000.'),
+    final checked = checkMobileMoneyPhone(_phone.text);
+    if (amount == null || amount < minimumWithdrawal) {
+      setState(
+        () => _error = tr('Enter at least 5,000.', 'Weka angalau 5,000.'),
       );
       return;
     }
     if (amount > _max) {
-      AppSnackbar.showError(
-        context,
-        tr(
+      setState(
+        () => _error = tr(
           'You can withdraw up to ${_money(widget.currency, _max)}.',
           'Unaweza kutoa hadi ${_money(widget.currency, _max)}.',
         ),
       );
       return;
     }
-    if (!RegExp(r'^\+?[0-9]{9,15}$').hasMatch(phone)) {
-      AppSnackbar.showError(
-        context,
-        tr(
-          'Enter your mobile money number.',
-          'Weka namba yako ya pesa ya simu.',
-        ),
-      );
+    final phone = checked.phone;
+    if (phone == null) {
+      setState(() => _error = checked.error);
       return;
     }
     setState(() {
       _busy = true;
+      _error = null;
       _status = tr('Sending…', 'Inatuma…');
     });
     final client = ref.read(supabaseProvider);
@@ -649,6 +708,7 @@ class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
           (response.data is Map ? response.data['data'] : null) as Map?;
       final id = data?['withdrawal_id'] as String?;
       if (id == null) throw StateError('The withdrawal could not be started.');
+      if (!mounted) return;
       var status = '${data?['status'] ?? 'pending'}';
       if (status == 'pending' || status == 'processing') {
         setState(
@@ -668,7 +728,7 @@ class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
             '${_money(widget.currency, amount)} imetumwa kwenda $phone.',
           ),
         );
-        Navigator.of(context).pop(true);
+        Navigator.of(context).pop();
       } else if (status == 'pending' || status == 'processing') {
         AppSnackbar.showInfo(
           context,
@@ -677,13 +737,15 @@ class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
             'Pesa zako ziko njiani. Inaweza kuchukua dakika chache.',
           ),
         );
-        Navigator.of(context).pop(true);
+        Navigator.of(context).pop();
       } else {
         // Failed or cancelled: the server has already returned the money.
         ref.invalidate(walletProvider);
         setState(() {
           _busy = false;
-          _status = tr(
+          _key = newIdempotencyKey();
+          _status = null;
+          _error = tr(
             'The withdrawal did not go through. The money is back in your wallet.',
             'Kutoa pesa hakukufanikiwa. Pesa zimerudi kwenye pochi yako.',
           );
@@ -691,14 +753,13 @@ class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
       }
     } catch (error, stack) {
       if (!mounted) return;
+      final message = ErrorHandler.map(error, stackTrace: stack).message;
       setState(() {
         _busy = false;
         _status = null;
+        _error = message;
+        if (_serverAnswered(error)) _key = newIdempotencyKey();
       });
-      AppSnackbar.showError(
-        context,
-        ErrorHandler.map(error, stackTrace: stack).message,
-      );
     }
   }
 
@@ -723,6 +784,19 @@ class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
     return 'processing';
   }
 
+  void _close() {
+    if (_busy) {
+      AppSnackbar.showInfo(
+        context,
+        tr(
+          'Your request continues. The wallet updates once it is confirmed.',
+          'Ombi lako linaendelea. Pochi itasasishwa likithibitishwa.',
+        ),
+      );
+    }
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -736,7 +810,7 @@ class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(tr('Withdraw', 'Toa pesa'), style: TextStyles.title),
+          _SheetHeader(title: tr('Withdraw', 'Toa pesa'), onClose: _close),
           const SizedBox(height: 4),
           Text(
             tr(
@@ -776,6 +850,13 @@ class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
           if (_status != null) ...[
             const SizedBox(height: AppSizes.md),
             Text(_status!, style: TextStyles.body),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: AppSizes.md),
+            Text(
+              _error!,
+              style: TextStyles.body.copyWith(color: context.colors.error),
+            ),
           ],
           const SizedBox(height: AppSizes.md),
           PrimaryButton(

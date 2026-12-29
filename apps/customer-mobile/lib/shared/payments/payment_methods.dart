@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:safeshift_shared/safeshift_shared.dart' show checkPhone, tr;
+import 'package:safeshift_shared/safeshift_shared.dart' show tr;
+
+export 'package:safeshift_shared/safeshift_shared.dart'
+    show checkMobileMoneyPhone;
 
 /// Payment choices: mobile money or cash.
 ///
@@ -53,20 +56,3 @@ PaymentMethod paymentMethodFor(String? id) =>
 
 /// Customer-facing name for a stored `payment_method` value.
 String paymentMethodLabel(String? id) => paymentMethodFor(id).name;
-
-/// Checks a mobile-money number: any Tanzanian mobile number, on any
-/// network. Returns it as 255XXXXXXXXX, or an error to show.
-({String? phone, String? error}) checkMobileMoneyPhone(String input) {
-  final check = checkPhone(input);
-  if (!check.isValid) return (phone: null, error: check.error);
-  if (check.isoCode != 'TZ') {
-    return (
-      phone: null,
-      error: tr(
-        'Use a Tanzanian mobile number.',
-        'Tumia namba ya simu ya Tanzania.',
-      ),
-    );
-  }
-  return (phone: check.e164!.replaceFirst('+', ''), error: null);
-}

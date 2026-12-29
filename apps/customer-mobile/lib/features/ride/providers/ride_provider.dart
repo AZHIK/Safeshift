@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -81,7 +80,6 @@ class RideState {
     this.driverLocationUpdatedAt,
     this.isQuoting = false,
     this.isSubmitting = false,
-    this.paymentRequested = false,
     this.isRouting = false,
     this.isUploadingPhotos = false,
     this.routePoints = const <LatLng>[],
@@ -177,7 +175,6 @@ class RideState {
   /// A collection prompt is already outstanding for this app session. This
   /// prevents a second tap from creating another mobile-money prompt. The
   /// server remains the authority and also enforces idempotency.
-  final bool paymentRequested;
   final bool isUploadingPhotos;
 
   /// True while a road route is being calculated for the current endpoints.
@@ -317,7 +314,6 @@ class RideState {
     DateTime? driverLocationUpdatedAt,
     bool? isQuoting,
     bool? isSubmitting,
-    bool? paymentRequested,
     bool? isUploadingPhotos,
     bool? isRouting,
     double? driverLatitude,
@@ -419,7 +415,6 @@ class RideState {
           : (driverLocationUpdatedAt ?? this.driverLocationUpdatedAt),
       isQuoting: isQuoting ?? this.isQuoting,
       isSubmitting: isSubmitting ?? this.isSubmitting,
-      paymentRequested: paymentRequested ?? this.paymentRequested,
       isUploadingPhotos: isUploadingPhotos ?? this.isUploadingPhotos,
       isRouting: isRouting ?? this.isRouting,
       routePoints: routePoints ?? this.routePoints,
@@ -1794,50 +1789,6 @@ class RideNotifier extends Notifier<RideState> {
         isSubmitting: false,
         errorMessage: ErrorHandler.map(error, stackTrace: stack).message,
       );
-    }
-  }
-
-  /// Starts the real mobile-money collection after delivery. Cash is never
-  /// marked as paid by the customer: only the assigned driver can record cash
-  /// once it is physically received.
-  Future<PaymentInitiation?> requestPayment(String phone) async {
-    final jobId = state.jobId;
-    if (jobId == null ||
-        state.isSubmitting ||
-        state.paymentRequested ||
-        !<String>{'delivered', 'completed'}.contains(state.jobStatus) ||
-        state.paymentMethod.isCash) {
-      return null;
-    }
-    final normalizedPhone = phone.replaceAll(RegExp(r'[\s-]'), '');
-    if (!RegExp(r'^\+?[0-9]{9,15}$').hasMatch(normalizedPhone)) {
-      state = state.copyWith(
-        errorMessage: tr(
-          'Enter the mobile-money number in international format, for example +255712345678.',
-          'Weka namba ya fedha za simu kwa muundo wa kimataifa, kwa mfano +255712345678.',
-        ),
-      );
-      return null;
-    }
-
-    state = state.copyWith(isSubmitting: true, clearError: true);
-    try {
-      final result = await _repo.initiatePayment(
-        jobId: jobId,
-        phone: normalizedPhone,
-        idempotencyKey:
-            'customer-payment-$jobId-${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32)}',
-      );
-      if (!ref.mounted || state.jobId != jobId) return null;
-      state = state.copyWith(isSubmitting: false, paymentRequested: true);
-      return result;
-    } catch (error, stack) {
-      if (!ref.mounted || state.jobId != jobId) return null;
-      state = state.copyWith(
-        isSubmitting: false,
-        errorMessage: ErrorHandler.map(error, stackTrace: stack).message,
-      );
-      return null;
     }
   }
 
