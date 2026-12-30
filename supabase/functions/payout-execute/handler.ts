@@ -10,7 +10,12 @@ import {
   storeIdempotencyKey,
   SupabaseIdempotencyStore,
 } from '../_shared/idempotency.ts';
-import { orderReference, paymentGateway, requirePayouts } from '../_shared/payment_gateways.ts';
+import {
+  isDefiniteRejection,
+  orderReference,
+  paymentGateway,
+  requirePayouts,
+} from '../_shared/payment_gateways.ts';
 import { success } from '../_shared/response.ts';
 import { parseJsonBody, payoutSchema } from '../_shared/validation.ts';
 import type { RequestContext } from '../_shared/types/index.ts';
@@ -99,7 +104,13 @@ export async function handle(
     .maybeSingle();
   const profile = { phone: String(destination), name: recipient?.full_name ?? 'SafeShift driver' };
 
+  // Resolved first: a gateway that is not set up fails before anything is sent.
+  const send = deps.transfer
+    ? null
+    : requirePayouts(await paymentGateway(providerCode, ctx.requestId));
+
   let providerAccepted = false;
+  let declined = false;
   try {
     const result = deps.transfer
       ? await deps.transfer(
@@ -109,7 +120,7 @@ export async function handle(
           profile.phone,
           `payout:${payout.id}`,
         )
-      : await requirePayouts(await paymentGateway(providerCode, ctx.requestId))({
+      : await send!({
           amount: Number(payout.net_amount),
           currency: payout.currency_code,
           phone: profile.phone,
@@ -120,7 +131,8 @@ export async function handle(
           description: 'SafeShift driver payout',
         });
 
-    providerAccepted = result.status !== 'failed';
+    declined = result.status === 'failed';
+    providerAccepted = !declined;
     const { error: processingError } = await service
       .from('payouts')
       .update({
@@ -147,13 +159,18 @@ export async function handle(
     await storeIdempotencyKey(idempotencyKey, scope, response, await hashRequest(body), store);
     return success(response);
   } catch (error) {
+    const reason = error instanceof Error ? error.message.slice(0, 900) : 'provider_payout_failed';
     if (!providerAccepted) {
+      // After a timeout the transfer may have gone through. A retry sends the
+      // same reference, but not every gateway refuses a repeat: warn staff.
+      const refused = declined || isDefiniteRejection(error);
       await service
         .from('payouts')
         .update({
           status: 'failed',
-          failure_reason:
-            error instanceof Error ? error.message.slice(0, 1_000) : 'provider_payout_failed',
+          failure_reason: refused
+            ? reason
+            : `Outcome unknown: check ${providerCode} before retrying. ${reason}`,
         })
         .eq('id', payout.id)
         .then(

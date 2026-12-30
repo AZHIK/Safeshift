@@ -302,7 +302,10 @@ Deno.test('quote-calculate leaves a plain booking as general', async () => {
 
   assertEquals(response.status, 201);
   assertEquals(body.data.service_type, 'general');
-  assertEquals(calls.map((c) => c.name), ['quote_calculate_and_persist']);
+  assertEquals(
+    calls.map((c) => c.name),
+    ['quote_calculate_and_persist'],
+  );
 });
 
 Deno.test('quote-calculate rejects missing or unknown service details', async () => {

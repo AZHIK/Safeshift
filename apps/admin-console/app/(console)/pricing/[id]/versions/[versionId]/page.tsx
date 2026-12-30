@@ -111,8 +111,7 @@ export default async function PricingVersionPage({
     );
     quoteCount = row ? Number(row.quote_count ?? 0) : null;
   }
-  const editableInPlace =
-    (status === 'active' || status === 'scheduled') && quoteCount === 0;
+  const editableInPlace = (status === 'active' || status === 'scheduled') && quoteCount === 0;
 
   const [cargo, equipment, zones, vehicles, tariffs] = await Promise.all([
     supabase

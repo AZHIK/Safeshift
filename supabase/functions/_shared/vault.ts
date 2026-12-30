@@ -10,17 +10,16 @@ const cache = new Map<string, string>();
  * Deno.env. Production provider credentials live in Supabase Vault and are read
  * through the service-role-only public.get_vault_secret() RPC.
  */
-export async function readSecret(
-  name: string,
-  client: SupabaseClient = serviceClient(),
-): Promise<string> {
+export async function readSecret(name: string, client?: SupabaseClient): Promise<string> {
   const fromEnv = Deno.env.get(name);
   if (fromEnv) return fromEnv;
 
   const cached = cache.get(name);
   if (cached) return cached;
 
-  const { data, error } = await client.rpc('get_vault_secret', { p_name: name });
+  const { data, error } = await (client ?? serviceClient()).rpc('get_vault_secret', {
+    p_name: name,
+  });
   if (error) {
     throw new InternalError(`Unable to read Vault secret ${name}`, { type: 'vault_read_failed' });
   }
@@ -36,7 +35,7 @@ export async function readSecret(
 
 export async function readOptionalSecret(
   name: string,
-  client: SupabaseClient = serviceClient(),
+  client?: SupabaseClient,
 ): Promise<string | null> {
   try {
     return await readSecret(name, client);

@@ -268,7 +268,7 @@ select 11, 'Seed: ' || s.label,
 from (
   select 'payment providers' as label,
          (select count(*)::int from public.payment_providers where id::text like '5b000000%') as actual,
-         2 as expected
+         3 as expected
   union all
   select 'payment methods',
          (select count(*)::int from public.payment_methods where id::text like '5c000000%'), 3
@@ -395,7 +395,7 @@ begin
     'Mlimani verification dropoff',
     '22000000-0000-4000-8000-000000000001',
     '25000000-0000-4000-8000-000000000001',
-    300, 2, now() + interval '2 hours', 2, 0, '{}'::uuid[],
+    500, 2, now() + interval '2 hours', 2, 0, '{}'::uuid[],
     null, 8.5, 25
   );
 
@@ -407,7 +407,7 @@ begin
     'Mlimani verification dropoff',
     '22000000-0000-4000-8000-000000000001',
     '25000000-0000-4000-8000-000000000001',
-    300, 2, now() + interval '1 hour', 2, 0, '{}'::uuid[],
+    500, 2, now() + interval '1 hour', 2, 0, '{}'::uuid[],
     null, 8.5, 25
   );
 
@@ -431,7 +431,7 @@ begin
     'Mlimani verification dropoff',
     '22000000-0000-4000-8000-000000000001',
     '25000000-0000-4000-8000-000000000001',
-    300, 2, now() - interval '5 days', 2, 0, '{}'::uuid[],
+    500, 2, null, 2, 0, '{}'::uuid[],
     null, 8.5, 25
   );
 
@@ -443,7 +443,7 @@ begin
     'Mlimani business dropoff',
     '22000000-0000-4000-8000-000000000001',
     '25000000-0000-4000-8000-000000000001',
-    300, 2, now() + interval '2 hours', 2, 0, '{}'::uuid[],
+    500, 2, now() + interval '2 hours', 2, 0, '{}'::uuid[],
     null, 8.5, 25
   );
 
@@ -549,6 +549,11 @@ begin
     '28000000-0000-4000-8000-000000000001', 'completed',
     now() - interval '2 hours', now() - interval '1 hour', 'pending'
   ) returning id into v_job_invoice;
+
+  -- Only jobs allocated to the business account are invoiced (0177).
+  insert into public.business_job_allocations (job_id, business_account_id, allocated_by, reason)
+  values (v_job_invoice, 'b0000000-0000-4000-8000-000000000001',
+          'a0000000-0000-4000-8000-000000000001', 'Phase 5 verification');
 
   insert into _phase5_scratch (key, id) values
     ('job_pay', v_job_pay),
@@ -695,7 +700,7 @@ begin
     16, 'payment_refund creates partial and full refund payments and refunds',
     case when (
       select count(*) = 2 from public.refunds
-      where payment_id = v_payment and status = 'succeeded'
+      where payment_id = v_payment and status = 'processing' -- until the gateway confirms (0166)
     ) and v_refundable = v_original then 'PASS' else 'FAIL' end,
     'refunded=' || v_refundable::text || ' original=' || v_original::text
   );
@@ -727,24 +732,25 @@ begin
       where r.refund_payment_id = v_refund3
         and r.job_id = v_job2 and r.amount = 500.00
     ) and exists (
-      select 1 from public.jobs where id = v_job2 and payment_status = 'refunded'
+      select 1 from public.jobs where id = v_job2 and payment_status = 'partially_refunded'
     ) then 'PASS' else 'FAIL' end,
     'refund=' || coalesce(v_refund3::text, 'null')
   );
 
-  -- Phase 4 closure: a captured in-transit job is refunded by job_cancel().
+  -- Since 0140 job_cancel() records the refund due; staff send it from the
+  -- payment page.
   perform public.job_cancel(v_job3, v_customer, 'Verification cancellation refund');
 
   insert into _phase5_verification values (
-    19, 'job_cancel calls payment_refund when the job was paid',
+    19, 'job_cancel records the refund due when the job was paid',
     case when exists (
       select 1 from public.jobs where id = v_job3
-        and status = 'cancelled' and payment_status = 'refunded'
+        and status = 'cancelled'
     ) and exists (
-      select 1 from public.refunds r
-      where r.job_id = v_job3 and r.status = 'succeeded'
+      select 1 from public.job_cancellations c
+      where c.job_id = v_job3 and c.refund_status = 'pending' and c.refund_amount > 0
     ) then 'PASS' else 'FAIL' end,
-    'cancelled job refunded'
+    'refund due recorded'
   );
 end $$;
 
@@ -868,6 +874,9 @@ begin
   v_ledger := public.calculate_and_record_commission(v_job);
   v_tax := public.apply_withholding_tax(v_job);
   select driver_net_earning into v_net from public.commission_ledger where id = v_ledger;
+  -- A payout never exceeds what is in the driver's wallet (0210).
+  perform public.wallet_credit('d0000000-0000-4000-8000-000000000003', v_net, 'TZS',
+    'driver_earning', 'job', v_job, 'Phase 5 verification');
 
   v_batch := public.create_payout_batch(
     '33333333-0000-4000-8000-000000000001',
@@ -940,11 +949,14 @@ begin
   from public.jobs where id = v_job;
   select total into v_expected from public.quotes where id = v_quote;
 
+  -- Invoices are made by the server or by staff who manage invoices (0177).
+  perform set_config('role', 'service_role', true);
   v_invoice := public.generate_invoice(
     'b0000000-0000-4000-8000-000000000001',
     v_completed - interval '1 second',
     v_completed + interval '1 second'
   );
+  perform set_config('role', 'postgres', true);
 
   select count(*) into v_lines
   from public.invoice_line_items where invoice_id = v_invoice;

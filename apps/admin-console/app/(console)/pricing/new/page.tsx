@@ -41,8 +41,16 @@ export default async function NewPricingPlanPage({
         .select('id, name, country_id')
         .eq('is_active', true)
         .order('display_order'),
-      supabase.from('vehicle_equipment_catalog').select('id, name').eq('is_active', true).order('name'),
-      supabase.from('service_zones').select('id, name, city_id').eq('is_active', true).order('name'),
+      supabase
+        .from('vehicle_equipment_catalog')
+        .select('id, name')
+        .eq('is_active', true)
+        .order('name'),
+      supabase
+        .from('service_zones')
+        .select('id, name, city_id')
+        .eq('is_active', true)
+        .order('name'),
       supabase
         .from('regulated_tariffs')
         .select('id, name, country_id')

@@ -76,6 +76,11 @@ export function requestJson<T>(
 ): Promise<ProviderResponse<T>> {
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 30_000;
+  // A POST that timed out or got a 5xx may still have been carried out. If the
+  // retry is then refused (say "reference already used"), that is no proof
+  // that no money moved.
+  let earlierTryUncertain = false;
+  const isWrite = (init.method ?? 'GET').toUpperCase() !== 'GET';
 
   return withRetry(
     async () => {
@@ -93,6 +98,7 @@ export function requestJson<T>(
           duration_ms: Math.round(performance.now() - started),
           error_type: error instanceof Error ? error.name : 'unknown',
         });
+        earlierTryUncertain ||= isWrite;
         throw new ProviderUnavailableError(provider, `${provider} is unavailable`);
       }
 
@@ -129,6 +135,7 @@ export function requestJson<T>(
           status: response.status,
           ...(providerError.status ? { provider_status: providerError.status } : {}),
           ...(providerError.message ? { provider_message: providerError.message } : {}),
+          ...(earlierTryUncertain ? { earlier_try_uncertain: true } : {}),
         };
         if (response.status === 429) {
           throw new ProviderUnavailableError(provider, `${provider} rate limited`, details);
@@ -136,6 +143,7 @@ export function requestJson<T>(
         // Snippe answers 500 `payment_failed` when it refuses the transaction
         // itself (e.g. the merchant balance is too low): final, not an outage.
         if (response.status >= 500 && providerError.status !== 'payment_failed') {
+          earlierTryUncertain ||= isWrite;
           throw new ProviderUnavailableError(
             provider,
             `${provider} returned ${response.status}`,

@@ -27,21 +27,26 @@ do $$
 declare
   v_profile uuid := '11111111-1111-4111-8111-111111111111';
 begin
-  perform set_config('request.jwt.claim.sub', v_profile::text, false);
+  -- Staff permissions need a two-factor session (0170).
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', v_profile, 'role', 'authenticated', 'aal', 'aal2')::text, false);
+
+  insert into auth.users (instance_id, id, aud, role, email, created_at, updated_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change,
+    email_change_token_current, phone_change, phone_change_token, reauthentication_token)
+  values ('00000000-0000-0000-0000-000000000000', v_profile, 'authenticated', 'authenticated',
+    'verifier@example.test', now(), now(), '', '', '', '', '', '', '', '')
+  on conflict (id) do nothing;
 
   insert into public.profiles (id, full_name, display_name, email, primary_role)
   values (v_profile, 'Config Verifier', 'Verifier', 'verifier@example.test', 'admin')
   on conflict (id) do nothing;
 
   insert into public.admin_roles (id, profile_id, role_name, is_active)
-  values ('22222222-2222-4222-8222-222222222222', v_profile, 'config_verifier', true)
+  values ('22222222-2222-4222-8222-222222222222', v_profile, 'super_admin', true)
   on conflict (id) do nothing;
 end;
 $$;
-
--- The role name has to be one the catalogue accepts.
-update public.admin_roles set role_name = 'operations_admin'
- where id = '22222222-2222-4222-8222-222222222222';
 
 -- ============================================================================
 -- 1. The umbrella permission
@@ -51,8 +56,8 @@ select 'manage_configuration is in the catalogue' as check_name,
   from public.admin_permissions_catalog
  where permission_key = 'manage_configuration';
 
-select 'the umbrella family has eleven permissions' as check_name,
-       case when array_length(public.config_permission_keys(), 1) = 11 then 'PASS' else 'FAIL' end as status;
+select 'the umbrella family has thirteen permissions' as check_name,
+       case when array_length(public.config_permission_keys(), 1) = 13 then 'PASS' else 'FAIL' end as status;
 
 select 'the umbrella family excludes manage_admins' as check_name,
        case when not (public.config_permission_keys() @> array['manage_admins'])
@@ -132,3 +137,4 @@ delete from private.audit_log
    and entity_id = '33333333-3333-4333-8333-333333333333';
 delete from public.admin_roles where id = '22222222-2222-4222-8222-222222222222';
 delete from public.profiles where id = '11111111-1111-4111-8111-111111111111';
+delete from auth.users where id = '11111111-1111-4111-8111-111111111111';

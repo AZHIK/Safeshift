@@ -378,7 +378,7 @@ declare
   v_error   text;
   v_ok      boolean;
 begin
-  perform set_config('request.jwt.claims', '{"sub":"a0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+  perform set_config('request.jwt.claims', '{"sub":"a0000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}', true);
   perform set_config('request.jwt.claim.sub', 'a0000000-0000-4000-8000-000000000001', true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   execute 'set local role authenticated';
@@ -408,7 +408,7 @@ declare
   v_blocked boolean := false;
   v_error   text;
 begin
-  perform set_config('request.jwt.claims', '{"sub":"a0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+  perform set_config('request.jwt.claims', '{"sub":"a0000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}', true);
   perform set_config('request.jwt.claim.sub', 'a0000000-0000-4000-8000-000000000001', true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   execute 'set local role authenticated';
@@ -438,7 +438,7 @@ declare
   v_blocked boolean := false;
   v_error   text;
 begin
-  perform set_config('request.jwt.claims', '{"sub":"a0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+  perform set_config('request.jwt.claims', '{"sub":"a0000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}', true);
   perform set_config('request.jwt.claim.sub', 'a0000000-0000-4000-8000-000000000001', true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   execute 'set local role authenticated';

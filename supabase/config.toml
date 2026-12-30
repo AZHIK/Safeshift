@@ -229,9 +229,11 @@ web3 = 30
 # secret = ""
 
 [auth.email]
-# Customers and drivers sign in with phone OTP only. Email sign-up is off; the
-# admin console's pre-provisioned staff accounts still use email + password.
-enable_signup = false
+# Customers and drivers sign in with phone OTP only; staff accounts are
+# pre-provisioned and use email + password. This has to stay on: the CLI turns
+# off the whole email provider, staff sign-in included, when it is false.
+# Public email sign-up is refused by [auth.hook.before_user_created] below.
+enable_signup = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
@@ -293,6 +295,11 @@ max_frequency = "5s"
 # [auth.hook.before_user_created]
 # enabled = true
 # uri = "pg-functions://postgres/auth/before-user-created-hook"
+
+# SafeShift: refuses public email sign-ups. Implemented in migration 0227.
+[auth.hook.before_user_created]
+enabled = true
+uri = "pg-functions://postgres/public/before_user_created_hook"
 
 # SafeShift: custom access token hook adds user_role and country_id claims.
 # Implemented by public.custom_access_token_hook in migration 0014.

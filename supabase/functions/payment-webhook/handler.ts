@@ -16,7 +16,7 @@
  *    returns the held money to the wallet.
  */
 import { serviceClient, type SupabaseClient } from '../_shared/db.ts';
-import { UnauthorizedError, ValidationError } from '../_shared/errors.ts';
+import { ProviderUnavailableError, UnauthorizedError, ValidationError } from '../_shared/errors.ts';
 import {
   type GatewayEvent,
   isGatewayCode,
@@ -275,8 +275,9 @@ export async function handle(
       const confirmed =
         gateway.confirm && reference ? await gateway.confirm(reference) : 'succeeded';
       if (confirmed === 'pending') {
-        await markEvent(service, inserted.id, 'ignored', 'provider_has_not_confirmed');
-        return success({ ignored: true, reason: 'provider_has_not_confirmed' });
+        // Not a 200: the gateway must deliver this again, or a paid job stays
+        // unpaid. The catch below records it as an error, which reopens it.
+        throw new ProviderUnavailableError(code, 'provider_has_not_confirmed');
       }
       status = confirmed;
       if (

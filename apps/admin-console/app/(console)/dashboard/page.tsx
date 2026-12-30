@@ -37,7 +37,11 @@ function compactNumber(value: number | null | undefined) {
 /** Builds a responsive SVG polyline from the last recorded daily values. */
 function TrendChart({ points, color = '#2f8cff' }: { points: TrendPoint[]; color?: string }) {
   if (!points.length) {
-    return <div className="dashboard-chart-empty">Analytics will appear after the first daily metrics run.</div>;
+    return (
+      <div className="dashboard-chart-empty">
+        Analytics will appear after the first daily metrics run.
+      </div>
+    );
   }
 
   const maximum = Math.max(...points.map((point) => point.value), 1);
@@ -64,7 +68,13 @@ function TrendChart({ points, color = '#2f8cff' }: { points: TrendPoint[]; color
         <line x1="0" x2="100" y1="55" y2="55" className="dashboard-chart-grid" />
         <line x1="0" x2="100" y1="18" y2="18" className="dashboard-chart-grid" />
         <polygon fill={`url(#${fillId})`} points={area} />
-        <polyline fill="none" points={coordinates} stroke={color} strokeWidth="2.6" vectorEffect="non-scaling-stroke" />
+        <polyline
+          fill="none"
+          points={coordinates}
+          stroke={color}
+          strokeWidth="2.6"
+          vectorEffect="non-scaling-stroke"
+        />
       </svg>
       <div className="dashboard-chart-labels">
         <span>{points[0].label}</span>
@@ -147,7 +157,7 @@ export default async function DashboardPage() {
       .limit(4),
   ]);
 
-  const rows = ([...(daily ?? [])].reverse() as DailyMetric[]);
+  const rows = [...(daily ?? [])].reverse() as DailyMetric[];
   const latest = rows.at(-1);
   const currency = latest?.currency_code ?? 'TZS';
   const totals = rows.reduce(
@@ -168,10 +178,34 @@ export default async function DashboardPage() {
       value: Number(row[column] ?? 0),
     }));
   const actions = [
-    { label: 'Safety alerts', count: Number(live?.open_sos_alerts ?? 0), hint: 'open SOS alerts', href: '/incidents?status=open&type=sos', tone: 'red' },
-    { label: 'Document reviews', count: pendingVerifications.count ?? 0, hint: 'awaiting verification', href: '/verifications', tone: 'amber' },
-    { label: 'Unassigned tickets', count: unassignedTickets.count ?? 0, hint: 'need an owner', href: '/support?queue=unassigned', tone: 'blue' },
-    { label: 'Refunds in progress', count: refundsWaiting.count ?? 0, hint: 'need monitoring', href: '/payments#refunds-waiting', tone: 'violet' },
+    {
+      label: 'Safety alerts',
+      count: Number(live?.open_sos_alerts ?? 0),
+      hint: 'open SOS alerts',
+      href: '/incidents?status=open&type=sos',
+      tone: 'red',
+    },
+    {
+      label: 'Document reviews',
+      count: pendingVerifications.count ?? 0,
+      hint: 'awaiting verification',
+      href: '/verifications',
+      tone: 'amber',
+    },
+    {
+      label: 'Unassigned tickets',
+      count: unassignedTickets.count ?? 0,
+      hint: 'need an owner',
+      href: '/support?queue=unassigned',
+      tone: 'blue',
+    },
+    {
+      label: 'Refunds in progress',
+      count: refundsWaiting.count ?? 0,
+      hint: 'need monitoring',
+      href: '/payments#refunds-waiting',
+      tone: 'violet',
+    },
   ];
 
   return (
@@ -179,69 +213,241 @@ export default async function DashboardPage() {
       <PageHeader
         title="Dashboard"
         description="A live view of marketplace health, growth, and the work that needs leadership attention."
-        actions={<><Link className="btn" href="/analytics">Detailed reports</Link><Link className="btn btn-primary" href="/dashboard">Refresh data</Link></>}
+        actions={
+          <>
+            <Link className="btn" href="/analytics">
+              Detailed reports
+            </Link>
+            <Link className="btn btn-primary" href="/dashboard">
+              Refresh data
+            </Link>
+          </>
+        }
       />
 
-      {liveError || dailyError ? <div className="notice notice-error">Some analytics could not be refreshed. Live operational counts may still be available.</div> : null}
+      {liveError || dailyError ? (
+        <div className="notice notice-error">
+          Some analytics could not be refreshed. Live operational counts may still be available.
+        </div>
+      ) : null}
 
       <section className="dashboard-hero" aria-labelledby="marketplace-summary">
         <div>
           <p className="dashboard-eyebrow">Marketplace pulse</p>
           <h2 id="marketplace-summary">Your operation is in view.</h2>
-          <p>{compactNumber(live?.active_users)} active people across {compactNumber(live?.active_jobs)} live jobs. The figures below combine the platform’s live and daily reporting data.</p>
+          <p>
+            {compactNumber(live?.active_users)} active people across{' '}
+            {compactNumber(live?.active_jobs)} live jobs. The figures below combine the platform’s
+            live and daily reporting data.
+          </p>
         </div>
-        <div className="dashboard-hero-status"><span className="dashboard-live-dot" /><span>Live operational snapshot</span><small>Updated {formatDate(live?.generated_at)}</small></div>
+        <div className="dashboard-hero-status">
+          <span className="dashboard-live-dot" />
+          <span>Live operational snapshot</span>
+          <small>Updated {formatDate(live?.generated_at)}</small>
+        </div>
       </section>
 
       <section className="dashboard-summary-grid" aria-label="Marketplace summary">
-        <SummaryCard label="Active jobs" value={live?.active_jobs ?? 0} note={`${live?.jobs_last_24h ?? 0} new jobs in the last 24 hours`} />
-        <SummaryCard label="Booking value" value={formatMoney(live?.gbv_last_7d, currency)} note="Gross booking value, last 7 days" tone="green" />
-        <SummaryCard label="Verified drivers" value={compactNumber(live?.verified_drivers)} note={`${compactNumber(latest?.active_drivers)} active in the latest daily report`} tone="violet" />
-        <SummaryCard label="Open disputes" value={live?.open_disputes ?? 0} note={`${live?.open_tickets ?? 0} support tickets currently open`} tone="amber" />
+        <SummaryCard
+          label="Active jobs"
+          value={live?.active_jobs ?? 0}
+          note={`${live?.jobs_last_24h ?? 0} new jobs in the last 24 hours`}
+        />
+        <SummaryCard
+          label="Booking value"
+          value={formatMoney(live?.gbv_last_7d, currency)}
+          note="Gross booking value, last 7 days"
+          tone="green"
+        />
+        <SummaryCard
+          label="Verified drivers"
+          value={compactNumber(live?.verified_drivers)}
+          note={`${compactNumber(latest?.active_drivers)} active in the latest daily report`}
+          tone="violet"
+        />
+        <SummaryCard
+          label="Open disputes"
+          value={live?.open_disputes ?? 0}
+          note={`${live?.open_tickets ?? 0} support tickets currently open`}
+          tone="amber"
+        />
       </section>
 
       <section className="dashboard-content-grid" aria-label="Performance charts">
         <article className="card dashboard-panel dashboard-trend-panel">
-          <div className="dashboard-panel-head"><div><p className="dashboard-eyebrow">Demand</p><h2>Job volume</h2><p>Jobs created over the last {rows.length || 14} recorded days.</p></div><strong>{compactNumber(totals.created)}</strong></div>
+          <div className="dashboard-panel-head">
+            <div>
+              <p className="dashboard-eyebrow">Demand</p>
+              <h2>Job volume</h2>
+              <p>Jobs created over the last {rows.length || 14} recorded days.</p>
+            </div>
+            <strong>{compactNumber(totals.created)}</strong>
+          </div>
           <TrendChart points={chartPoints('jobs_created')} />
-          <div className="dashboard-chart-foot"><span>{completionRate}% completed</span><span>{compactNumber(totals.completed)} completed jobs</span></div>
+          <div className="dashboard-chart-foot">
+            <span>{completionRate}% completed</span>
+            <span>{compactNumber(totals.completed)} completed jobs</span>
+          </div>
         </article>
         <article className="card dashboard-panel dashboard-trend-panel">
-          <div className="dashboard-panel-head"><div><p className="dashboard-eyebrow">Revenue</p><h2>Booking value</h2><p>Gross booking value across the same reporting window.</p></div><strong>{formatMoney(totals.gbv, currency)}</strong></div>
+          <div className="dashboard-panel-head">
+            <div>
+              <p className="dashboard-eyebrow">Revenue</p>
+              <h2>Booking value</h2>
+              <p>Gross booking value across the same reporting window.</p>
+            </div>
+            <strong>{formatMoney(totals.gbv, currency)}</strong>
+          </div>
           <TrendChart points={chartPoints('gross_booking_value')} color="#14b88a" />
-          <div className="dashboard-chart-foot"><span>{formatMoney(totals.net, currency)} net revenue</span><span>{rows.length} recorded days</span></div>
+          <div className="dashboard-chart-foot">
+            <span>{formatMoney(totals.net, currency)} net revenue</span>
+            <span>{rows.length} recorded days</span>
+          </div>
         </article>
       </section>
 
-      <section className="dashboard-content-grid" aria-label="Action centre and marketplace quality">
+      <section
+        className="dashboard-content-grid"
+        aria-label="Action centre and marketplace quality"
+      >
         <article className="card dashboard-panel">
-          <div className="dashboard-panel-head"><div><p className="dashboard-eyebrow">Action centre</p><h2>Pending work</h2><p>Move work that can affect customers, drivers, or cash flow.</p></div><Link className="dashboard-text-link" href="/tools">All tools →</Link></div>
+          <div className="dashboard-panel-head">
+            <div>
+              <p className="dashboard-eyebrow">Action centre</p>
+              <h2>Pending work</h2>
+              <p>Move work that can affect customers, drivers, or cash flow.</p>
+            </div>
+            <Link className="dashboard-text-link" href="/tools">
+              All tools →
+            </Link>
+          </div>
           <div className="dashboard-action-list">
-            {actions.map((action) => <Link className={`dashboard-action dashboard-action-${action.tone}`} href={action.href} key={action.label}><span className="dashboard-action-count">{action.count}</span><span><strong>{action.label}</strong><small>{action.hint}</small></span><span aria-hidden="true">→</span></Link>)}
+            {actions.map((action) => (
+              <Link
+                className={`dashboard-action dashboard-action-${action.tone}`}
+                href={action.href}
+                key={action.label}
+              >
+                <span className="dashboard-action-count">{action.count}</span>
+                <span>
+                  <strong>{action.label}</strong>
+                  <small>{action.hint}</small>
+                </span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            ))}
           </div>
         </article>
         <article className="card dashboard-panel">
-          <div className="dashboard-panel-head"><div><p className="dashboard-eyebrow">Service quality</p><h2>Latest marketplace health</h2><p>{latest ? `Based on ${latest.metric_date}.` : 'Available after daily metrics are recorded.'}</p></div></div>
+          <div className="dashboard-panel-head">
+            <div>
+              <p className="dashboard-eyebrow">Service quality</p>
+              <h2>Latest marketplace health</h2>
+              <p>
+                {latest
+                  ? `Based on ${latest.metric_date}.`
+                  : 'Available after daily metrics are recorded.'}
+              </p>
+            </div>
+          </div>
           <dl className="dashboard-health-list">
-            <div><dt>Driver acceptance</dt><dd>{percent(latest?.avg_acceptance_rate)}</dd><span className="dashboard-meter"><i style={{ width: percent(latest?.avg_acceptance_rate) }} /></span></div>
-            <div><dt>Average rating</dt><dd>{latest?.avg_rating == null ? '—' : `${Number(latest.avg_rating).toFixed(1)} / 5`}</dd><span className="dashboard-meter"><i style={{ width: `${((Number(latest?.avg_rating ?? 0) / 5) * 100).toFixed(0)}%` }} /></span></div>
-            <div><dt>Average completion</dt><dd>{latest?.avg_completion_minutes == null ? '—' : `${Math.round(latest.avg_completion_minutes)} min`}</dd><span className="dashboard-meter"><i style={{ width: `${Math.max(10, Math.min(100, 100 - Number(latest?.avg_completion_minutes ?? 0)))}%` }} /></span></div>
+            <div>
+              <dt>Driver acceptance</dt>
+              <dd>{percent(latest?.avg_acceptance_rate)}</dd>
+              <span className="dashboard-meter">
+                <i style={{ width: percent(latest?.avg_acceptance_rate) }} />
+              </span>
+            </div>
+            <div>
+              <dt>Average rating</dt>
+              <dd>
+                {latest?.avg_rating == null ? '—' : `${Number(latest.avg_rating).toFixed(1)} / 5`}
+              </dd>
+              <span className="dashboard-meter">
+                <i
+                  style={{ width: `${((Number(latest?.avg_rating ?? 0) / 5) * 100).toFixed(0)}%` }}
+                />
+              </span>
+            </div>
+            <div>
+              <dt>Average completion</dt>
+              <dd>
+                {latest?.avg_completion_minutes == null
+                  ? '—'
+                  : `${Math.round(latest.avg_completion_minutes)} min`}
+              </dd>
+              <span className="dashboard-meter">
+                <i
+                  style={{
+                    width: `${Math.max(10, Math.min(100, 100 - Number(latest?.avg_completion_minutes ?? 0)))}%`,
+                  }}
+                />
+              </span>
+            </div>
           </dl>
         </article>
       </section>
 
       <section className="dashboard-bottom-grid" aria-label="Recent activity and quick actions">
         <article className="card dashboard-panel">
-          <div className="dashboard-panel-head"><div><p className="dashboard-eyebrow">Latest activity</p><h2>Newest jobs</h2></div><Link className="dashboard-text-link" href="/jobs">View jobs →</Link></div>
+          <div className="dashboard-panel-head">
+            <div>
+              <p className="dashboard-eyebrow">Latest activity</p>
+              <h2>Newest jobs</h2>
+            </div>
+            <Link className="dashboard-text-link" href="/jobs">
+              View jobs →
+            </Link>
+          </div>
           <div className="dashboard-activity-list">
-            {(recentJobs.data ?? []).map((job) => <Link className="dashboard-activity" href={`/jobs/${job.id}`} key={job.id}><span className="dashboard-activity-icon dashboard-icon-blue">↗</span><span><strong>Job {shortId(job.id)}</strong><small>{formatAgo(job.created_at)} · {titleize(job.status)}</small></span><em>{job.final_amount == null ? '—' : formatMoney(job.final_amount, job.final_currency_code ?? currency)}</em></Link>)}
-            {!recentJobs.data?.length ? <p className="dashboard-empty">No jobs have been recorded yet.</p> : null}
+            {(recentJobs.data ?? []).map((job) => (
+              <Link className="dashboard-activity" href={`/jobs/${job.id}`} key={job.id}>
+                <span className="dashboard-activity-icon dashboard-icon-blue">↗</span>
+                <span>
+                  <strong>Job {shortId(job.id)}</strong>
+                  <small>
+                    {formatAgo(job.created_at)} · {titleize(job.status)}
+                  </small>
+                </span>
+                <em>
+                  {job.final_amount == null
+                    ? '—'
+                    : formatMoney(job.final_amount, job.final_currency_code ?? currency)}
+                </em>
+              </Link>
+            ))}
+            {!recentJobs.data?.length ? (
+              <p className="dashboard-empty">No jobs have been recorded yet.</p>
+            ) : null}
           </div>
         </article>
         <article className="card dashboard-panel">
-          <div className="dashboard-panel-head"><div><p className="dashboard-eyebrow">Quick actions</p><h2>Lead the operation</h2></div></div>
-          <div className="dashboard-quick-actions"><Link href="/analytics">Open detailed reports <span>→</span></Link><Link href="/drivers">Review drivers <span>→</span></Link><Link href="/payments">Monitor payments <span>→</span></Link><Link href="/staff">Manage staff access <span>→</span></Link></div>
-          {(recentTickets.data ?? []).some((ticket) => ticket.priority === 'urgent') ? <Link className="dashboard-urgent-note" href="/support">An urgent support ticket has just arrived. Review it now →</Link> : null}
+          <div className="dashboard-panel-head">
+            <div>
+              <p className="dashboard-eyebrow">Quick actions</p>
+              <h2>Lead the operation</h2>
+            </div>
+          </div>
+          <div className="dashboard-quick-actions">
+            <Link href="/analytics">
+              Open detailed reports <span>→</span>
+            </Link>
+            <Link href="/drivers">
+              Review drivers <span>→</span>
+            </Link>
+            <Link href="/payments">
+              Monitor payments <span>→</span>
+            </Link>
+            <Link href="/staff">
+              Manage staff access <span>→</span>
+            </Link>
+          </div>
+          {(recentTickets.data ?? []).some((ticket) => ticket.priority === 'urgent') ? (
+            <Link className="dashboard-urgent-note" href="/support">
+              An urgent support ticket has just arrived. Review it now →
+            </Link>
+          ) : null}
         </article>
       </section>
     </>

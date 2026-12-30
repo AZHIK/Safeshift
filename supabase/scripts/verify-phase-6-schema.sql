@@ -31,7 +31,8 @@ as $$
 begin
   perform set_config(
     'request.jwt.claims',
-    jsonb_build_object('sub', p_profile::text, 'role', 'authenticated')::text,
+    -- Staff permissions need a two-factor session (0170); harmless for others.
+    jsonb_build_object('sub', p_profile::text, 'role', 'authenticated', 'aal', 'aal2')::text,
     true
   );
   perform set_config('request.jwt.claim.sub', p_profile::text, true);
@@ -897,7 +898,7 @@ begin
   perform pg_temp.as_user('c0000000-0000-4000-8000-000000000001');
   begin
     insert into public.emergency_contacts (profile_id, name, phone)
-    values ('c0000000-0000-4000-8000-000000000001', 'Gate Contact', '+255700009999');
+    values ('c0000000-0000-4000-8000-000000000001', 'Gate Contact', '+255712009999');
     v_own := true;
   exception when others then
     v_own := false;
@@ -905,7 +906,7 @@ begin
 
   begin
     insert into public.emergency_contacts (profile_id, name, phone)
-    values ('c0000000-0000-4000-8000-000000000002', 'Gate Other', '+255700009998');
+    values ('c0000000-0000-4000-8000-000000000002', 'Gate Other', '+255712009998');
   exception when others then
     v_other_blocked := true;
   end;

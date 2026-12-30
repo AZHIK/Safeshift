@@ -4,6 +4,9 @@ import { FlashToast } from '@/components/flash-toast';
 import { ListMemory } from '@/components/list-memory';
 import { Shell } from '@/components/shell';
 
+/** Every console page belongs to a signed-in user: never prerender one at build. */
+export const dynamic = 'force-dynamic';
+
 /**
  * `modal` is a parallel route: add and edit pages opened from a list are
  * shown there, over the list, as a dialog (see app/(console)/@modal).

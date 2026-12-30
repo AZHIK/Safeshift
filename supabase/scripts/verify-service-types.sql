@@ -53,8 +53,9 @@ declare
   v_fn    oid := 'public.quote_set_service(uuid,public.service_type,jsonb)'::regprocedure;
 begin
   -- 1. Catalogue and privileges
-  if (select count(*) from public.service_catalog where is_active) <> 5 then
-    raise exception 'CHECK 1 FAIL: the five services are not all in the catalogue';
+  if (select count(*) from public.service_catalog where is_active) <> 3
+     or (select count(*) from public.service_catalog) <> 5 then
+    raise exception 'CHECK 1 FAIL: expected five services, three of them active (0223)';
   end if;
   if has_function_privilege('authenticated', v_fn, 'EXECUTE')
      or has_function_privilege('anon', v_fn, 'EXECUTE') then
@@ -74,7 +75,7 @@ begin
     raise exception 'CHECK 4 FAIL: the job did not copy its quote''s service';
   end if;
   if not pg_temp.rejects(format(
-       'update public.jobs set service_type = %L where id = %L', 'delivery', v_job)) then
+       'update public.jobs set service_type = %L where id = %L', 'general', v_job)) then
     raise exception 'CHECK 5 FAIL: a job''s service could be changed';
   end if;
   if not pg_temp.rejects(format(

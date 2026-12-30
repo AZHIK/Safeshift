@@ -71,6 +71,18 @@ fi
 grep -E 'PRICING WITHOUT WEIGHT VERIFICATION' "$output"
 rm -f "$output"
 
+echo "==> Payment integrity verification"
+output="$(mktemp)"
+if ! docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+  < "$ROOT/supabase/scripts/verify-payment-integrity.sql" > "$output" 2>&1 \
+  || ! grep -Eq 'PAYMENT INTEGRITY VERIFICATION: [0-9]+ PASS, 0 FAIL' "$output"; then
+  cat "$output"
+  rm -f "$output"
+  exit 1
+fi
+grep -E 'PAYMENT INTEGRITY VERIFICATION' "$output"
+rm -f "$output"
+
 echo "==> Production schema verification"
 docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
   < "$ROOT/supabase/scripts/verify-production-schema.sql"

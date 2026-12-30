@@ -74,10 +74,13 @@ export async function handle(
     .select('id', { count: 'exact' })
     .eq('primary_role', 'customer')
     .eq('is_active', true);
-  if (livePromo.country_id) candidatesQuery = candidatesQuery.eq('default_country_id', livePromo.country_id);
-  const { data: candidates, error: candidatesError, count } = await candidatesQuery
-    .order('id')
-    .limit(MAX_RECIPIENTS);
+  if (livePromo.country_id)
+    candidatesQuery = candidatesQuery.eq('default_country_id', livePromo.country_id);
+  const {
+    data: candidates,
+    error: candidatesError,
+    count,
+  } = await candidatesQuery.order('id').limit(MAX_RECIPIENTS);
   if (candidatesError) throw candidatesError;
 
   const clients = deps.clients ?? (await buildClients(ctx.requestId));

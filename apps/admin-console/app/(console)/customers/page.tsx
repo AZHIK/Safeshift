@@ -84,21 +84,41 @@ export default async function CustomersPage({
       </form>
       {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
       {!query ? (
-        <ListLimitNote count={customers.length} limit={LIMIT} noun="customers" records="customers" />
+        <ListLimitNote
+          count={customers.length}
+          limit={LIMIT}
+          noun="customers"
+          records="customers"
+        />
       ) : null}
       <div className="card">
         <DataTable
-          columns={['Customer', 'Account', 'Customer status', 'Rating', 'Jobs', 'Total spent', 'Joined']}
+          columns={[
+            'Customer',
+            'Account',
+            'Customer status',
+            'Rating',
+            'Jobs',
+            'Total spent',
+            'Joined',
+          ]}
           rows={customers.map((customer) => {
             const person = people.get(customer.id);
             return [
               <div key="customer">
                 <Link href={`/users/${customer.id}`}>
-                  <strong>{person?.full_name ?? person?.display_name ?? `Customer ${shortId(customer.id)}`}</strong>
+                  <strong>
+                    {person?.full_name ??
+                      person?.display_name ??
+                      `Customer ${shortId(customer.id)}`}
+                  </strong>
                 </Link>
                 <div className="small muted">{person?.phone ?? person?.email ?? '—'}</div>
               </div>,
-              <StatusBadge key="account" value={person?.is_active === false ? 'disabled' : 'active'} />,
+              <StatusBadge
+                key="account"
+                value={person?.is_active === false ? 'disabled' : 'active'}
+              />,
               customer.is_flagged ? (
                 <span key="customer-status" title={customer.flagged_reason ?? undefined}>
                   <StatusBadge value="flagged" />
@@ -106,7 +126,9 @@ export default async function CustomersPage({
               ) : (
                 <StatusBadge key="customer-status" value="clear" />
               ),
-              <span key="rating">{customer.rating == null ? '—' : Number(customer.rating).toFixed(1)}</span>,
+              <span key="rating">
+                {customer.rating == null ? '—' : Number(customer.rating).toFixed(1)}
+              </span>,
               <span key="jobs">{customer.total_jobs ?? 0}</span>,
               <span className="small" key="spent">
                 {formatMoney(customer.total_spent)}
@@ -121,7 +143,10 @@ export default async function CustomersPage({
             return (
               <RecordActions
                 id={customer.id}
-                items={accountItems({ profileId: customer.id, isActive: person?.is_active !== false })}
+                items={accountItems({
+                  profileId: customer.id,
+                  isActive: person?.is_active !== false,
+                })}
                 key={customer.id}
                 label={`Actions for ${person?.full_name ?? person?.display_name ?? 'customer'}`}
                 table="profiles"

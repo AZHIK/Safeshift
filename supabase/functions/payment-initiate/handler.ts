@@ -18,6 +18,7 @@ import {
   SupabaseIdempotencyStore,
 } from '../_shared/idempotency.ts';
 import {
+  isDefiniteRejection,
   orderReference,
   type PaymentGateway,
   paymentGateway,
@@ -90,15 +91,15 @@ export async function handle(
     throw new ValidationError('No payment provider is active for this job');
   }
 
-  const gateway = deps.gateway
-    ? await deps.gateway(providerCode)
-    : await paymentGateway(providerCode, ctx.requestId);
+  const gatewayFor = (code: string) =>
+    deps.gateway ? deps.gateway(code) : paymentGateway(code, ctx.requestId);
+  const gateway = await gatewayFor(providerCode);
 
   // A prompt that is still waiting on the phone must not be joined by a second
   // one: approving both would charge the customer twice.
   const { data: open, error: openError } = await service
     .from('payments')
-    .select('id, provider_reference, provider_status, metadata')
+    .select('id, provider_reference, provider_status, metadata, payment_providers(code)')
     .eq('job_id', body.job_id)
     .eq('payment_type', 'charge')
     .eq('provider_status', 'pending')
@@ -107,13 +108,26 @@ export async function handle(
     .limit(1)
     .maybeSingle();
   if (openError) throw openError;
-  if (open?.provider_reference && !open.provider_reference.startsWith('init:')) {
-    const status = await settleJobPayment(service, gateway, open);
+  if (open) {
+    // The prompt may have gone out through a gateway that is no longer the
+    // default. One without a gateway reference yet is still being sent, or its
+    // answer was lost: it can still be approved, so wait for it.
+    const openCode =
+      ((open as Record<string, unknown>).payment_providers as { code?: string } | null)?.code ??
+      providerCode;
+    const status =
+      !open.provider_reference || open.provider_reference.startsWith('init:')
+        ? 'pending'
+        : await settleJobPayment(
+            service,
+            openCode === providerCode ? gateway : await gatewayFor(openCode),
+            open,
+          );
     if (status === 'pending' || status === 'succeeded') {
       const openReference = (open.metadata as Record<string, unknown> | null)?.order_reference;
       return success({
         payment_id: open.id,
-        provider_code: providerCode,
+        provider_code: openCode,
         order_reference: String(openReference ?? open.provider_reference),
         redirect_url: null,
         status,
@@ -151,7 +165,19 @@ export async function handle(
   }
   const existingReference = (payment?.metadata as Record<string, unknown> | null)?.order_reference;
   const reference = typeof existingReference === 'string' ? existingReference : newReference;
+  const respond = async (redirectUrl: string | null) => {
+    const response = {
+      payment_id: paymentId,
+      provider_code: providerCode,
+      order_reference: reference,
+      redirect_url: redirectUrl,
+      status: 'pending' as const,
+    };
+    await storeIdempotencyKey(idempotencyKey, scope, response, await hashRequest(body), store);
+    return success(response, 201);
+  };
 
+  let promptMayBeOut = false;
   try {
     const { data: profile } = await service
       .from('profiles')
@@ -159,6 +185,7 @@ export async function handle(
       .eq('id', auth.userId)
       .maybeSingle();
 
+    promptMayBeOut = true;
     const result = await gateway.collect({
       amount,
       currency: quote.currency_code,
@@ -167,8 +194,10 @@ export async function handle(
       description: 'SafeShift job payment',
       customer: { name: profile?.full_name ?? null, email: profile?.email ?? null },
     });
-    if (result.status === 'failed')
+    if (result.status === 'failed') {
+      promptMayBeOut = false;
       throw new ValidationError('The payment provider declined the request');
+    }
 
     const { error: updateError } = await service
       .from('payments')
@@ -176,21 +205,18 @@ export async function handle(
       .eq('id', paymentId);
     if (updateError) throw updateError;
 
-    const response = {
-      payment_id: paymentId,
-      provider_code: providerCode,
-      order_reference: reference,
-      redirect_url: result.redirect_url,
-      status: 'pending' as const,
-    };
-    await storeIdempotencyKey(idempotencyKey, scope, response, await hashRequest(body), store);
-    return success(response, 201);
+    return await respond(result.redirect_url);
   } catch (error) {
-    await service.rpc('job_pay_complete', {
-      p_payment_id: paymentId,
-      p_provider_reference: '',
-      p_provider_status: 'failed',
-    });
+    // Only a clear refusal ends the attempt. After a timeout the prompt may be
+    // on the phone: calling it failed would invite a second one.
+    const uncertain = promptMayBeOut && !isDefiniteRejection(error);
+    if (!uncertain) {
+      await service.rpc('job_pay_complete', {
+        p_payment_id: paymentId,
+        p_provider_reference: '',
+        p_provider_status: 'failed',
+      });
+    }
     await recordDeadLetter(
       'payment-initiate',
       { payment_id: paymentId, job_id: body.job_id, provider_code: providerCode },
@@ -198,6 +224,7 @@ export async function handle(
       4,
       service,
     );
+    if (uncertain) return await respond(null);
     throw error;
   }
 }

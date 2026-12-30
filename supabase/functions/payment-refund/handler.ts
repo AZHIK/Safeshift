@@ -10,7 +10,11 @@ import {
   storeIdempotencyKey,
   SupabaseIdempotencyStore,
 } from '../_shared/idempotency.ts';
-import { paymentGateway, requireRefunds } from '../_shared/payment_gateways.ts';
+import {
+  isDefiniteRejection,
+  paymentGateway,
+  requireRefunds,
+} from '../_shared/payment_gateways.ts';
 import { success } from '../_shared/response.ts';
 import { parseJsonBody, refundSchema } from '../_shared/validation.ts';
 import type { RequestContext } from '../_shared/types/index.ts';
@@ -87,7 +91,12 @@ export async function handle(
   // Once the provider has accepted the refund the money is moving: a later
   // database error must never reverse it. It stays 'processing' for follow-up.
   let providerAccepted = false;
+  let requested = false;
   try {
+    const send = deps.refundProvider
+      ? null
+      : requireRefunds(await paymentGateway(provider.code, ctx.requestId));
+    requested = true;
     const result = deps.refundProvider
       ? await deps.refundProvider(
           provider.code,
@@ -95,14 +104,11 @@ export async function handle(
           body.amount,
           body.reason,
         )
-      : await requireRefunds(await paymentGateway(provider.code, ctx.requestId))(
-          original.provider_reference,
-          body.amount,
-          body.reason,
-        );
+      : await send!(original.provider_reference, body.amount, body.reason);
 
     // The provider said no: the catch below marks the refund failed.
     if (result.status === 'failed') {
+      requested = false;
       throw new ProviderError(provider.code, 'Provider rejected the refund');
     }
     providerAccepted = true;
@@ -137,8 +143,10 @@ export async function handle(
     const reason =
       error instanceof Error ? error.message.slice(0, 1_000) : 'provider_refund_failed';
     // The provider did not take the refund: return the reserved clawbacks and
-    // restore the job. Skipped when the provider accepted it (see above).
-    const { error: reverseError } = providerAccepted
+    // restore the job. Skipped when the provider accepted it (see above), or
+    // may have: after a timeout the refund stays 'processing' for staff.
+    const mayHaveLeft = providerAccepted || (requested && !isDefiniteRejection(error));
+    const { error: reverseError } = mayHaveLeft
       ? { error: null }
       : await service.rpc('reverse_failed_refund', { p_refund_id: refund.id, p_reason: reason });
     if (reverseError) {

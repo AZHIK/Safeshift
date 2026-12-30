@@ -39,8 +39,7 @@ const versionPath = (planId: string, versionId: string) =>
 // ---------------------------------------------------------------------------
 
 export type CreatePlanResult =
-  | { ok: true; planId: string; versionId: string }
-  | { ok: false; errors: string[] };
+  { ok: true; planId: string; versionId: string } | { ok: false; errors: string[] };
 
 /**
  * Creates an inactive plan with a complete version 1 draft from the one form.

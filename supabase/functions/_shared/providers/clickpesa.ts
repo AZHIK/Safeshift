@@ -189,9 +189,7 @@ export class ClickPesaClient {
   }
 
   /** The payment's current status, straight from ClickPesa. */
-  async queryPayment(
-    orderReference: string,
-  ): Promise<{
+  async queryPayment(orderReference: string): Promise<{
     status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
     amount: number | null;
   } | null> {

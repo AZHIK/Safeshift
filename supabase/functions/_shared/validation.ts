@@ -10,7 +10,10 @@ const optionalUuid = z.string().uuid().optional();
 const optionalText = z.string().trim().min(1).max(2_000).optional();
 
 const shortText = z.string().trim().min(1).max(120);
-const phone = z.string().trim().regex(/^\+?[0-9 ]{7,20}$/, 'phone number format is invalid');
+const phone = z
+  .string()
+  .trim()
+  .regex(/^\+?[0-9 ]{7,20}$/, 'phone number format is invalid');
 
 /** One floor/lift/parking description per move address. */
 const moveAccessSchema = z
@@ -27,7 +30,14 @@ export const serviceDetailSchemas = {
   kuhama: z
     .object({
       move_kind: z.enum(['house', 'office']),
-      move_size: z.enum(['room', 'one_bedroom', 'two_bedroom', 'three_plus', 'small_office', 'large_office']),
+      move_size: z.enum([
+        'room',
+        'one_bedroom',
+        'two_bedroom',
+        'three_plus',
+        'small_office',
+        'large_office',
+      ]),
       helpers: z.number().int().min(0).max(12).optional(),
       pickup_access: moveAccessSchema.optional(),
       dropoff_access: moveAccessSchema.optional(),
@@ -79,36 +89,36 @@ export const serviceTypes = Object.keys(serviceDetailSchemas) as [ServiceType, .
 
 export const quoteSchema = z
   .object({
-  pickup: coordinateSchema.extend({ address: z.string().trim().min(1).max(500) }),
-  destination: coordinateSchema.extend({ address: z.string().trim().min(1).max(500) }),
-  vehicle_type_id: z.string().uuid(),
-  cargo_type_id: optionalUuid,
-  cargo_description: z.string().trim().max(1_000).optional(),
-  declared_value_tzs: z.number().nonnegative().optional(),
-  scheduled_at: z.string().datetime().optional(),
-  stop_count: z.number().int().min(2).max(20).optional(),
-  waiting_minutes: z.number().int().min(0).max(1_440).optional(),
-  equipment_ids: z.array(z.string().uuid()).max(20).optional(),
-  promo_code_id: optionalUuid,
-  /** Promo code as the customer typed it; resolved to promo_code_id server-side. */
-  promo_code: z
-    .string()
-    .trim()
-    .transform((value) => value.toUpperCase())
-    .pipe(z.string().regex(/^[A-Z0-9][A-Z0-9_-]{2,31}$/, 'promo code format is invalid'))
-    .optional(),
-  /** Extra stops between pickup and destination, in route order. */
-  stops: z
-    .array(coordinateSchema.extend({ address: z.string().trim().min(1).max(500) }))
-    .max(8)
-    .optional(),
-  loading_help: z.boolean().optional(),
-  unloading_help: z.boolean().optional(),
-  /** The SafeShift service being booked; general when left out. */
-  service_type: z.enum(serviceTypes).default('general'),
-  /** Details for service_type, checked against serviceDetailSchemas. */
-  service_details: z.record(z.unknown()).default({}),
-})
+    pickup: coordinateSchema.extend({ address: z.string().trim().min(1).max(500) }),
+    destination: coordinateSchema.extend({ address: z.string().trim().min(1).max(500) }),
+    vehicle_type_id: z.string().uuid(),
+    cargo_type_id: optionalUuid,
+    cargo_description: z.string().trim().max(1_000).optional(),
+    declared_value_tzs: z.number().nonnegative().optional(),
+    scheduled_at: z.string().datetime().optional(),
+    stop_count: z.number().int().min(2).max(20).optional(),
+    waiting_minutes: z.number().int().min(0).max(1_440).optional(),
+    equipment_ids: z.array(z.string().uuid()).max(20).optional(),
+    promo_code_id: optionalUuid,
+    /** Promo code as the customer typed it; resolved to promo_code_id server-side. */
+    promo_code: z
+      .string()
+      .trim()
+      .transform((value) => value.toUpperCase())
+      .pipe(z.string().regex(/^[A-Z0-9][A-Z0-9_-]{2,31}$/, 'promo code format is invalid'))
+      .optional(),
+    /** Extra stops between pickup and destination, in route order. */
+    stops: z
+      .array(coordinateSchema.extend({ address: z.string().trim().min(1).max(500) }))
+      .max(8)
+      .optional(),
+    loading_help: z.boolean().optional(),
+    unloading_help: z.boolean().optional(),
+    /** The SafeShift service being booked; general when left out. */
+    service_type: z.enum(serviceTypes).default('general'),
+    /** Details for service_type, checked against serviceDetailSchemas. */
+    service_details: z.record(z.unknown()).default({}),
+  })
   .transform((value, ctx) => {
     const parsed = serviceDetailSchemas[value.service_type].safeParse(value.service_details);
     if (!parsed.success) {
@@ -310,7 +320,11 @@ export const notificationDispatchSchema = z.object({
 /** Broadcast one live promotion to eligible customer accounts. */
 export const promoCampaignSchema = z.object({
   promo_id: z.string().uuid(),
-  channels: z.array(z.enum(['push', 'sms'])).min(1).max(2).default(['push']),
+  channels: z
+    .array(z.enum(['push', 'sms']))
+    .min(1)
+    .max(2)
+    .default(['push']),
 });
 
 export const mapsDistanceSchema = z.object({

@@ -11,6 +11,7 @@ import { ValidationError } from '../_shared/errors.ts';
 import { getIdempotencyKey } from '../_shared/idempotency.ts';
 import {
   gatewayErrorReason,
+  isDefiniteRejection,
   type PaymentGateway,
   paymentGateway,
 } from '../_shared/payment_gateways.ts';
@@ -75,6 +76,7 @@ export async function handle(
     });
   }
 
+  let promptMayBeOut = false;
   try {
     const gateway = deps.gateway
       ? await deps.gateway(row.provider_code)
@@ -85,6 +87,7 @@ export async function handle(
       .eq('id', auth.userId)
       .maybeSingle();
 
+    promptMayBeOut = true;
     const result = await gateway.collect({
       amount: Number(row.amount),
       currency: row.currency_code,
@@ -93,8 +96,10 @@ export async function handle(
       description: 'SafeShift wallet top-up',
       customer: { name: profile?.full_name ?? null, email: profile?.email ?? null },
     });
-    if (result.status === 'failed')
+    if (result.status === 'failed') {
+      promptMayBeOut = false;
       throw new ValidationError('The payment provider declined the top-up');
+    }
 
     const { error: updateError } = await service
       .from('wallet_topups')
@@ -114,12 +119,17 @@ export async function handle(
       201,
     );
   } catch (error) {
-    await service.rpc('wallet_topup_complete', {
-      p_topup_id: row.topup_id,
-      p_provider_reference: '',
-      p_status: 'failed',
-      p_failure_reason: gatewayErrorReason(error),
-    });
+    // After a timeout the prompt may still be approved: leave the top-up
+    // pending for the webhook instead of calling a paid one failed.
+    const uncertain = promptMayBeOut && !isDefiniteRejection(error);
+    if (!uncertain) {
+      await service.rpc('wallet_topup_complete', {
+        p_topup_id: row.topup_id,
+        p_provider_reference: '',
+        p_status: 'failed',
+        p_failure_reason: gatewayErrorReason(error),
+      });
+    }
     await recordDeadLetter(
       'wallet-topup-initiate',
       { topup_id: row.topup_id, provider_code: row.provider_code },
@@ -127,6 +137,17 @@ export async function handle(
       4,
       service,
     );
+    if (uncertain) {
+      return success(
+        {
+          topup_id: row.topup_id,
+          provider_code: row.provider_code,
+          order_reference: row.order_reference,
+          status: 'pending',
+        },
+        201,
+      );
+    }
     throw error;
   }
 }

@@ -11,9 +11,23 @@ type IconName = 'bell' | 'sun' | 'language' | 'user' | 'chevron';
 function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, React.ReactNode> = {
     bell: <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />,
-    sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></>,
-    language: <><path d="M4 5h9M8.5 3v2c0 5-2.5 8-5 9M5 10c1.5 2 4 3.5 7 4M14 19l4-9 4 9M15.5 16h5" /></>,
-    user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c.7-4 3.3-6 8-6s7.3 2 8 6" /></>,
+    sun: (
+      <>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+      </>
+    ),
+    language: (
+      <>
+        <path d="M4 5h9M8.5 3v2c0 5-2.5 8-5 9M5 10c1.5 2 4 3.5 7 4M14 19l4-9 4 9M15.5 16h5" />
+      </>
+    ),
+    user: (
+      <>
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21c.7-4 3.3-6 8-6s7.3 2 8 6" />
+      </>
+    ),
     chevron: <path d="m8 10 4 4 4-4" />,
   };
   return (
@@ -63,7 +77,10 @@ export function TopNavigation({ session }: { session: AdminSession }) {
     <header className="top-navigation" aria-label="Console controls" ref={navigationRef}>
       <div className="top-navigation-spacer" />
       <div className="top-navigation-actions">
-        <details className="top-nav-menu" onToggle={(event) => closeOtherMenus(event.currentTarget)}>
+        <details
+          className="top-nav-menu"
+          onToggle={(event) => closeOtherMenus(event.currentTarget)}
+        >
           <summary aria-label="Notifications" className="top-icon-button">
             <Icon name="bell" />
             <span className="top-nav-indicator" aria-label="No unread notifications" />
@@ -75,7 +92,10 @@ export function TopNavigation({ session }: { session: AdminSession }) {
           </div>
         </details>
 
-        <details className="top-nav-menu" onToggle={(event) => closeOtherMenus(event.currentTarget)}>
+        <details
+          className="top-nav-menu"
+          onToggle={(event) => closeOtherMenus(event.currentTarget)}
+        >
           <summary aria-label="Theme" className="top-icon-button">
             <Icon name="sun" />
           </summary>
@@ -88,7 +108,10 @@ export function TopNavigation({ session }: { session: AdminSession }) {
           </div>
         </details>
 
-        <details className="top-nav-menu" onToggle={(event) => closeOtherMenus(event.currentTarget)}>
+        <details
+          className="top-nav-menu"
+          onToggle={(event) => closeOtherMenus(event.currentTarget)}
+        >
           <summary aria-label="Language" className="top-icon-button">
             <Icon name="language" />
           </summary>

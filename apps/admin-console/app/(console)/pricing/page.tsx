@@ -75,19 +75,17 @@ export default async function PricingPage({
     .order('name');
   if (query) planQuery = planQuery.or(`name.ilike.%${query}%,code.ilike.%${query}%`);
 
-  const [
-    { data: plans, error: planError },
-    { data: tariffs, error: tariffError },
-  ] = await Promise.all([
-    planQuery,
-    supabase
-      .from('regulated_tariffs')
-      .select(
-        'id, name, regulatory_body, tariff_structure, currency_code, effective_from, effective_to, is_active, vehicle_types(name)',
-      )
-      .order('effective_from', { ascending: false })
-      .limit(50),
-  ]);
+  const [{ data: plans, error: planError }, { data: tariffs, error: tariffError }] =
+    await Promise.all([
+      planQuery,
+      supabase
+        .from('regulated_tariffs')
+        .select(
+          'id, name, regulatory_body, tariff_structure, currency_code, effective_from, effective_to, is_active, vehicle_types(name)',
+        )
+        .order('effective_from', { ascending: false })
+        .limit(50),
+    ]);
 
   const planRows = (plans ?? []) as unknown as PlanRow[];
   const versionIds = planRows.flatMap((plan) =>

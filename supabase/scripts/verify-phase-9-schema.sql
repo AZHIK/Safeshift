@@ -195,12 +195,14 @@ where table_schema = 'public'
   and column_name in ('open_sos_alerts', 'open_disputes', 'pending_verifications', 'active_jobs');
 
 insert into _phase9_verification (check_no, check_name, status, details)
-select 18, 'fleet_owner is allowed by both role-name checks',
-       case when count(*) = 2 then 'PASS' else 'FAIL' end,
-       count(*) || ' of 2 role-name constraints include fleet_owner'
+select 18, 'fleet_owner is a defined console role used by both role tables',
+       case when count(*) = 2
+                 and exists (select 1 from public.admin_role_definitions where role_name = 'fleet_owner')
+            then 'PASS' else 'FAIL' end,
+       count(*) || ' of 2 role-name foreign keys to admin_role_definitions'
 from pg_constraint
-where conname in ('admin_roles_role_name_check', 'admin_role_permissions_role_name_check')
-  and pg_get_constraintdef(oid) like '%fleet_owner%';
+where conname in ('admin_roles_role_name_fkey', 'admin_role_permissions_role_name_fkey')
+  and confrelid = 'public.admin_role_definitions'::regclass;
 
 insert into _phase9_verification (check_no, check_name, status, details)
 select 19, 'fleet_owner has scoped fleet permissions',
@@ -305,8 +307,8 @@ where profile_id in (
 
 insert into _phase9_verification (check_no, check_name, status, details)
 select 30, 'Phase 8 storage policy count remains unchanged',
-       case when count(*) = 12 then 'PASS' else 'FAIL' end,
-       count(*) || ' of 12 Phase 8 bucket policies present'
+       case when count(*) = 16 then 'PASS' else 'FAIL' end,
+       count(*) || ' of 16 Phase 8 bucket policies present'
 from pg_policies
 where schemaname = 'storage'
   and tablename = 'objects'

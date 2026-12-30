@@ -170,14 +170,15 @@ describe('pricing plan actions', () => {
 
   it('explains that a plan needs a published version before activation', async () => {
     client(
-      () => ({ data: null, error: { message: 'publish a version of this plan before activating it' } }),
+      () => ({
+        data: null,
+        error: { message: 'publish a version of this plan before activating it' },
+      }),
       { name: 'Plan', description: null },
     );
     const { setPricingPlanActiveAction } = await actions();
     const url = await run(setPricingPlanActiveAction, { plan_id: PLAN, active: 'true' });
-    expect(url).toBe(
-      `/pricing/${PLAN}?error=Publish a version of this plan before activating it.`,
-    );
+    expect(url).toBe(`/pricing/${PLAN}?error=Publish a version of this plan before activating it.`);
   });
 
   it('returns to the list after deactivating from it', async () => {
@@ -343,7 +344,10 @@ describe('pricing draft actions', () => {
   it('passes on the refusal once a version has priced quotes', async () => {
     client(() => ({
       data: null,
-      error: { message: 'version 1 has priced quotes, so it is kept as it is; create a draft to change rates' },
+      error: {
+        message:
+          'version 1 has priced quotes, so it is kept as it is; create a draft to change rates',
+      },
     }));
     const { saveUnusedVersionAction } = await actions();
     const result = await saveUnusedVersionAction(VERSION, draft());

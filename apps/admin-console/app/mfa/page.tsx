@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/server';
 
 import { SecondFactorOptions } from './second-factor-options';
 
+export const dynamic = 'force-dynamic';
+
 /** Masks for display only; the server never sends codes to the browser. */
 function maskEmail(email: string | null): string | null {
   if (!email || !email.includes('@')) return null;

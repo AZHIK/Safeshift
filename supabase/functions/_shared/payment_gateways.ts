@@ -387,8 +387,15 @@ export function gatewayErrorReason(error: unknown): string {
 export function isDefiniteRejection(error: unknown): boolean {
   if (!(error instanceof ProviderError)) return false;
   const details = error.details as
-    { status?: number; provider_status?: string; provider_message?: string } | undefined;
+    | {
+        status?: number;
+        provider_status?: string;
+        provider_message?: string;
+        earlier_try_uncertain?: boolean;
+      }
+    | undefined;
   if (details?.provider_status === 'payment_failed') return true;
+  if (details?.earlier_try_uncertain) return false;
   if (/idempotency/i.test(details?.provider_message ?? '')) return false;
   const status = details?.status ?? 0;
   return status >= 400 && status < 500 && ![408, 409, 429].includes(status);

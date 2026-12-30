@@ -110,10 +110,9 @@ export default async function PricingPlanPage({
     const rate = baseRatesByVersion.get(version.id);
     version.pricing_plan_base_rates = rate ? [rate] : [];
   }
-  const { data: usageData, error: usageError } = await supabase.rpc(
-    'admin_pricing_version_usage',
-    { p_plan_id: plan.id },
-  );
+  const { data: usageData, error: usageError } = await supabase.rpc('admin_pricing_version_usage', {
+    p_plan_id: plan.id,
+  });
   const quoteCounts = new Map(
     ((usageData ?? []) as { version_id: string; quote_count: number }[]).map((u) => [
       u.version_id,
@@ -183,9 +182,9 @@ export default async function PricingPlanPage({
           <div className="card-pad" style={{ paddingBottom: 0 }}>
             <h2 className="card-title">Versions</h2>
             <p className="card-sub">
-              A published version can be edited until it prices its first quote; after that it
-              never changes and new rates go through a draft. Quotes use the active version at
-              booking time; a scheduled version takes over at its start.
+              A published version can be edited until it prices its first quote; after that it never
+              changes and new rates go through a draft. Quotes use the active version at booking
+              time; a scheduled version takes over at its start.
             </p>
           </div>
           <DataTable

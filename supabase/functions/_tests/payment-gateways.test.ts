@@ -351,9 +351,10 @@ Deno.test('payment-webhook does not credit what the gateway has not confirmed', 
     }),
   );
   const response = await handler(rawRequest('http://x/functions/v1/payment-webhook/snippe', '{}'));
-  assertEquals(response.status, 200);
+  // An error status makes the gateway deliver the event again.
+  assertEquals(response.status, 502);
   assertEquals(rpcCalls.length, 0);
-  assertEquals(marked, ['ignored']);
+  assertEquals(marked, ['error']);
 });
 
 Deno.test('payment-webhook flags a short payment instead of crediting it', async () => {

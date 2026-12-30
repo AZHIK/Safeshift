@@ -155,8 +155,8 @@ where id in ('driver-documents', 'vehicle-documents', 'job-evidence', 'chat-atta
 
 insert into _phase8_verification (check_no, check_name, status, details)
 select 11, 'Storage RLS policies cover every Phase 8 bucket',
-       case when count(*) = 12 then 'PASS' else 'FAIL' end,
-       count(*) || ' of 12 expected bucket policies present'
+       case when count(*) = 16 then 'PASS' else 'FAIL' end,
+       count(*) || ' of 16 expected bucket policies present'
 from pg_policies
 where schemaname = 'storage'
   and tablename = 'objects'

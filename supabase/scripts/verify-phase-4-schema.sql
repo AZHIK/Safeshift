@@ -36,7 +36,7 @@ select 1, 'Enum public.' || e.typname,
 from (values
   ('job_status', array['requested','quoted','matched','accepted','heading_to_pickup','arrived','cargo_verified','loading','in_transit','arrived_destination','delivered','completed','cancelled','disputed']),
   ('payment_status', array['pending','paid','refunded','failed','partially_refunded']),
-  ('payment_method', array['mpesa','tigopesa','airtelmoney','halopesa','card','cash','wallet']),
+  ('payment_method', array['mpesa','tigopesa','airtelmoney','halopesa','card','cash','wallet','mobile_money']),
   ('evidence_type', array['pickup_photo','delivery_photo','signature','otp','document','item_photo','cargo_manifest']),
   ('trip_alert_type', array['route_deviation','prolonged_stop','sos','unusual_activity'])
 ) as e(typname, expected)
@@ -517,7 +517,7 @@ begin
     'Mlimani City',
     '22000000-0000-4000-8000-000000000001',
     '25000000-0000-4000-8000-000000000001',
-    300, 2, null, 2, 0, '{}'::uuid[],
+    500, 2, null, 2, 0, '{}'::uuid[],
     '37000000-0000-4000-8000-000000000001', 8.5, 25
   );
 
@@ -563,7 +563,7 @@ begin
       'Mlimani City',
       '22000000-0000-4000-8000-000000000001',
       '25000000-0000-4000-8000-000000000001',
-      300, 2, null, 2, 0, '{}'::uuid[],
+      500, 2, null, 2, 0, '{}'::uuid[],
       '37000000-0000-4000-8000-000000000005', 8.5, 25
     );
   exception when others then
@@ -589,12 +589,12 @@ begin
     'c0000000-0000-4000-8000-000000000003',
     extensions.ST_GeogFromText('SRID=4326;POINT(39.2700 -6.8180)'),
     'Kariakoo Market',
-    extensions.ST_GeogFromText('SRID=4326;POINT(39.3450 -6.6500)'),
-    'Outside-city test destination',
+    extensions.ST_GeogFromText('SRID=4326;POINT(39.2250 -6.7750)'),
+    'Long-route test destination',
     '22000000-0000-4000-8000-000000000005',
     '25000000-0000-4000-8000-000000000006',
-    5000, 30, date_trunc('day', now()) + interval '11 hours',
-    2, 0, '{}'::uuid[], null, 90, 120
+    5000, 30, date_trunc('day', now()) + interval '1 day 11 hours',
+    2, 600, '{}'::uuid[], null, 90, 120
   );
 
   select * into v_q from public.quotes where id = v_qid;
@@ -606,8 +606,8 @@ begin
   insert into _phase4_verification values (
     38, 'LATRA cap is applied to the total including VAT',
     case when v_q.is_capped
-              and v_q.regulated_max_fare = 350000.00
-              and v_q.total = 350000.00
+              and v_q.regulated_max_fare = 450000.00
+              and v_q.total = 450000.00
               and v_q.subtotal = round(v_q.total / 1.18, 2)
               and v_q.vat = round(v_q.total - v_q.subtotal, 2)
               and v_pre > v_q.total
@@ -630,7 +630,7 @@ declare
   v_base     public.quotes%rowtype;
   v_surge    public.quotes%rowtype;
   v_snap     jsonb;
-  v_at       timestamptz := date_trunc('day', now()) + interval '11 hours';
+  v_at       timestamptz := date_trunc('day', now()) + interval '1 day 11 hours';
   v_ok       boolean := false;
   v_error    text;
 begin
@@ -645,7 +645,7 @@ begin
       'Mlimani City',
       '22000000-0000-4000-8000-000000000001',
       '25000000-0000-4000-8000-000000000001',
-      300, 2, v_at, 2, 0, '{}'::uuid[], null, 8.5, 25
+      500, 2, v_at, 2, 0, '{}'::uuid[], null, 8.5, 25
     );
 
     select * into v_base from public.quotes where id = v_base_id;
@@ -669,7 +669,7 @@ begin
       'Mlimani City',
       '22000000-0000-4000-8000-000000000001',
       '25000000-0000-4000-8000-000000000001',
-      300, 2, v_at, 2, 0, '{}'::uuid[], null, 8.5, 25
+      500, 2, v_at, 2, 0, '{}'::uuid[], null, 8.5, 25
     );
 
     select * into v_surge from public.quotes where id = v_surge_id;
@@ -789,7 +789,7 @@ begin
       'Mlimani City',
       '22000000-0000-4000-8000-000000000001',
       '25000000-0000-4000-8000-000000000001',
-      300, 2, null, 2, 0, '{}'::uuid[], null, 8.5, 25
+      500, 2, null, 2, 0, '{}'::uuid[], null, 8.5, 25
     );
   exception when others then
     v_blocked := true;
@@ -842,12 +842,16 @@ begin
     extensions.ST_GeogFromText('SRID=4326;POINT(39.2700 -6.8180)'), 'Kariakoo',
     extensions.ST_GeogFromText('SRID=4326;POINT(39.2250 -6.7750)'), 'Mlimani',
     '22000000-0000-4000-8000-000000000001', '25000000-0000-4000-8000-000000000001',
-    100, 1, now() + interval '1 hour', 2, 0, '{}'::uuid[], null, 4.0, 15
+    500, 1, now() + interval '1 hour', 2, 0, '{}'::uuid[], null, 4.0, 15
   );
 
   insert into public.jobs (id, quote_id, city_id, customer_id, scheduled_at)
   values (v_job_a, v_quote_a, '55555555-0000-4000-8000-000000000001',
           'c0000000-0000-4000-8000-000000000001', now() + interval '1 hour');
+
+  -- The seeded jobs leave this driver marked busy.
+  update public.drivers set is_available = true
+   where id = 'd0000000-0000-4000-8000-000000000001';
 
   select count(*), (array_agg(driver_id order by distance_km))[1]
     into v_count, v_driver
@@ -899,7 +903,7 @@ begin
     extensions.ST_GeogFromText('SRID=4326;POINT(39.2700 -6.8180)'), 'Kariakoo',
     extensions.ST_GeogFromText('SRID=4326;POINT(39.2250 -6.7750)'), 'Mlimani',
     '22000000-0000-4000-8000-000000000001', '25000000-0000-4000-8000-000000000001',
-    100, 1, now() + interval '1 hour', 2, 0, '{}'::uuid[], null, 4.0, 15
+    500, 1, now() + interval '1 hour', 2, 0, '{}'::uuid[], null, 4.0, 15
   );
 
   insert into public.jobs (id, quote_id, city_id, customer_id, scheduled_at)
@@ -974,7 +978,7 @@ begin
     extensions.ST_GeogFromText('SRID=4326;POINT(39.2800 -6.8200)'), 'Ilala',
     extensions.ST_GeogFromText('SRID=4326;POINT(39.2300 -6.7200)'), 'Mbezi',
     '22000000-0000-4000-8000-000000000001', '25000000-0000-4000-8000-000000000001',
-    100, 1, now() + interval '5 minutes', 2, 0, '{}'::uuid[], null, 4.0, 15
+    500, 1, now() + interval '5 minutes', 2, 0, '{}'::uuid[], null, 4.0, 15
   );
 
   select total into v_total from public.quotes where id = v_quote_c;
@@ -983,6 +987,8 @@ begin
   values (v_job_c, v_quote_c, '55555555-0000-4000-8000-000000000001',
           'c0000000-0000-4000-8000-000000000002', now() + interval '5 minutes');
 
+  -- A fee applies only once a driver has accepted (0140).
+  update public.jobs set accepted_at = now() where id = v_job_c;
   perform public.job_cancel(v_job_c, 'c0000000-0000-4000-8000-000000000002', 'Changed plans');
 
   select cancellation_fee into v_fee from public.jobs where id = v_job_c;
@@ -1003,7 +1009,7 @@ begin
     extensions.ST_GeogFromText('SRID=4326;POINT(39.2700 -6.8180)'), 'Kariakoo',
     extensions.ST_GeogFromText('SRID=4326;POINT(39.2250 -6.7750)'), 'Mlimani',
     '22000000-0000-4000-8000-000000000001', '25000000-0000-4000-8000-000000000001',
-    100, 1, now() + interval '1 hour', 2, 0, '{}'::uuid[], null, 4.0, 15
+    500, 1, now() + interval '1 hour', 2, 0, '{}'::uuid[], null, 4.0, 15
   );
 
   insert into public.jobs (id, quote_id, city_id, customer_id, scheduled_at)
@@ -1166,7 +1172,7 @@ begin
     extensions.ST_GeogFromText('SRID=4326;POINT(39.2700 -6.8180)'), 'Kariakoo',
     extensions.ST_GeogFromText('SRID=4326;POINT(39.2250 -6.7750)'), 'Mlimani',
     '22000000-0000-4000-8000-000000000001', '25000000-0000-4000-8000-000000000001',
-    100, 1, now() + interval '1 hour', 2, 0, '{}'::uuid[], null, 3.0, 10
+    500, 1, now() + interval '1 hour', 2, 0, '{}'::uuid[], null, 3.0, 10
   );
   select total into v_expected from public.quotes where id = v_quote;
 
@@ -1270,7 +1276,7 @@ begin
   select count(*) into v_customer_offers from public.job_offers where job_id = '4f000000-0000-4000-8000-000000000002';
   execute 'reset role';
 
-  perform set_config('request.jwt.claims', '{"sub":"a0000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+  perform set_config('request.jwt.claims', '{"sub":"a0000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal2"}', true);
   perform set_config('request.jwt.claim.sub', 'a0000000-0000-4000-8000-000000000002', true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   execute 'set local role authenticated';

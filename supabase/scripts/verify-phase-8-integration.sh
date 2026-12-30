@@ -131,7 +131,7 @@ QUOTE_ID="$(api "$SUPABASE_SERVICE_ROLE_KEY" POST /rest/v1/rpc/quote_calculate_a
     p_destination_address: "Integration destination",
     p_vehicle_type_id: "22000000-0000-4000-8000-000000000001",
     p_cargo_type_id: "25000000-0000-4000-8000-000000000001",
-    p_cargo_weight_kg: 200,
+    p_cargo_weight_kg: 500,
     p_distance_km: 5.4,
     p_duration_min: 18
   }')" | jq -r '.')"

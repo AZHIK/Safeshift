@@ -9,7 +9,7 @@ begin
   join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public'
     and p.proname = 'quote_calculate_and_persist'
-    and p.pronargs = 19;
+    and p.pronargs = 22;
 
   if v_quote is null then
     raise exception 'the parcel-aware quote function is missing';

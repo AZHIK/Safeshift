@@ -23,8 +23,11 @@ export interface PaymentStatusDeps {
 
 /** Re-check with the gateway no sooner than this after the push. */
 const RECHECK_AFTER_MS = 15_000;
-/** An attempt that never reached the gateway is dead after this long. */
-const UNSENT_AFTER_MS = 3 * 60_000;
+/**
+ * An attempt whose gateway answer was lost can still be approved for this long
+ * (the prompt lifetime; payment-initiate and the database wait as long).
+ */
+const UNSENT_AFTER_MS = 10 * 60_000;
 
 export async function handle(
   req: Request,

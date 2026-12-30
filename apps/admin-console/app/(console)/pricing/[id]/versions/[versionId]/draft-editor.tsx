@@ -113,10 +113,7 @@ export function DraftEditor({
   const [serverErrors, setServerErrors] = useState<string[]>([]);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
 
-  const issues = useMemo(
-    () => [...extraIssues, ...validateDraft(draft)],
-    [draft, extraIssues],
-  );
+  const issues = useMemo(() => [...extraIssues, ...validateDraft(draft)], [draft, extraIssues]);
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
 
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
