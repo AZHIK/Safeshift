@@ -63,7 +63,7 @@ where n.nspname = 'public'
 -- ----------------------------------------------------------------------------
 create temporary table _phase4_tables (name text primary key);
 insert into _phase4_tables (name) values
-  ('cancellation_policies'), ('quote_requests'), ('quotes'), ('surge_multipliers'),
+  ('quote_requests'), ('quotes'), ('surge_multipliers'),
   ('jobs'), ('job_stops'), ('job_items'), ('job_evidence'), ('job_status_history'),
   ('job_events'), ('job_cancellations'), ('driver_locations'), ('matching_attempts'),
   ('dispatch_rules'), ('job_offers'), ('driver_acceptance_stats'),
@@ -72,9 +72,9 @@ insert into _phase4_tables (name) values
   ('recurring_job_templates'), ('scheduled_jobs');
 
 insert into _phase4_verification (check_no, check_name, status, details)
-select 2, 'All 25 Phase 4 tables exist',
-       case when count(*) = 25 then 'PASS' else 'FAIL' end,
-       count(*) || ' of 25 present'
+select 2, 'All 24 Phase 4 tables exist',
+       case when count(*) = 24 then 'PASS' else 'FAIL' end,
+       count(*) || ' of 24 present'
 from _phase4_tables t
 where to_regclass('public.' || t.name) is not null;
 
@@ -197,9 +197,9 @@ from (values
   ('quotes','equipment_surcharge'), ('quotes','waiting_charge'), ('quotes','multi_stop_charge'),
   ('quotes','promo_discount'), ('quotes','subtotal'), ('quotes','vat'), ('quotes','total'),
   ('quotes','regulated_max_fare'),
-  ('jobs','final_amount'), ('jobs','cancellation_fee'),
+  ('jobs','final_amount'),
   ('job_items','declared_value'),
-  ('job_cancellations','fee_applied'), ('job_cancellations','refund_amount'),
+  ('job_cancellations','refund_amount'),
   ('job_offers','payout_estimate'), ('disputes','compensation_amount')
 ) as x(tbl, col)
 left join information_schema.columns c
@@ -339,14 +339,14 @@ where tgrelid = 'public.driver_locations'::regclass
 
 insert into _phase4_verification (check_no, check_name, status, details)
 select 23, 'private.audit_trigger reused on mutable roots',
-       case when count(*) = 9 then 'PASS' else 'FAIL' end,
-       count(*) || ' of 9 audit triggers'
+       case when count(*) = 8 then 'PASS' else 'FAIL' end,
+       count(*) || ' of 8 audit triggers'
 from pg_trigger tg
 join pg_class c on c.oid = tg.tgrelid
 join pg_proc p on p.oid = tg.tgfoid
 where p.proname = 'audit_trigger'
   and c.relname in (
-    'jobs','cancellation_policies','surge_multipliers','dispatch_rules',
+    'jobs','surge_multipliers','dispatch_rules',
     'rating_categories','rating_reports','disputes','recurring_job_templates','scheduled_jobs'
   )
   and not tg.tgisinternal;
@@ -424,7 +424,6 @@ select 29, 'Seed: ' || s.label,
        case when s.actual = s.expected then 'PASS' else 'FAIL' end,
        s.actual || ' of ' || s.expected
 from (values
-  ('cancellation policies', (select count(*) from public.cancellation_policies where id::text like '4a000000%'), 2::bigint),
   ('rating categories', (select count(*) from public.rating_categories where id::text like '4c000000%'), 5),
   ('dispatch rules', (select count(*) from public.dispatch_rules where id::text like '4d000000%'), 1),
   ('quote requests', (select count(*) from public.quote_requests where id::text like '4b000000%'), 3),
@@ -472,16 +471,10 @@ from public.quotes
 where quote_request_id = '4b000000-0000-4000-8000-000000000003';
 
 insert into _phase4_verification (check_no, check_name, status, details)
-select 32, 'Seed: cancellation fee is 20% of quote 2',
-       case when j.cancellation_fee = round(q.total * 0.20, 2)
-                 and c.fee_applied = j.cancellation_fee
-                 and c.canceller_role = 'customer'
-            then 'PASS' else 'FAIL' end,
-       'job=' || j.cancellation_fee || ', record=' || c.fee_applied
-from public.jobs j
-join public.quotes q on q.id = j.quote_id
-join public.job_cancellations c on c.job_id = j.id
-where j.id = '4f000000-0000-4000-8000-000000000003';
+select 32, 'Seed: the cancelled job has its cancellation record',
+       case when count(*) = 1 then 'PASS' else 'FAIL' end, count(*) || ' record(s)'
+from public.job_cancellations c
+where c.job_id = '4f000000-0000-4000-8000-000000000003' and c.canceller_role = 'customer';
 
 insert into _phase4_verification (check_no, check_name, status, details)
 select 33, 'Seed: quote totals are internally consistent',
@@ -604,12 +597,12 @@ begin
   insert into _phase4_scratch values ('cap_quote', v_qid);
 
   insert into _phase4_verification values (
-    38, 'LATRA cap is applied to the total including VAT',
+    38, 'LATRA cap is applied to the total',
     case when v_q.is_capped
               and v_q.regulated_max_fare = 450000.00
               and v_q.total = 450000.00
-              and v_q.subtotal = round(v_q.total / 1.18, 2)
-              and v_q.vat = round(v_q.total - v_q.subtotal, 2)
+              and v_q.subtotal = v_q.total
+              and v_q.vat = 0
               and v_pre > v_q.total
          then 'PASS' else 'FAIL' end,
     'pre=' || coalesce(v_pre::text, 'null') || ', cap=' || coalesce(v_q.regulated_max_fare::text, 'null') || ', total=' || v_q.total
@@ -830,7 +823,6 @@ declare
   v_count     integer;
   v_expired   integer;
   v_rule_id   uuid;
-  v_fee       numeric;
   v_total     numeric;
   v_rating    numeric;
   v_blocked   boolean;
@@ -972,7 +964,7 @@ begin
     coalesce(v_error, 'illegal transition unexpectedly succeeded')
   );
 
-  -- C: cancellation policy fee.
+  -- C: cancelling after a driver accepted.
   v_quote_c := public.quote_calculate_and_persist(
     'c0000000-0000-4000-8000-000000000002',
     extensions.ST_GeogFromText('SRID=4326;POINT(39.2800 -6.8200)'), 'Ilala',
@@ -987,20 +979,17 @@ begin
   values (v_job_c, v_quote_c, '55555555-0000-4000-8000-000000000001',
           'c0000000-0000-4000-8000-000000000002', now() + interval '5 minutes');
 
-  -- A fee applies only once a driver has accepted (0140).
   update public.jobs set accepted_at = now() where id = v_job_c;
   perform public.job_cancel(v_job_c, 'c0000000-0000-4000-8000-000000000002', 'Changed plans');
 
-  select cancellation_fee into v_fee from public.jobs where id = v_job_c;
-
   insert into _phase4_verification values (
-    52, 'job_cancel applies the country/role policy and records it',
-    case when v_fee = round(v_total * 0.20, 2)
-              and (select status from public.jobs where id = v_job_c) = 'cancelled'
-              and (select fee_applied from public.job_cancellations where job_id = v_job_c) = v_fee
+    52, 'job_cancel works after acceptance and records the cancellation',
+    case when (select status from public.jobs where id = v_job_c) = 'cancelled'
+              and (select refund_amount from public.job_cancellations where job_id = v_job_c) = 0
               and (select refund_status from public.job_cancellations where job_id = v_job_c) = 'not_applicable'
+              and to_regclass('public.cancellation_policies') is null
          then 'PASS' else 'FAIL' end,
-    'quote=' || v_total || ', fee=' || v_fee
+    'quote=' || v_total
   );
 
   -- D: stale offer expiry.

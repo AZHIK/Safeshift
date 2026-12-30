@@ -31,7 +31,7 @@ super admin. To give an existing person a role, use **Admin roles** instead.
 The Edge Function must be deployed to the Supabase project:
 
 ```bash
-npx --yes supabase functions deploy admin-staff-create --project-ref <project-ref>
+npx --yes supabase functions deploy admin-staff-create --remote=<project-ref>
 ```
 
 The first super admin is still created with `supabase/scripts/create-superuser.sh`. Fleet owners get the narrow

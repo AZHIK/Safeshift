@@ -63,6 +63,7 @@ safeshift/
 ├── apps/
 │   ├── customer-mobile/      # Flutter, Melos
 │   ├── driver-mobile/        # Flutter, Melos
+│   ├── admin-console/        # Next.js, pnpm
 │   └── web/                  # Next.js, pnpm
 ├── packages/
 │   ├── shared-flutter/       # Dart, Melos

@@ -497,18 +497,6 @@ verify_jwt = false
 [functions.promo-campaign-send]
 verify_jwt = false
 
-[functions.payment-selcom-initiate]
-verify_jwt = false
-
-[functions.payment-selcom-webhook]
-verify_jwt = false
-
-[functions.payment-flutterwave-initiate]
-verify_jwt = false
-
-[functions.payment-flutterwave-webhook]
-verify_jwt = false
-
 [functions.payment-initiate]
 verify_jwt = false
 
@@ -536,6 +524,12 @@ verify_jwt = false
 [functions.admin-staff-create]
 verify_jwt = false
 
+[functions.admin-fleet-create]
+verify_jwt = false
+
+[functions.fleet-driver-create]
+verify_jwt = false
+
 [functions.payout-execute]
 verify_jwt = false
 
@@ -546,6 +540,9 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.scheduled-demand-capture]
+verify_jwt = false
+
+[functions.scheduled-payment-reconcile]
 verify_jwt = false
 
 [functions.scheduled-retention]

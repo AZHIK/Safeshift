@@ -1,5 +1,11 @@
 # Phase 5 — Money Layer
 
+> **No tax in this phase** (migration 0232): VAT and withholding are held at zero, and `tax_rates`,
+> its functions and `manage_taxes` are gone. The tax parts below describe the original design.
+
+> **Superseded in part:** Snippe is now the only payment gateway and other gateways'
+> code is gone. For current behaviour see `supabase/functions/README.md`.
+
 **Status:** implemented and verified  
 **Migrations:** `0076`–`0096`  
 **Seed:** `supabase/seed-phase-5.sql`  
@@ -103,7 +109,7 @@ The one public capture path is `public.job_pay(job, method, provider, provider_r
 9. links the promo redemption if the quote had a promo and one is not already present;
 10. marks the job paid and stores its final amount/currency/method;
 11. records commission and withholding;
-12. posts customer debit, driver earning and platform commission wallet entries;
+12. posts driver earning and platform commission wallet entries;
 13. writes status history and a job event.
 
 Provider capture is a Phase 7 stub. The function records a succeeded attempt and performs the wallet movement atomically; it does not call Selcom or Flutterwave.
@@ -157,7 +163,7 @@ The provider call is a Phase 7 stub.
 
 `public.job_refund(job, amount, type, reason)` finds the latest succeeded charge for a job and delegates to `payment_refund()` inside a transaction-local `safeshift.refund_context = on` setting. This lets a customer or service caller refund without needing the finance permission directly, while `payment_refund()` still enforces the original-payment checks.
 
-A refund does not credit the customer wallet. The customer's original wallet debit stands; the refund is a provider-side reversal and is recorded in `refunds`/`payments`. This keeps the wallet ledger a record of captured platform movements rather than a duplicate provider settlement ledger.
+Paying or refunding a fare never touches the customer wallet (since migration 0231): the money moves outside it. A refund is a provider-side reversal and is recorded in `refunds`/`payments`. This keeps the wallet ledger a record of captured platform movements rather than a duplicate provider settlement ledger.
 
 ---
 
@@ -466,7 +472,7 @@ Payout batching is not scheduled in Phase 5 because the period and country are o
 - 2 tax rates (18% VAT, 5% withholding);
 - 3 commission rules (12% default, 10% Dar es Salaam medium truck, 8% fleet);
 - 2 charge payments and 1 refund payment, plus 1 succeeded refund;
-- 5 wallets (3 customers, 1 driver, 1 platform) and 10 ledger entries;
+- 5 wallets (3 customers, 1 driver, 1 platform) and 8 ledger entries;
 - 1 commission-ledger row with withholding;
 - 1 draft weekly payout batch, 1 pending payout and 1 payout item;
 - 1 draft business invoice with 3 lines;

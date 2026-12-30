@@ -37,6 +37,15 @@ type OpenRefund = {
   created_at: string;
 };
 
+type Alert = {
+  kind: 'charged_twice' | 'gateway_event';
+  payment_id: string | null;
+  amount: number | null;
+  currency_code: string | null;
+  message: string;
+  happened_at: string;
+};
+
 const pick = (value: unknown, allowed: string[]) =>
   typeof value === 'string' && allowed.includes(value) ? value : 'all';
 
@@ -65,18 +74,21 @@ export default async function PaymentsPage({
   if (status !== 'all') query = query.eq('provider_status', status);
   if (reference) query = query.ilike('provider_reference', `%${reference}%`);
 
-  const [{ data, error, count }, { data: openRefunds }] = await Promise.all([
-    query,
-    supabase
-      .from('refunds')
-      .select('id, payment_id, amount, currency_code, reason, created_at')
-      .eq('status', 'processing')
-      .order('created_at')
-      .limit(20),
-  ]);
+  const [{ data, error, count }, { data: openRefunds }, { data: alertRows, error: alertError }] =
+    await Promise.all([
+      query,
+      supabase
+        .from('refunds')
+        .select('id, payment_id, amount, currency_code, reason, created_at')
+        .eq('status', 'processing')
+        .order('created_at')
+        .limit(20),
+      supabase.rpc('admin_payment_alerts'),
+    ]);
 
   const rows = (data ?? []) as unknown as Payment[];
   const open = (openRefunds ?? []) as OpenRefund[];
+  const alerts = (alertRows ?? []) as Alert[];
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
   const link = (p: number) => {
     const qs = new URLSearchParams();
@@ -101,6 +113,42 @@ export default async function PaymentsPage({
       />
       <Notice searchParams={params} />
       {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
+
+      {alertError ? (
+        <div className="notice notice-error">{friendlyError(alertError.message)}</div>
+      ) : null}
+
+      {alerts.length > 0 ? (
+        <div className="card" id="payment-alerts" style={{ marginBottom: 16 }}>
+          <div className="card-pad" style={{ paddingBottom: 0 }}>
+            <h2 className="card-title">Needs attention ({alerts.length})</h2>
+            <p className="card-sub">
+              Customers charged twice, who are owed a refund, and gateway events from the last 30
+              days that could not be applied. Check those in the provider dashboard.
+            </p>
+          </div>
+          <DataTable
+            columns={['When', 'Problem', 'Amount', 'Details']}
+            rows={alerts.map((a, i) => [
+              formatDate(a.happened_at),
+              <span key={`k${i}`} className="badge badge-amber">
+                {a.kind === 'charged_twice' ? 'Charged twice' : 'Gateway event'}
+              </span>,
+              a.amount !== null && a.currency_code ? formatMoney(a.amount, a.currency_code) : '—',
+              <span key={`m${i}`} className="small">
+                {a.message}
+              </span>,
+            ])}
+            actions={alerts.map((a, i) =>
+              a.payment_id ? (
+                <Link key={i} className="btn btn-sm btn-primary" href={`/payments/${a.payment_id}`}>
+                  Refund
+                </Link>
+              ) : null,
+            )}
+          />
+        </div>
+      ) : null}
 
       {open.length > 0 ? (
         <div className="card" id="refunds-waiting" style={{ marginBottom: 16 }}>

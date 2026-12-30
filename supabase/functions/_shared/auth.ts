@@ -154,60 +154,6 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function headerSignature(req: Request, provider: string): string | null {
-  const names: Record<string, string[]> = {
-    selcom: ['x-selcom-signature', 'x-signature', 'x-webhook-signature'],
-    flutterwave: ['verif-hash', 'x-flutterwave-signature'],
-  };
-  for (const name of names[provider] ?? ['x-signature']) {
-    const value = req.headers.get(name);
-    if (value) return value.trim();
-  }
-  return null;
-}
-
-async function hmacSha256Hex(rawBody: string, secret: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
-  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(rawBody));
-  return Array.from(new Uint8Array(signature))
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-export async function verifyWebhookSignature(
-  req: Request,
-  provider: string,
-  secret: string,
-  rawBody: string,
-): Promise<boolean> {
-  const provided = headerSignature(req, provider);
-  if (!provided) return false;
-
-  if (provider === 'flutterwave' && req.headers.get('verif-hash')) {
-    return timingSafeEqual(provided, secret);
-  }
-
-  const expected = await hmacSha256Hex(rawBody, secret);
-  return timingSafeEqual(provided.toLowerCase(), expected.toLowerCase());
-}
-
-export async function requireWebhookSignature(
-  req: Request,
-  provider: string,
-  secret: string,
-  rawBody: string,
-): Promise<void> {
-  if (!(await verifyWebhookSignature(req, provider, secret, rawBody))) {
-    throw new UnauthorizedError('Invalid webhook signature');
-  }
-}
-
 export function getClientIp(req: Request): string {
   const forwarded = req.headers.get('x-forwarded-for');
   if (forwarded) return forwarded.split(',')[0].trim();

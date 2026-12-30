@@ -35,7 +35,6 @@ export async function GET(request: Request) {
     driver_name: string | null;
     gross: number;
     commission: number;
-    withholding: number;
     net: number;
     currency_code: string;
     payout_status: string;
@@ -48,7 +47,6 @@ export async function GET(request: Request) {
       'Driver',
       'Fare',
       'SafeShift commission',
-      'Withholding tax',
       'Earned',
       'Currency',
       'Payout',
@@ -62,7 +60,6 @@ export async function GET(request: Request) {
           l.driver_name ?? '',
           l.gross,
           l.commission,
-          l.withholding,
           l.net,
           l.currency_code,
           l.payout_status.replaceAll('_', ' '),

@@ -1,15 +1,13 @@
 # payment-refund
 
-Issues a full or partial refund through the original payment provider.
+Records a full or partial refund. **It sends no money:** Snippe has no refund API.
 
 - **Auth:** `process_refunds` permission.
-- **Method:** `POST`.
-- **Headers:** `X-Idempotency-Key` is required.
+- **Method:** `POST`. `X-Idempotency-Key` is required.
 - **Body:** `{ payment_id, amount, reason, refund_type? }`.
-- **Response:** `201` with `{ refund_id, refund_payment_id, status, provider_reference }`.
+- **Response:** `201` with `{ refund_id, refund_payment_id, status: "processing" }`.
 
-The handler verifies that the original charge succeeded and that the provider supports refunds, then
-calls the Phase 5 `payment_refund` RPC with the user's JWT so permission and wallet semantics remain
-database-enforced. The provider call happens after the refund row exists. Provider failure marks the
-refund record failed and returns `502 provider_error`; the Phase 5 refund payment and ledger rows
-are not silently deleted.
+`payment_refund` checks the amount left to refund and takes the driver's share and the commission back
+in proportion. A duplicate charge takes nothing back. Staff then send the money and, on the payment's
+page in the console, mark the refund as paid with the transfer reference, or cancel it, which returns
+what was taken back.

@@ -48,7 +48,7 @@ export default async function PaymentDetailPage({
     supabase
       .from('payments')
       .select(
-        'id, job_id, customer_id, amount, currency_code, provider_status, payment_type, provider_reference, failure_reason, initiated_at, completed_at, payment_providers(code, supports_refunds, supports_partial_refunds)',
+        'id, job_id, customer_id, amount, currency_code, provider_status, payment_type, provider_reference, failure_reason, initiated_at, completed_at, payment_providers(code)',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -66,16 +66,11 @@ export default async function PaymentDetailPage({
 
   const provider = payment.payment_providers as unknown as {
     code?: string;
-    supports_refunds?: boolean;
-    supports_partial_refunds?: boolean;
   } | null;
   const refunds = (refundRows ?? []) as Refund[];
   const refundable = refundableAmount(payment.amount, refunds);
   const canRefund =
-    payment.payment_type === 'charge' &&
-    payment.provider_status === 'succeeded' &&
-    provider?.supports_refunds &&
-    refundable > 0;
+    payment.payment_type === 'charge' && payment.provider_status === 'succeeded' && refundable > 0;
   const currency = payment.currency_code;
   const people = await loadProfileSummaries(supabase, [payment.customer_id]);
   const person = people.get(payment.customer_id);
@@ -264,9 +259,6 @@ export default async function PaymentDetailPage({
                   <option value="full">Full (everything remaining)</option>
                 </select>
               </label>
-              {!provider?.supports_partial_refunds ? (
-                <p className="small muted">This provider only refunds the full remaining amount.</p>
-              ) : null}
               <label className="field">
                 Reason
                 <textarea
@@ -281,7 +273,8 @@ export default async function PaymentDetailPage({
               </label>
               <p className="small muted">
                 The driver&apos;s share and the platform commission are clawed back in proportion.
-                If the provider rejects the refund, both are returned automatically.
+                This records the refund; it does not send money. Send it to the customer yourself,
+                then mark it as paid with the transfer reference.
               </p>
               <p className="small">
                 Refunding <strong>{customerName}</strong> in <strong>{currency}</strong>.
@@ -294,9 +287,7 @@ export default async function PaymentDetailPage({
                 ? 'This is a refund payment; open the original charge to refund more.'
                 : payment.provider_status !== 'succeeded'
                   ? 'Only succeeded charges can be refunded.'
-                  : !provider?.supports_refunds
-                    ? 'This provider does not support refunds.'
-                    : 'Nothing left to refund.'}
+                  : 'Nothing left to refund.'}
             </p>
           )}
         </div>

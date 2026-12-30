@@ -1,10 +1,8 @@
 # SafeShift Web
 
-Next.js App Router project for three surfaces:
-
-- customer web
-- business portal
-- admin console
+A placeholder: one page that shows the shared job statuses. It reads no data yet.
+The customer web app and business portal are not built. The admin console is a
+separate app, `apps/admin-console`.
 
 ## Workspace
 

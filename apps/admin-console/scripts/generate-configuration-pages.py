@@ -39,7 +39,6 @@ PAGES = [
     ("notification-templates", "notificationTemplates", "NotificationTemplate", "NotificationTemplatesPage", "manage_notifications", "Communication", "NotificationTemplates"),
     ("localization-strings", "localizationStrings", "LocalizationString", "LocalizationStringsPage", "manage_localization", "Communication", "LocalizationStrings"),
     ("feature-flags", "featureFlags", "FeatureFlag", "FeatureFlagsPage", "manage_features", "Platform", "FeatureFlags"),
-    ("cancellation-policies", "cancellationPolicies", "CancellationPolicy", "CancellationPoliciesPage", "manage_cancellation_policies", "Platform", "CancellationPolicies"),
     ("dispatch-rules", "dispatchRules", "DispatchRule", "DispatchRulesPage", "manage_dispatch", "Platform", "DispatchRules"),
     ("rating-categories", "ratingCategories", "RatingCategory", "RatingCategoriesPage", "manage_ratings", "Platform", "RatingCategories"),
     ("admin-roles", "adminRoles", "AdminRole", "AdminRolesPage", "manage_admins", "Administration", "AdminRoles"),

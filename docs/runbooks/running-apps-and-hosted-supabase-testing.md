@@ -26,7 +26,7 @@ This runbook explains how to:
 - Use `supabase/seed-staging.sql` for a hosted test project. It contains
   configuration data only.
 - Use sandbox payment credentials only. Do not move real money.
-- Never run `supabase db reset --linked` against a hosted project. It drops and
+- Never run `supabase db reset --remote` against a hosted project. It drops and
   recreates the remote database.
 - Keep real phone numbers, API keys, and passwords out of git. `.env.local`,
   `android/local.properties`, and `ios/Flutter/Secrets.xcconfig` are ignored by
@@ -118,8 +118,8 @@ corepack pnpm db:reset
 corepack pnpm db:verify
 ```
 
-`db:reset` applies all 127 migrations and the local demo seeds, including the
-local SMS sandbox. `db:verify` runs the Phase 1–9 schema gates.
+`db:reset` applies every migration and the local demo seeds, including the
+local SMS sandbox. `db:verify` runs every SQL gate.
 
 Local endpoints:
 
@@ -178,7 +178,6 @@ Customer:
 ```bash
 cd apps/customer-mobile
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
 flutter run --dart-define=ENV=dev
 ```
 
@@ -187,7 +186,6 @@ Driver:
 ```bash
 cd apps/driver-mobile
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
 flutter run --dart-define=ENV=dev
 ```
 
@@ -293,15 +291,16 @@ key, or if `ENV=dev` points at a hosted project.
 ```bash
 npx --yes supabase login
 npx --yes supabase link --project-ref "$TEST_PROJECT_REF"
-npx --yes supabase db push
+npx --yes supabase db push --remote
 ```
 
-`db push` applies the 127 migrations from `supabase/migrations/`. It does **not**
+`db push` applies every migration in `supabase/migrations/`. Without
+`--remote` the CLI would push to the **local** database. It does **not**
 apply the local seed files.
 
 If the CLI reports a migration-history mismatch on a brand-new project, confirm
 you linked the correct empty project. Do not edit applied migrations. For a new
-project, `supabase db push --include-all` is sometimes needed; use it only after
+project, `supabase db push --include-all --remote` is sometimes needed; use it only after
 confirming the target project is empty.
 
 ### 6.3 Apply the configuration-only seed
@@ -337,7 +336,7 @@ psql "$TEST_DATABASE_URL" -Atc \
   "select version, name from supabase_migrations.schema_migrations order by version desc limit 5;"
 ```
 
-Expected latest version: `0127`.
+It must match the newest file in `supabase/migrations/`.
 
 Check the configuration seed:
 
@@ -361,7 +360,7 @@ pricing_plans|6
 notification_templates|18
 ```
 
-Check Storage buckets (created by migrations, not by the seed):
+Check Storage buckets (created by migrations and the seed):
 
 ```bash
 psql "$TEST_DATABASE_URL" -Atc \
@@ -371,10 +370,12 @@ psql "$TEST_DATABASE_URL" -Atc \
 Expected buckets:
 
 ```text
+catalog-icons       (public)
 chat-attachments
 data-exports
 driver-documents
 job-evidence
+profile-photos
 vehicle-documents
 ```
 
@@ -427,11 +428,16 @@ In the Supabase dashboard:
    - Do **not** enable the local `public.send_sms_hook` on a hosted project. That
      function is installed by `seed-local-sms.sql`, which must not run hosted.
 
-5. **Authentication → Rate Limits**
+5. **Authentication → Hooks → Before User Created**
+   - Enable it with `public.before_user_created_hook`. Email must stay on for
+     staff, and this hook refuses public email sign-ups. Without it anyone can
+     create an email account.
+
+6. **Authentication → Rate Limits**
    - Keep SMS limits low while testing. Raise them only when you have a real SMS
      provider and a test budget.
 
-6. **Authentication → Sign In / Providers**
+7. **Authentication → Sign In / Providers**
    - Leave anonymous sign-ins disabled.
 
 ### 6.6 Create hosted test users
@@ -617,38 +623,34 @@ SQL
 Deploy all functions:
 
 ```bash
-npx --yes supabase functions deploy --project-ref "$TEST_PROJECT_REF"
+npx --yes supabase functions deploy --remote="$TEST_PROJECT_REF"
 ```
 
 Set the shared gates and the Google Maps server key:
 
 ```bash
-npx --yes supabase secrets set --project-ref "$TEST_PROJECT_REF" \
+npx --yes supabase secrets set --remote="$TEST_PROJECT_REF" \
   CRON_SECRET="$(openssl rand -hex 32)" \
   INTERNAL_FUNCTION_SECRET="$(openssl rand -hex 32)" \
-  GOOGLE_MAPS_API_KEY="<google-maps-server-key>"
+  GOOGLE_MAPS_SERVER_API_KEY="<google-maps-server-key>"
 ```
 
 Add provider secrets only for the integrations you are testing:
 
 ```bash
 # SMS / email / push / payments — optional for a first UI test
-npx --yes supabase secrets set --project-ref "$TEST_PROJECT_REF" \
+npx --yes supabase secrets set --remote="$TEST_PROJECT_REF" \
   MESEJI_API_KEY="<meseji-api-key>" \
   MESEJI_SENDER_ID="<approved-sender-id>" \
   BREVO_API_KEY="<brevo-api-key>" \
   BREVO_SENDER="SafeShift <noreply@your-domain>" \
   FCM_SERVICE_ACCOUNT_JSON='<one-line-service-account-json>' \
-  SELCOM_API_KEY="<sandbox>" \
-  SELCOM_API_SECRET="<sandbox>" \
-  SELCOM_VENDOR_ID="<sandbox>" \
-  SELCOM_WEBHOOK_SECRET="<sandbox>" \
-  FLUTTERWAVE_SECRET_KEY="<sandbox>" \
-  FLUTTERWAVE_WEBHOOK_SECRET="<sandbox>"
+  SNIPPE_API_KEY="<key>" \
+  SNIPPE_WEBHOOK_SECRET="<secret>"
 ```
 
 Core auth, profiles, jobs, quotes, storage, and realtime do not require those
-provider secrets. Maps functions require `GOOGLE_MAPS_API_KEY`; payment flows
+provider secrets. Maps functions require `GOOGLE_MAPS_SERVER_API_KEY`; payment flows
 require sandbox payment credentials.
 
 Check the deployed function health:
@@ -710,7 +712,6 @@ The file is ignored by git and is compile-time configuration, not runtime env.
 ```bash
 cd apps/customer-mobile
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
 
 flutter run \
   --dart-define=ENV=staging \
@@ -723,7 +724,6 @@ flutter run \
 ```bash
 cd apps/driver-mobile
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
 
 flutter run \
   --dart-define=ENV=staging \
@@ -805,45 +805,32 @@ secret for the `push-send` Edge Function.
 
 ## 8. Google Maps API key placement
 
-### 8.1 Current state
+### 8.1 Two keys
 
-The server-side Maps integration is already implemented:
+| Variable                     | Used by                              | Restrict to                           |
+| ---------------------------- | ------------------------------------ | ------------------------------------- |
+| `GOOGLE_MAPS_SERVER_API_KEY` | `maps-*` and `quote-calculate`       | Geocoding API, Routes API             |
+| `GOOGLE_MAPS_API_KEY`        | the maps and search inside both apps | the app IDs and SHA-1s, the Maps SDKs |
 
-- `supabase/functions/maps-geocode` — forward/reverse geocoding.
-- `supabase/functions/maps-distance` — Routes API `computeRouteMatrix`.
-- `supabase/functions/quote-calculate` — can use distance when the caller does
-  not supply it.
-- `supabase/functions/_shared/provider_factory.ts` reads
-  `GOOGLE_MAPS_API_KEY` first, then `GOOGLE_MAPS_SERVER_API_KEY`.
+The functions use `GOOGLE_MAPS_API_KEY` only when the server key is missing. Both
+apps already draw real Google maps.
 
-The mobile map UI is still a placeholder:
-
-- Customer: `apps/customer-mobile/lib/features/ride/presentation/widgets/shiny_map_view.dart`
-  and `apps/customer-mobile/lib/features/tracking/presentation/widgets/map_view.dart`.
-- Driver: `apps/driver-mobile/lib/features/home/presentation/widgets/map_placeholder.dart`.
-
-`google_maps_flutter` is already in both `pubspec.yaml` files, but the key is not
-read by the Flutter code yet. The `.env.*.example` files list
-`GOOGLE_MAPS_API_KEY` as a placeholder for the future wiring. **Adding the key
-alone will not make the placeholder map render Google Maps.** The map widgets
-must be replaced with `GoogleMap` widgets and the native SDK keys must be set.
-
-### 8.2 Server key — can be placed now
+### 8.2 Server key
 
 Local:
 
 ```bash
 cp supabase/functions/.env.local.example supabase/functions/.env.local
 # set:
-# GOOGLE_MAPS_API_KEY=<server-key>
+# GOOGLE_MAPS_SERVER_API_KEY=<server-key>
 npx --yes supabase functions serve --env-file supabase/functions/.env.local
 ```
 
 Hosted test project:
 
 ```bash
-npx --yes supabase secrets set --project-ref "$TEST_PROJECT_REF" \
-  GOOGLE_MAPS_API_KEY="<server-key>"
+npx --yes supabase secrets set --remote="$TEST_PROJECT_REF" \
+  GOOGLE_MAPS_SERVER_API_KEY="<server-key>"
 ```
 
 Optional Vault path: the Edge Functions also read Vault through
@@ -866,80 +853,18 @@ instead, so enable **Routes API**, not Distance Matrix.
 
 Do not put the server key in a mobile app.
 
-### 8.3 Mobile key — exact placement when the key arrives
+### 8.3 Mobile key
 
-Use a separate **mobile key** for Android/iOS, restricted by app identity. When
-you provide the key, the wiring will be:
-
-1. **Flutter config**
-
-   Add a field to both
-   `apps/customer-mobile/lib/core/config/env_config.dart` and
-   `apps/driver-mobile/lib/core/config/env_config.dart`:
-
-   ```dart
-   static const String googleMapsApiKey =
-       String.fromEnvironment('GOOGLE_MAPS_API_KEY');
-   ```
-
-   Pass it at run/build time:
-
-   ```bash
-   --dart-define=GOOGLE_MAPS_API_KEY=<mobile-key>
-   ```
-
-2. **Android**
-
-   - Customer package: `com.safeshift.safeshift_customer`
-   - Driver package: `com.safeshift.safeshift_driver`
-
-   Add the manifest entry inside `<application>` in
-   `apps/<app>/android/app/src/main/AndroidManifest.xml`:
-
-   ```xml
-   <meta-data
-       android:name="com.google.android.geo.API_KEY"
-       android:value="${GOOGLE_MAPS_API_KEY}" />
-   ```
-
-   Keep the real key in `android/local.properties` (already gitignored) or inject
-   it in CI, and expose it as a Gradle manifest placeholder. Do not commit the
-   key.
-
-3. **iOS**
-
-   - Customer bundle: `com.safeshift.safeshiftCustomer`
-   - Driver bundle: `com.safeshift.safeshiftDriver`
-
-   Add `import GoogleMaps` and the key call in
-   `apps/<app>/ios/Runner/AppDelegate.swift` before plugin registration:
-
-   ```swift
-   import GoogleMaps
-
-   GMSServices.provideAPIKey("YOUR_MOBILE_MAPS_KEY")
-   ```
-
-   For a non-hardcoded setup, store the key in
-   `ios/Flutter/Secrets.xcconfig`, expose it through `Info.plist`, and read it
-   from `Bundle.main` in `AppDelegate.swift`. Do not commit the xcconfig file.
-
-4. **Replace the placeholders**
-
-   - Customer ride map: replace `ShinyMapView` with a `GoogleMap` and markers.
-   - Customer tracking map: replace the “Map view — coming soon” widget.
-   - Driver home map: replace `MapPlaceholder`.
-   - Start the camera around Dar es Salaam:
-     `-6.7924, 39.2083`.
-   - Add pickup/destination markers, driver marker, route polyline, and
-     permission handling.
-
-5. **Restrict the mobile key**
-
-   - Android: restrict by package name and release/debug SHA-1.
-   - iOS: restrict by bundle ID.
-   - Enable Maps SDK for Android and Maps SDK for iOS.
-   - Use a different key from the server key.
+1. Set `GOOGLE_MAPS_API_KEY` in the client-safe section of
+   `supabase/functions/.env.local`.
+2. Run `pnpm creds:sync`. It writes the key to the dart-defines, both
+   `AndroidManifest.xml` files and both `AppDelegate.swift` files. The last four
+   are committed, so the key is public: the restrictions are its only protection.
+3. In Google Cloud restrict it to `com.safeshift.safeshift_customer` and
+   `com.safeshift.safeshift_driver` with every signing SHA-1, the iOS bundle IDs
+   `com.safeshift.safeshiftCustomer` and `com.safeshift.safeshiftDriver`, and Maps
+   SDK for Android and iOS. A key can hold only one kind of app restriction, so
+   use one key per platform if you ship both; the sync writes a single key.
 
 ### 8.4 Web/admin maps (only if added later)
 
@@ -1000,22 +925,6 @@ Expected response shape (distance and duration values are illustrative):
 If you see `REQUEST_DENIED`, check billing, enabled APIs, key restrictions, and
 whether you used the server key rather than the mobile key.
 
-### 8.6 When you provide the Google Maps key
-
-The wiring and test sequence will be:
-
-1. Put the server key in Supabase secrets (or Vault) and test `maps-geocode` and
-   `maps-distance` first.
-2. Put the mobile key in the Android/iOS native configuration and add the
-   `GOOGLE_MAPS_API_KEY` dart-define.
-3. Replace the customer `ShinyMapView` and driver `MapPlaceholder` widgets with
-   `GoogleMap`, markers, and route polylines.
-4. Test the Dar es Salaam camera, pickup/destination pins, driver marker,
-   permissions, and a route between Kariakoo and Mlimani City.
-5. Run `flutter analyze`, `flutter test`, and the app smoke tests again.
-
-The server key and mobile key must be different and restricted separately.
-
 ---
 
 ## 9. Hosted test plan
@@ -1024,9 +933,9 @@ Run these in order. Stop and fix the first failure before continuing.
 
 ### 9.1 Backend smoke checks
 
-- [ ] Latest migration is `0127`.
+- [ ] Latest migration matches the newest file in `supabase/migrations/`.
 - [ ] Config seed counts match §6.4.
-- [ ] Storage buckets exist and are private.
+- [ ] Storage buckets exist, and all but `catalog-icons` are private.
 - [ ] `health` function returns HTTP `200` with `status: "ok"` after the Vault
       health secret is created.
 - [ ] Realtime publication includes the expected tables.
@@ -1104,7 +1013,7 @@ Use two customer accounts and two driver accounts.
 - [ ] Refund and payout actions remain permission-gated.
 - [ ] Notification templates render and log without leaking PII.
 - [ ] Maps geocode/distance work with the server key.
-- [ ] Mobile maps render after the client key and widgets are wired.
+- [ ] Mobile maps render with the client key.
 
 ---
 
@@ -1210,12 +1119,8 @@ When testing is finished:
 
 - Hosted staging and real-device checks still need real SMS/FCM/Maps/payment
   credentials and physical devices.
-- The mobile map widgets are placeholders until the Google Maps client key is
-  wired.
 - Push, universal links, camera/gallery, and background location need real
   device verification.
-- Deno is not installed in the current environment, so Edge Functions have been
-  source/config-checked locally but not executed here.
 - The hosted test project must never be promoted to production. Production
   migrations, secrets, and provider accounts are a separate controlled process.
 
@@ -1233,13 +1138,13 @@ corepack pnpm db:watch-otp
 # Hosted test project
 npx --yes supabase login
 npx --yes supabase link --project-ref "$TEST_PROJECT_REF"
-npx --yes supabase db push
+npx --yes supabase db push --remote
 psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed-staging.sql
-npx --yes supabase functions deploy --project-ref "$TEST_PROJECT_REF"
-npx --yes supabase secrets set --project-ref "$TEST_PROJECT_REF" \
+npx --yes supabase functions deploy --remote="$TEST_PROJECT_REF"
+npx --yes supabase secrets set --remote="$TEST_PROJECT_REF" \
   CRON_SECRET="$(openssl rand -hex 32)" \
   INTERNAL_FUNCTION_SECRET="$(openssl rand -hex 32)" \
-  GOOGLE_MAPS_API_KEY="<server-key>"
+  GOOGLE_MAPS_SERVER_API_KEY="<server-key>"
 
 # Customer app against hosted test project
 cd apps/customer-mobile

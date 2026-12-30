@@ -1,7 +1,7 @@
 import { type AuthDeps, defaultAuthDeps, requireAdmin } from '../_shared/auth.ts';
-import { serviceClient, type SupabaseClient, userClient } from '../_shared/db.ts';
+import { serviceClient, type SupabaseClient } from '../_shared/db.ts';
 import { recordDeadLetter } from '../_shared/dead_letter.ts';
-import { NotFoundError, ValidationError } from '../_shared/errors.ts';
+import { ConflictError, NotFoundError, ValidationError } from '../_shared/errors.ts';
 import {
   checkIdempotencyKey,
   getIdempotencyKey,
@@ -11,9 +11,11 @@ import {
   SupabaseIdempotencyStore,
 } from '../_shared/idempotency.ts';
 import {
+  gatewayErrorReason,
   isDefiniteRejection,
-  orderReference,
   paymentGateway,
+  type PayoutInput,
+  type PayoutResult,
   requirePayouts,
 } from '../_shared/payment_gateways.ts';
 import { success } from '../_shared/response.ts';
@@ -23,15 +25,8 @@ import type { RequestContext } from '../_shared/types/index.ts';
 export interface PayoutExecuteDeps {
   auth?: AuthDeps;
   service?: SupabaseClient;
-  userClient?: (jwt: string) => SupabaseClient;
   idempotency?: IdempotencyStore;
-  transfer?: (
-    providerCode: string,
-    amount: number,
-    currency: string,
-    phone: string,
-    reference: string,
-  ) => Promise<{ provider_reference: string; status: 'pending' | 'succeeded' | 'failed' }>;
+  transfer?: (providerCode: string, input: PayoutInput) => Promise<PayoutResult>;
 }
 
 export async function handle(
@@ -39,7 +34,7 @@ export async function handle(
   ctx: RequestContext,
   deps: PayoutExecuteDeps = {},
 ): Promise<Response> {
-  const auth = await requireAdmin(req, 'process_payouts', deps.auth ?? defaultAuthDeps());
+  await requireAdmin(req, 'process_payouts', deps.auth ?? defaultAuthDeps());
   const body = await parseJsonBody(req, payoutSchema);
   const idempotencyKey = getIdempotencyKey(req);
   if (!idempotencyKey) throw new ValidationError('X-Idempotency-Key header is required');
@@ -59,10 +54,11 @@ export async function handle(
     .maybeSingle();
   if (payoutError) throw payoutError;
   if (!payout) throw new NotFoundError('Payout not found');
-  if (payout.status === 'completed') {
+  // Finished, or already on its way: report it, never send it again.
+  if (payout.status === 'completed' || payout.status === 'processing') {
     return success({
       payout_id: payout.id,
-      status: 'completed',
+      status: payout.status,
       provider_reference: payout.provider_reference,
     });
   }
@@ -75,17 +71,8 @@ export async function handle(
     throw new ValidationError('Payout is on hold; release it before paying');
   }
 
-  let providerCode = body.provider_code ?? null;
-  if (!providerCode && payout.payment_provider_id) {
-    const { data: provider, error: providerError } = await service
-      .from('payment_providers')
-      .select('code')
-      .eq('id', payout.payment_provider_id)
-      .maybeSingle();
-    if (providerError) throw providerError;
-    providerCode = provider?.code ?? null;
-  }
-  if (!providerCode) throw new ValidationError('Payout has no payment provider');
+  // Snippe sends every payout, also one first created for a retired gateway.
+  const providerCode = 'snippe';
 
   // Where the money goes: the fleet's payout phone for a fleet payout (the
   // driver's earnings on that fleet's jobs), the driver's phone otherwise.
@@ -109,76 +96,79 @@ export async function handle(
     ? null
     : requirePayouts(await paymentGateway(providerCode, ctx.requestId));
 
-  let providerAccepted = false;
-  let declined = false;
-  try {
-    const result = deps.transfer
-      ? await deps.transfer(
-          providerCode,
-          Number(payout.net_amount),
-          payout.currency_code,
-          profile.phone,
-          `payout:${payout.id}`,
-        )
-      : await send!({
-          amount: Number(payout.net_amount),
-          currency: payout.currency_code,
-          phone: profile.phone,
-          // Alphanumeric, 20 characters, stable per payout so a retry is not
-          // a second transfer.
-          orderReference: orderReference('PO', payout.id),
-          recipientName: profile.name,
-          description: 'SafeShift driver payout',
-        });
+  const finish = async (status: 'succeeded' | 'failed', reference: string, reason?: string) => {
+    const { data, error } = await service.rpc('payout_finish', {
+      p_payout_id: payout.id,
+      p_status: status,
+      p_provider_reference: reference,
+      p_reason: reason ?? null,
+    });
+    if (error) throw error;
+    return String(data ?? (status === 'succeeded' ? 'completed' : 'failed'));
+  };
 
-    declined = result.status === 'failed';
-    providerAccepted = !declined;
-    const { error: processingError } = await service
+  // Only one request can take a pending payout, so it is never sent twice.
+  const { data: reference, error: claimError } = await service.rpc('payout_claim', {
+    p_payout_id: payout.id,
+    p_provider_code: providerCode,
+  });
+  if (claimError) throw claimError;
+  if (!reference) throw new ConflictError('This payout is already being sent');
+
+  let result;
+  try {
+    const input = {
+      amount: Number(payout.net_amount),
+      currency: payout.currency_code,
+      phone: profile.phone,
+      orderReference: String(reference),
+      recipientName: profile.name,
+      description: 'SafeShift driver payout',
+    };
+    result = deps.transfer ? await deps.transfer(providerCode, input) : await send!(input);
+  } catch (error) {
+    await recordDeadLetter('payout-execute', { payout_id: payout.id }, error, 4, service);
+    if (isDefiniteRejection(error)) {
+      await finish('failed', '', gatewayErrorReason(error));
+      throw error;
+    }
+    // The transfer may have gone through. It stays 'processing', which cannot
+    // be sent again, until the gateway or a member of staff settles it.
+    await service
       .from('payouts')
       .update({
-        status: result.status === 'failed' ? 'failed' : 'processing',
-        provider_reference: result.provider_reference,
-        failure_reason: result.status === 'failed' ? 'provider transfer failed' : null,
+        failure_reason: `No answer from ${providerCode}; waiting for its confirmation`,
       })
-      .eq('id', payout.id);
-    if (processingError) throw processingError;
-
-    if (result.status === 'failed') {
-      throw new ValidationError('Provider rejected the payout');
-    }
-
-    const client = deps.userClient ? deps.userClient(auth.token) : userClient(auth.token);
-    const { error: executeError } = await client.rpc('execute_payout', { p_payout_id: payout.id });
-    if (executeError) throw executeError;
-
-    const response = {
-      payout_id: payout.id,
-      status: 'completed',
-      provider_reference: result.provider_reference,
-    };
-    await storeIdempotencyKey(idempotencyKey, scope, response, await hashRequest(body), store);
-    return success(response);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message.slice(0, 900) : 'provider_payout_failed';
-    if (!providerAccepted) {
-      // After a timeout the transfer may have gone through. A retry sends the
-      // same reference, but not every gateway refuses a repeat: warn staff.
-      const refused = declined || isDefiniteRejection(error);
-      await service
-        .from('payouts')
-        .update({
-          status: 'failed',
-          failure_reason: refused
-            ? reason
-            : `Outcome unknown: check ${providerCode} before retrying. ${reason}`,
-        })
-        .eq('id', payout.id)
-        .then(
-          () => undefined,
-          () => undefined,
-        );
-    }
-    await recordDeadLetter('payout-execute', { payout_id: payout.id }, error, 4, service);
-    throw error;
+      .eq('id', payout.id)
+      .eq('status', 'processing');
+    return success({ payout_id: payout.id, status: 'processing', provider_reference: null });
   }
+
+  if (result.status === 'failed') {
+    await finish('failed', result.provider_reference, 'The payment provider declined the transfer');
+    throw new ValidationError('Provider rejected the payout');
+  }
+
+  let status = 'processing';
+  if (result.status === 'succeeded') {
+    status = await finish('succeeded', result.provider_reference);
+  } else {
+    // The webhook may have finished it already; then there is nothing to add.
+    const { error } = await service
+      .from('payouts')
+      .update({ provider_reference: result.provider_reference })
+      .eq('id', payout.id)
+      .eq('status', 'processing');
+    if (error) {
+      await recordDeadLetter('payout-execute', { payout_id: payout.id }, error, 1, service);
+    }
+  }
+
+  const response = {
+    payout_id: payout.id,
+    status,
+    provider_reference: result.provider_reference,
+  };
+  await storeIdempotencyKey(idempotencyKey, scope, response, await hashRequest(body), store);
+  return success(response);
 }

@@ -28,28 +28,11 @@ if [[ -z "$DENO_BIN" ]]; then
   fi
 fi
 
-FUNCTIONS=(
-  health
-  auth-validate
-  maps-distance
-  maps-geocode
-  maps-route
-  quote-calculate
-  sms-send
-  email-send
-  push-send
-  notification-dispatch
-  payment-selcom-initiate
-  payment-selcom-webhook
-  payment-flutterwave-initiate
-  payment-flutterwave-webhook
-  payment-refund
-  payout-execute
-  data-export
-  scheduled-daily-metrics
-  scheduled-demand-capture
-  scheduled-retention
-)
+# Every folder with an entrypoint is a function; a new one is checked too.
+FUNCTIONS=()
+for entry in "$FUNCTIONS_DIR"/*/index.ts; do
+  FUNCTIONS+=("$(basename "$(dirname "$entry")")")
+done
 
 pass=0
 fail=0
@@ -86,7 +69,8 @@ check "quote test" test -f "$FUNCTIONS_DIR/_tests/quote-calculate.test.ts"
 check "notification test" test -f "$FUNCTIONS_DIR/_tests/notification-dispatch.test.ts"
 check "maps cache test" test -f "$FUNCTIONS_DIR/_tests/maps-distance.test.ts"
 check "scheduled test" test -f "$FUNCTIONS_DIR/_tests/scheduled.test.ts"
-check "no committed .env.local" test ! -f "$FUNCTIONS_DIR/.env.local"
+check "no committed .env.local" \
+  bash -c "! git -C '$ROOT_DIR' ls-files --error-unmatch supabase/functions/.env.local >/dev/null 2>&1"
 check "no real secrets in example env" \
   bash -c "! grep -Eq '(sk_live|pk_live|AKIA[0-9A-Z]{16})' '$FUNCTIONS_DIR/.env.local.example'"
 
@@ -148,8 +132,8 @@ if [[ "${SAFESHIFT_LIVE_FUNCTIONS:-0}" == "1" ]]; then
 
   check_live "health" 200 GET "health"
   check_live "auth-validate without JWT" 401 GET "auth-validate"
-  check_live "Selcom webhook invalid signature" 401 POST "payment-selcom-webhook" \
-    '{"event_type":"payment.updated","event_id":"gate-invalid","data":{"order_id":"x","status":"success"}}'
+  check_live "Snippe webhook invalid signature" 401 POST "payment-webhook/snippe" \
+    '{"id":"gate-invalid","type":"payment.completed","data":{"reference":"x","status":"completed"}}'
   check_live "scheduled-daily-metrics without cron secret" 401 POST "scheduled-daily-metrics" '{}'
   check_live "scheduled-retention without cron secret" 401 POST "scheduled-retention" '{}'
 else

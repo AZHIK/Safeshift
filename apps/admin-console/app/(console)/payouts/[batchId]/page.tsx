@@ -33,7 +33,6 @@ type Payout = {
   fleet_id: string | null;
   gross_earnings: number;
   commission_deducted: number;
-  withholding_tax: number;
   net_amount: number;
   currency_code: string;
   status: string;
@@ -65,7 +64,7 @@ export default async function PayoutBatchPage({
     supabase
       .from('payouts')
       .select(
-        'id, driver_id, fleet_id, gross_earnings, commission_deducted, withholding_tax, net_amount, currency_code, status, provider_reference, failure_reason, hold_reason, completed_at',
+        'id, driver_id, fleet_id, gross_earnings, commission_deducted, net_amount, currency_code, status, provider_reference, failure_reason, hold_reason, completed_at',
       )
       .eq('batch_id', batchId)
       .order('net_amount', { ascending: false }),
@@ -153,7 +152,7 @@ export default async function PayoutBatchPage({
 
       <div className="card">
         <DataTable
-          columns={['Driver', 'Gross', 'Commission', 'Tax', 'Net', 'Status']}
+          columns={['Driver', 'Gross', 'Commission', 'Net', 'Status']}
           empty="This batch has no payouts."
           actions={payouts.map((p) => {
             const who = names.get(p.driver_id);
@@ -214,7 +213,6 @@ export default async function PayoutBatchPage({
               </div>,
               formatMoney(p.gross_earnings, p.currency_code),
               formatMoney(p.commission_deducted, p.currency_code),
-              formatMoney(p.withholding_tax, p.currency_code),
               <strong key="n">{formatMoney(p.net_amount, p.currency_code)}</strong>,
               <div key="s">
                 <span className={`badge badge-${tone(p.status)}`}>{titleize(p.status)}</span>

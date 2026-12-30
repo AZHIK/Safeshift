@@ -56,8 +56,8 @@ select 'manage_configuration is in the catalogue' as check_name,
   from public.admin_permissions_catalog
  where permission_key = 'manage_configuration';
 
-select 'the umbrella family has thirteen permissions' as check_name,
-       case when array_length(public.config_permission_keys(), 1) = 13 then 'PASS' else 'FAIL' end as status;
+select 'the umbrella family has twelve permissions' as check_name,
+       case when array_length(public.config_permission_keys(), 1) = 12 then 'PASS' else 'FAIL' end as status;
 
 select 'the umbrella family excludes manage_admins' as check_name,
        case when not (public.config_permission_keys() @> array['manage_admins'])

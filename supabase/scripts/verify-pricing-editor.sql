@@ -60,7 +60,7 @@ begin
     current_setting('test.country')::uuid, current_setting('test.city')::uuid,
     current_setting('test.vehicle')::uuid,
     'test-editor-' || substr(md5(random()::text), 1, 8), 'Editor test plan', null, null, 'TZS',
-    1000, 500, 50, 3000, 0.18
+    1000, 500, 50, 3000
   );
   perform set_config('test.plan', v_plan::text, true);
 
@@ -92,7 +92,7 @@ begin
     'base_rates', jsonb_build_object(
       'base_fare', 2000, 'per_km_rate', 600, 'per_min_rate', 40, 'minimum_charge', 5000,
       'loading_fee', 1500, 'unloading_fee', 1500, 'waiting_per_min_rate', 100,
-      'waiting_free_minutes', 10, 'multi_stop_fee', 2500, 'vat_rate', 0.18),
+      'waiting_free_minutes', 10, 'multi_stop_fee', 2500),
     'distance_tiers', jsonb_build_array(
       jsonb_build_object('min_km', 0, 'max_km', 10, 'per_km_rate', 700),
       jsonb_build_object('min_km', 10, 'max_km', null, 'per_km_rate', 500)),

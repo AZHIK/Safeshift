@@ -82,6 +82,36 @@ check_nonempty 'fleet owner password sign-in returns a JWT' "$FLEET_TOKEN"
 # ---------------------------------------------------------------------------
 # 1. Admin console identity and read models
 # ---------------------------------------------------------------------------
+# Admin permissions need the second sign-in step (aal2), as in the console:
+# enrol an authenticator app, answer one challenge, and remove it at the end.
+auth_api() {
+  curl -fsS -X "$2" "$BASE_URL/auth/v1/$3" -H "apikey: $ANON_KEY" \
+    -H "authorization: Bearer $1" -H 'content-type: application/json' ${4:+-d "$4"}
+}
+second_factor() {
+  local token="$1" factor challenge
+  factor="$(auth_api "$token" POST factors "{\"factor_type\":\"totp\",\"friendly_name\":\"gate-$STAMP\"}")"
+  FACTOR_ID="$(jq -r '.id' <<<"$factor")"
+  challenge="$(auth_api "$token" POST "factors/$FACTOR_ID/challenge" '{}' | jq -r '.id')"
+  local code
+  code="$(python3 - "$(jq -r '.totp.secret' <<<"$factor")" <<'PY'
+import base64, hashlib, hmac, struct, sys, time
+secret = sys.argv[1]
+key = base64.b32decode(secret + '=' * (-len(secret) % 8))
+digest = hmac.new(key, struct.pack('>Q', int(time.time()) // 30), hashlib.sha1).digest()
+at = digest[-1] & 15
+print('%06d' % ((struct.unpack('>I', digest[at:at + 4])[0] & 0x7fffffff) % 1000000))
+PY
+)"
+  STEPPED_UP_TOKEN="$(auth_api "$token" POST "factors/$FACTOR_ID/verify" \
+    "{\"challenge_id\":\"$challenge\",\"code\":\"$code\"}" | jq -r '.access_token')"
+}
+second_factor "$ADMIN_TOKEN"
+ADMIN_TOKEN="$STEPPED_UP_TOKEN"
+ADMIN_FACTOR_ID="$FACTOR_ID"
+trap 'auth_api "$ADMIN_TOKEN" DELETE "factors/$ADMIN_FACTOR_ID" >/dev/null 2>&1 || true' EXIT
+check_nonempty 'admin completes the second sign-in step' "$ADMIN_TOKEN"
+
 ADMIN_ROLE="$(api "$ADMIN_TOKEN" POST /rest/v1/rpc/admin_console_role '{}' | jq -r '.')"
 FLEET_ROLE="$(api "$FLEET_TOKEN" POST /rest/v1/rpc/admin_console_role '{}' | jq -r '.')"
 check_eq 'seeded admin resolves to super_admin' 'super_admin' "$ADMIN_ROLE"

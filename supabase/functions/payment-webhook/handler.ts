@@ -1,19 +1,19 @@
 /**
- * payment-webhook/<code> — one webhook endpoint for every gateway.
+ * payment-webhook/snippe — where Snippe reports what happened.
  *
- *   https://<project>.supabase.co/functions/v1/payment-webhook/clickpesa
  *   https://<project>.supabase.co/functions/v1/payment-webhook/snippe
- *   (also /selcom and /flutterwave; ?provider=<code> works too)
+ *   (?provider=snippe works too)
  *
  * Order of work:
- * 1. Verify the signature (or ClickPesa checksum) before touching the database.
+ * 1. Verify the signature before touching the database.
  * 2. Find what the event is about: a job payment, a wallet top-up, or (for
- *    payout events) a driver wallet withdrawal.
+ *    payout events) a wallet withdrawal or a staff payout.
  * 3. Record the raw event once (duplicate deliveries stop here).
  * 4. For a success, ask the gateway for the real status before money moves.
  * 5. Finish the payment (job_pay_complete) or top-up (wallet_topup_complete).
  *    A withdrawal finishes with wallet_withdrawal_complete; a failed transfer
- *    returns the held money to the wallet.
+ *    returns the held money to the wallet. A payout finishes with
+ *    payout_finish, which debits the wallet only on success.
  */
 import { serviceClient, type SupabaseClient } from '../_shared/db.ts';
 import { ProviderUnavailableError, UnauthorizedError, ValidationError } from '../_shared/errors.ts';
@@ -35,7 +35,7 @@ export interface PaymentWebhookDeps {
 }
 
 interface Target {
-  type: 'payment' | 'topup' | 'refund' | 'withdrawal';
+  type: 'payment' | 'topup' | 'withdrawal' | 'payout';
   id: string;
   providerId: string;
   amount: number;
@@ -76,30 +76,20 @@ async function findTarget(service: SupabaseClient, event: GatewayEvent): Promise
         };
       }
     }
-    // Otherwise a staff payout batch transfer: handled below without a target.
-    return null;
-  }
-
-  if (event.kind === 'refund') {
     for (const ref of refs) {
       const { data, error } = await service
-        .from('refunds')
-        .select('id, amount, payment_id')
-        .eq('provider_reference', ref)
+        .from('payouts')
+        .select('id, payment_provider_id, net_amount')
+        .or(`provider_reference.eq.${ref},order_reference.eq.${ref}`)
+        .limit(1)
         .maybeSingle();
       if (error) throw error;
       if (data) {
-        const { data: original, error: originalError } = await service
-          .from('payments')
-          .select('provider_id')
-          .eq('id', data.payment_id)
-          .maybeSingle();
-        if (originalError) throw originalError;
         return {
-          type: 'refund',
+          type: 'payout',
           id: data.id,
-          providerId: original?.provider_id ?? '',
-          amount: Number(data.amount),
+          providerId: data.payment_provider_id ?? '',
+          amount: Number(data.net_amount),
         };
       }
     }
@@ -200,45 +190,49 @@ export async function handle(
     eventId: event.eventId,
     providerReference: event.providerReference ?? event.orderReference,
     payload,
-    signatureHeader:
-      req.headers.get('x-webhook-signature') ??
-      req.headers.get('x-selcom-signature') ??
-      req.headers.get('verif-hash') ??
-      (typeof payload.checksum === 'string' ? 'checksum' : null),
+    signatureHeader: req.headers.get('x-webhook-signature'),
   });
   if (inserted.duplicate) return success({ duplicate: true });
 
   try {
-    if (event.kind === 'payout' && target?.type === 'withdrawal') {
+    if (event.kind === 'payout' && target) {
       if (event.status === 'pending') {
         await markEvent(service, inserted.id, 'ignored', 'non_terminal_event');
         return success({ ignored: true, reason: 'non_terminal_event' });
       }
-      const { data: finished, error } = await service.rpc('wallet_withdrawal_complete', {
-        p_withdrawal_id: target.id,
+      const delivered = event.status === 'succeeded';
+      const outcome = {
         p_provider_reference: event.providerReference ?? '',
-        p_status: event.status === 'succeeded' ? 'succeeded' : 'failed',
-        p_failure_reason: event.status === 'succeeded' ? null : event.failureReason,
-      });
+        p_status: delivered ? 'succeeded' : 'failed',
+      };
+      const reason = delivered ? null : event.failureReason;
+      const { data: finished, error } =
+        target.type === 'withdrawal'
+          ? await service.rpc('wallet_withdrawal_complete', {
+              p_withdrawal_id: target.id,
+              ...outcome,
+              p_failure_reason: reason,
+            })
+          : await service.rpc('payout_finish', {
+              p_payout_id: target.id,
+              ...outcome,
+              p_reason: reason,
+            });
       if (error) throw error;
-      await markEvent(service, inserted.id, 'processed');
-      return success({ withdrawal_id: target.id, status: String(finished ?? event.status) });
-    }
-
-    if (event.kind === 'payout') {
-      // Payouts are marked completed when the gateway accepts them. A later
-      // failure means the money came back to our balance: staff must review.
-      if (event.status === 'failed' || event.status === 'cancelled') {
+      const status = String(finished ?? event.status);
+      if (!delivered && (status === 'succeeded' || status === 'completed')) {
+        // Sent back after it was confirmed: the driver has not been paid and
+        // the wallet was debited. A person has to correct it.
         await markEvent(
           service,
           inserted.id,
           'error',
-          `payout failed at ${code}: ${event.failureReason ?? 'unknown'}; review the payout`,
+          `${target.type} ${target.id} was returned by ${code} after it was completed: ${reason ?? 'no reason given'}`,
         );
         return success({ recorded: true, review: true });
       }
       await markEvent(service, inserted.id, 'processed');
-      return success({ recorded: true });
+      return success({ [`${target.type}_id`]: target.id, status });
     }
 
     if (!target) {
@@ -249,23 +243,6 @@ export async function handle(
     if (event.status === 'pending') {
       await markEvent(service, inserted.id, 'ignored', 'non_terminal_event');
       return success({ ignored: true, reason: 'non_terminal_event' });
-    }
-
-    if (target.type === 'refund') {
-      const rpc =
-        event.status === 'succeeded'
-          ? service.rpc('complete_refund', {
-              p_refund_id: target.id,
-              p_provider_reference: event.providerReference,
-            })
-          : service.rpc('reverse_failed_refund', {
-              p_refund_id: target.id,
-              p_reason: event.failureReason,
-            });
-      const { error } = await rpc;
-      if (error) throw error;
-      await markEvent(service, inserted.id, 'processed');
-      return success({ refund_id: target.id, status: event.status });
     }
 
     let status = event.status;

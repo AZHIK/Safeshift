@@ -79,7 +79,7 @@ export const countriesResource: ConfigResource = {
   countryScoped: false,
   softDelete: true,
   selectSpec:
-    'id, iso_code, name, default_currency_id, default_timezone, default_language_id, regulatory_framework, tax_registration_required, phone_code, is_active, launched_at, created_at, updated_at, currency:currencies(code, name, symbol), language:languages(code, name)',
+    'id, iso_code, name, default_currency_id, default_timezone, default_language_id, regulatory_framework, phone_code, is_active, launched_at, created_at, updated_at, currency:currencies(code, name, symbol), language:languages(code, name)',
   uniqueColumns: [{ columns: ['iso_code'], label: 'ISO code' }],
   columns: [
     { key: 'name', label: 'Country', sortable: true },
@@ -89,7 +89,6 @@ export const countriesResource: ConfigResource = {
     { key: 'phone_code', label: 'Phone code' },
     { key: 'default_timezone', label: 'Time zone' },
     { key: 'regulatory_framework', label: 'Regulator' },
-    { key: 'tax_registration_required', label: 'Tax ID', kind: 'boolean' },
     { key: 'launched_at', label: 'Launched', kind: 'date' },
     { key: 'is_active', label: 'Status', kind: 'boolean', sortable: true },
   ],
@@ -100,7 +99,6 @@ export const countriesResource: ConfigResource = {
     { key: 'vehicles', label: 'active vehicles', blocking: true },
     { key: 'drivers', label: 'drivers', blocking: true },
     { key: 'pricing_plans', label: 'active pricing plans', blocking: true },
-    { key: 'tax_rates', label: 'active tax rates', blocking: true },
     { key: 'payment_providers', label: 'active payment providers', blocking: true },
     { key: 'business_accounts', label: 'active business accounts', blocking: true },
     { key: 'fleets', label: 'active fleets', blocking: true },
@@ -169,13 +167,6 @@ export const countriesResource: ConfigResource = {
       type: 'text',
       placeholder: 'NTSA',
       help: 'The transport regulator for this country. Stored as data, never hard-coded.',
-    },
-    {
-      name: 'tax_registration_required',
-      label: 'Tax registration required',
-      type: 'checkbox',
-      defaultValue: false,
-      help: 'When set, a business in this country must give a tax registration number.',
     },
     { name: 'launched_at', label: 'Launched on', type: 'date' },
     { name: 'is_active', label: 'Active', type: 'checkbox', defaultValue: true },

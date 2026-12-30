@@ -4,7 +4,7 @@
 --   psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/scripts/verify-fleet-owner-operations.sql
 --
 -- Needs: an active city, an active vehicle type, a driver document type and
--- a vehicle document type, and one completed job without commission.
+-- a vehicle document type, and one completed or active job without commission.
 
 begin;
 
@@ -24,8 +24,18 @@ begin
    where j.status = 'completed' and j.driver_id is not null and j.completed_at is not null
      and not exists (select 1 from public.commission_ledger cl where cl.job_id = j.id)
    order by j.completed_at desc limit 1;
+  -- A freshly seeded database has none, so finish the job that is under way.
   if v_job.id is null then
-    raise exception 'FIXTURE: need a completed job without commission';
+    update public.jobs j
+       set status = 'completed', completed_at = now(), payment_method = 'mpesa'
+     where j.id = (select c.id from public.jobs c
+                    where c.driver_id is not null and c.status between 'accepted' and 'delivered'
+                      and not exists (select 1 from public.commission_ledger cl where cl.job_id = c.id)
+                    limit 1)
+    returning j.* into v_job;
+  end if;
+  if v_job.id is null then
+    raise exception 'FIXTURE: need a completed or active job without commission';
   end if;
   select c.* into v_city from public.cities c where c.id = v_job.city_id;
 
@@ -83,6 +93,9 @@ begin
     raise exception 'CHECK 1: the fleet job was not recorded for the fleet at its 12.5%% rate';
   end if;
 
+  -- A batch pays at most what the driver's wallet holds.
+  perform public.wallet_credit(v_job.driver_id, 1000000, 'TZS', 'adjustment');
+
   v_batch := public.create_payout_batch(
     current_setting('t.country')::uuid,
     date_trunc('day', v_job.completed_at) - interval '1 day',
@@ -130,7 +143,7 @@ begin
     raise exception 'CHECK 2: the fleet''s driver is listed';
   end if;
 
-  v_vehicle := public.fleet_add_vehicle(v_fleet, current_setting('t.vtype')::uuid, current_setting('t.vehicle_reg'), 3000);
+  v_vehicle := public.fleet_add_vehicle(v_fleet, current_setting('t.vtype')::uuid, current_setting('t.vehicle_reg'), 3000, null, null, 2020::smallint, 'White');
   -- Checked through the owner's own functions: an owner cannot read the
   -- tables directly (row-level security), which is the point.
   if not exists (select 1 from public.fleet_vehicle_list(v_fleet) where vehicle_id = v_vehicle
@@ -139,7 +152,7 @@ begin
   end if;
 
   v_failed := false;
-  begin perform public.fleet_add_vehicle(v_fleet, current_setting('t.vtype')::uuid, lower(current_setting('t.vehicle_reg')), 3000);
+  begin perform public.fleet_add_vehicle(v_fleet, current_setting('t.vtype')::uuid, lower(current_setting('t.vehicle_reg')), 3000, null, null, 2020::smallint, 'White');
   exception when unique_violation then v_failed := true; end;
   if not v_failed then raise exception 'CHECK 2: a registration number already on SafeShift is refused'; end if;
 
@@ -243,7 +256,7 @@ begin
   if not v_failed then raise exception 'CHECK 3: another owner must not see this fleet'; end if;
 
   v_failed := false;
-  begin perform public.fleet_add_vehicle(v_fleet, current_setting('t.vtype')::uuid, 'T 999 XXX', 1000);
+  begin perform public.fleet_add_vehicle(v_fleet, current_setting('t.vtype')::uuid, 'T 999 XXX', 1000, null, null, 2020::smallint, 'White');
   exception when insufficient_privilege then v_failed := true; end;
   if not v_failed then raise exception 'CHECK 3: another owner must not add vehicles to this fleet'; end if;
 

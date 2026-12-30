@@ -18,17 +18,13 @@ type Provider = {
   name: string;
   is_active: boolean;
   is_default: boolean;
-  supports_refunds: boolean;
   supports_payouts: boolean;
   countries: { name?: string } | null;
 };
 
 /** Credentials each gateway reads from Supabase secrets / Vault. */
 const SECRETS: Record<string, string> = {
-  clickpesa: 'CLICKPESA_CLIENT_ID, CLICKPESA_API_KEY, CLICKPESA_CHECKSUM_KEY',
   snippe: 'SNIPPE_API_KEY, SNIPPE_WEBHOOK_SECRET',
-  selcom: 'SELCOM_API_KEY, SELCOM_API_SECRET, SELCOM_WEBHOOK_SECRET',
-  flutterwave: 'FLUTTERWAVE_SECRET_KEY, FLUTTERWAVE_WEBHOOK_SECRET',
 };
 
 function ChangeButton({
@@ -64,9 +60,8 @@ export default async function PaymentProvidersPage({
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('payment_providers')
-    .select(
-      'id, code, name, is_active, is_default, supports_refunds, supports_payouts, countries(name)',
-    )
+    .select('id, code, name, is_active, is_default, supports_payouts, countries(name)')
+    .eq('code', 'snippe')
     .order('code');
   const providers = (data ?? []) as unknown as Provider[];
 
@@ -74,7 +69,7 @@ export default async function PaymentProvidersPage({
     <>
       <PageHeader
         title="Payment providers"
-        description="The default provider collects customer payments and driver and fleet wallet top-ups in its country. Switching takes effect on the next payment."
+        description="Snippe collects customer payments and wallet top-ups and sends payouts in each country where it is on. Refunds are sent by hand."
         actions={
           <Link className="btn" href="/payments">
             Back to payments
@@ -84,7 +79,7 @@ export default async function PaymentProvidersPage({
       <Notice searchParams={params} />
       {error ? <div className="notice notice-error">{friendlyError(error.message)}</div> : null}
       <DataTable
-        columns={['Provider', 'Country', 'Status', 'Refunds', 'Payouts', 'Credentials']}
+        columns={['Provider', 'Country', 'Status', 'Payouts', 'Credentials']}
         empty="No payment providers configured."
         rows={providers.map((p) => [
           <span key="n">
@@ -97,7 +92,6 @@ export default async function PaymentProvidersPage({
             label={p.is_active ? 'On' : 'Off'}
             value={p.is_active ? 'active' : 'inactive'}
           />,
-          p.supports_refunds ? 'Automatic' : 'Manual',
           p.supports_payouts ? 'Yes' : 'No',
           <code key="c" style={{ fontSize: 11 }}>
             {SECRETS[p.code] ?? '—'}
@@ -116,10 +110,8 @@ export default async function PaymentProvidersPage({
         ))}
       />
       <p className="muted" style={{ marginTop: 12 }}>
-        Webhook address for each provider:{' '}
-        <code>https://&lt;project&gt;.supabase.co/functions/v1/payment-webhook/&lt;code&gt;</code>{' '}
-        (for example <code>…/payment-webhook/clickpesa</code>). ClickPesa needs checksum turned on
-        for its application.
+        Webhook address to enter in Snippe:{' '}
+        <code>https://&lt;project&gt;.supabase.co/functions/v1/payment-webhook/snippe</code>
       </p>
     </>
   );

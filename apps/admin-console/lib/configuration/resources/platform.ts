@@ -1,7 +1,7 @@
 /**
  * Group 6 — Platform configuration.
  *
- * feature_flags, cancellation_policies, dispatch_rules and rating_categories.
+ * feature_flags, dispatch_rules and rating_categories.
  */
 
 import { attachProfiles } from '@/lib/profile-summaries';
@@ -91,120 +91,6 @@ export const featureFlagsResource: ConfigResource = {
     { name: 'description', label: 'Description', type: 'textarea' },
   ],
   defaultSort: { column: 'flag_key', ascending: true },
-};
-
-export const cancellationPoliciesResource: ConfigResource = {
-  table: 'cancellation_policies',
-  singular: 'cancellation policy',
-  singularTitle: 'Cancellation Policy',
-  pluralTitle: 'Cancellation Policies',
-  description:
-    'The fee charged when a booking is cancelled. Existing jobs keep the policy that was applied to them; new jobs pick up whichever policy is active.',
-  permission: 'manage_cancellation_policies',
-  group: 'Platform',
-  countryScoped: true,
-  softDelete: true,
-  selectSpec:
-    'id, country_id, name, description, applies_to_role, free_cancellation_window_minutes, fee_type, fee_value, currency_code, fee_tiers, is_active, created_at, updated_at, countries(name, iso_code)',
-  columns: [
-    { key: 'name', label: 'Name', sortable: true },
-    { key: 'country_name', label: 'Country' },
-    { key: 'applies_to_role', label: 'Applies to' },
-    { key: 'free_cancellation_window_minutes', label: 'Free window (min)', kind: 'number' },
-    { key: 'fee_type', label: 'Fee type' },
-    { key: 'is_active', label: 'Status', kind: 'boolean', sortable: true },
-  ],
-  searchColumns: ['name', 'description'],
-  fields: [
-    {
-      name: 'country_id',
-      label: 'Country',
-      type: 'select',
-      required: true,
-      optionsKey: 'countries',
-    },
-    { name: 'name', label: 'Name', type: 'text', required: true },
-    { name: 'description', label: 'Description', type: 'textarea' },
-    {
-      name: 'applies_to_role',
-      label: 'Applies to',
-      type: 'select',
-      required: true,
-      defaultValue: 'customer',
-      options: [
-        { value: 'customer', label: 'Customer' },
-        { value: 'driver', label: 'Driver' },
-      ],
-    },
-    {
-      name: 'free_cancellation_window_minutes',
-      label: 'Free cancellation window (minutes)',
-      type: 'number',
-      defaultValue: 5,
-      min: 0,
-    },
-    {
-      name: 'fee_type',
-      label: 'Fee type',
-      type: 'select',
-      required: true,
-      defaultValue: 'flat',
-      options: [
-        { value: 'flat', label: 'Flat fee' },
-        { value: 'percentage_of_quote', label: 'Percentage of the quote' },
-        { value: 'tiered', label: 'Tiered' },
-      ],
-    },
-    {
-      name: 'fee_value',
-      label: 'Fee value',
-      type: 'number',
-      defaultValue: 0,
-      min: 0,
-      help: 'A flat amount in the policy currency, or a percentage when the fee type is a percentage.',
-    },
-    {
-      name: 'currency_code',
-      label: 'Currency',
-      type: 'select',
-      optionsKey: 'currencies',
-      dependsOn: { field: 'fee_type', equals: 'flat' },
-      help: 'Required for a flat fee.',
-    },
-    {
-      name: 'fee_tiers',
-      label: 'Fee tiers',
-      type: 'json',
-      dependsOn: { field: 'fee_type', equals: 'tiered' },
-      placeholder:
-        '[{ "minutes_before_pickup": 120, "fee": 5000 }, { "minutes_before_pickup": 30, "fee": 10000 }]',
-      help: 'An array of tiers. Each tier needs minutes_before_pickup and fee.',
-    },
-    { name: 'is_active', label: 'Active', type: 'checkbox', defaultValue: true },
-  ],
-  crossRules: [
-    {
-      field: 'currency_code',
-      type: 'required_when',
-      against: 'fee_type',
-      equals: 'flat',
-      message: 'A flat fee needs a currency.',
-    },
-    {
-      field: 'fee_tiers',
-      type: 'required_when',
-      against: 'fee_type',
-      equals: 'tiered',
-      message: 'A tiered fee needs at least one tier.',
-    },
-  ],
-  validate: (values): Record<string, string> => {
-    if (values.fee_type !== 'percentage_of_quote') return {};
-    if (Number(values.fee_value ?? 0) <= 100) return {};
-    return { fee_value: 'A percentage fee cannot be more than 100.' };
-  },
-  defaultSort: { column: 'name', ascending: true },
-  special: 'cancellation-calculator',
 };
 
 export const dispatchRulesResource: ConfigResource = {

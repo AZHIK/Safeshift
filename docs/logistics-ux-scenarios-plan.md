@@ -67,15 +67,15 @@ users of comparable apps, **P2** is polish or scale.
 
 ## 3. Driver en route to pickup
 
-| #   | Scenario                                | Status                                                                                                                                                                                         | Plan                                                                                                              | Pri    |
-| --- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------ |
-| 3.1 | Driver cancels after accepting          | **Fixed now** (0156): `job_driver_release` returns the move to `requested` and re-dispatches immediately without that driver; the customer sees "finding you another driver at the same price" | Driver penalty policy beyond the acceptance rate (product decision)                                               | –      |
-| 3.2 | Driver accepts but does not move        | **Fixed now** (0156): watchdog in `dispatch_tick` releases drivers after 3 min in `accepted`, 10 min without GPS, or max(45 min, 4×ETA) without reaching pickup                                | Warn the driver before auto-release                                                                               | P1     |
-| 3.3 | Customer cancels after a driver accepts | **Fixed now**: "Cancel move" in tracking until loading starts; fee previewed from the existing policy before confirming                                                                        | **Decision needed:** with the current policy an ASAP move is charged the moment a driver accepts (see note below) | **P0** |
-| 3.4 | Driver cannot find the pickup           | Partial: chat and phone exist                                                                                                                                                                  | One-tap call and share live location; pickup notes from 1.5                                                       | P1     |
-| 3.5 | Driver's GPS goes stale                 | Handled: `driver_location_fresh` flag                                                                                                                                                          | Customer copy: "Driver location last updated 3 min ago" rather than a frozen marker                               | P1     |
-| 3.6 | ETA keeps slipping                      | **Missing**                                                                                                                                                                                    | Recompute the ETA from the live route; notify the customer when it slips more than 10 minutes                     | P1     |
-| 3.7 | Driver switches vehicle mid-job         | Handled: assignment validates the vehicle type                                                                                                                                                 | none                                                                                                              | –      |
+| #   | Scenario                                | Status                                                                                                                                                                                         | Plan                                                                                          | Pri    |
+| --- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------ |
+| 3.1 | Driver cancels after accepting          | **Fixed now** (0156): `job_driver_release` returns the move to `requested` and re-dispatches immediately without that driver; the customer sees "finding you another driver at the same price" | Driver penalty policy beyond the acceptance rate (product decision)                           | –      |
+| 3.2 | Driver accepts but does not move        | **Fixed now** (0156): watchdog in `dispatch_tick` releases drivers after 3 min in `accepted`, 10 min without GPS, or max(45 min, 4×ETA) without reaching pickup                                | Warn the driver before auto-release                                                           | P1     |
+| 3.3 | Customer cancels after a driver accepts | **Fixed now**: "Cancel move" in tracking until the driver sets off for the destination; asks to confirm                                                                                        | None                                                                                          | **P0** |
+| 3.4 | Driver cannot find the pickup           | Partial: chat and phone exist                                                                                                                                                                  | One-tap call and share live location; pickup notes from 1.5                                   | P1     |
+| 3.5 | Driver's GPS goes stale                 | Handled: `driver_location_fresh` flag                                                                                                                                                          | Customer copy: "Driver location last updated 3 min ago" rather than a frozen marker           | P1     |
+| 3.6 | ETA keeps slipping                      | **Missing**                                                                                                                                                                                    | Recompute the ETA from the live route; notify the customer when it slips more than 10 minutes | P1     |
+| 3.7 | Driver switches vehicle mid-job         | Handled: assignment validates the vehicle type                                                                                                                                                 | none                                                                                          | –      |
 
 ## 4. At pickup
 
@@ -143,14 +143,9 @@ users of comparable apps, **P2** is polish or scale.
 
 ---
 
-## Open decision: cancellation fee timing
+## Decided: no cancellation fee for now
 
-`job_cancel` charges the customer fee when the cancellation happens less
-than `free_cancellation_window_minutes` before `scheduled_at`. An ASAP move's
-`scheduled_at` is its creation time, so the fee applies as soon as a driver
-accepts. Most apps give a short grace period after acceptance (for example
-2 minutes). Changing this touches money logic, so it was left as is; the app
-now at least shows the fee before the customer confirms.
+Fees are out of this phase (migration 0233) and may come in a later one.
 
 ## Delivery plan
 

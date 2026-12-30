@@ -1,5 +1,8 @@
 # Phase 3 — Pricing Engine
 
+> **No tax in this phase** (migration 0232): VAT and withholding are held at zero, and `tax_rates`,
+> its functions and `manage_taxes` are gone. The tax parts below describe the original design.
+
 **Status:** implemented and verified
 **Migrations:** `0037`–`0051`
 **Seed:** `supabase/seed-phase-3.sql`

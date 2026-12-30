@@ -33,13 +33,13 @@ create temporary table _phase5_tables (name text primary key);
 insert into _phase5_tables (name) values
   ('payment_providers'), ('payment_methods'), ('payments'), ('payment_webhooks'),
   ('refunds'), ('wallets'), ('wallet_transactions'), ('commission_rules'),
-  ('commission_ledger'), ('tax_rates'), ('payout_batches'), ('payouts'),
+  ('commission_ledger'), ('payout_batches'), ('payouts'),
   ('payout_items'), ('invoices'), ('invoice_line_items'), ('fleet_billing_events');
 
 insert into _phase5_verification (check_no, check_name, status, details)
-select 1, 'All 16 Phase 5 tables exist',
-       case when count(*) = 16 then 'PASS' else 'FAIL' end,
-       count(*) || ' of 16 present'
+select 1, 'All 15 Phase 5 tables exist',
+       case when count(*) = 15 then 'PASS' else 'FAIL' end,
+       count(*) || ' of 15 present'
 from _phase5_tables t
 where to_regclass('public.' || t.name) is not null;
 
@@ -153,7 +153,6 @@ insert into _phase5_indexes (name) values
   ('idx_commission_ledger_job'),
   ('idx_commission_ledger_driver_calculated'),
   ('idx_commission_ledger_unrefunded'),
-  ('idx_tax_rates_active_scope'),
   ('idx_payout_batches_country_period'),
   ('idx_payout_batches_open'),
   ('idx_payouts_batch'),
@@ -179,12 +178,10 @@ where to_regclass('public.' || i.name) is not null;
 drop table if exists _phase5_functions;
 create temporary table _phase5_functions (signature text primary key);
 insert into _phase5_functions (signature) values
-  ('public.resolve_tax_rate(uuid,text,text,timestamptz)'),
   ('public.resolve_commission_rule(uuid)'),
   ('public.wallet_credit(uuid,numeric,char,text,text,uuid,text)'),
   ('public.wallet_debit(uuid,numeric,char,text,text,uuid,text,boolean)'),
   ('public.calculate_and_record_commission(uuid)'),
-  ('public.apply_withholding_tax(uuid)'),
   ('public.job_pay(uuid,uuid,uuid,text,text)'),
   ('public.payment_refund(uuid,numeric,text,text)'),
   ('public.job_refund(uuid,numeric,text,text)'),
@@ -212,7 +209,7 @@ join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public'
   and p.proname in (
     'job_pay', 'payment_refund', 'job_refund', 'wallet_credit', 'wallet_debit',
-    'calculate_and_record_commission', 'apply_withholding_tax',
+    'calculate_and_record_commission',
     'create_payout_batch', 'execute_payout', 'generate_invoice'
   )
   and p.prosecdef
@@ -268,13 +265,10 @@ select 11, 'Seed: ' || s.label,
 from (
   select 'payment providers' as label,
          (select count(*)::int from public.payment_providers where id::text like '5b000000%') as actual,
-         3 as expected
+         1 as expected
   union all
   select 'payment methods',
          (select count(*)::int from public.payment_methods where id::text like '5c000000%'), 3
-  union all
-  select 'tax rates',
-         (select count(*)::int from public.tax_rates where id::text like '5d000000%'), 2
   union all
   select 'commission rules',
          (select count(*)::int from public.commission_rules where id::text like '5e000000%'), 3
@@ -295,11 +289,10 @@ from (
          (select count(*)::int from public.wallet_transactions
           where description in (
             'Seed customer 1 top-up', 'Seed customer 2 top-up', 'Seed customer 3 top-up',
-            'Seed platform float', 'Payment for completed job J1',
-            'Payment hold for in-transit job J2', 'Driver earning for completed job J1',
-            'Platform commission for J1', 'Withholding tax recorded for J1',
+            'Seed platform float', 'Driver earning for completed job J1',
+            'Platform commission for J1',
             'Goodwill refund for cancelled job J3'
-          )), 10
+          )), 7
   union all
   select 'commission ledger',
          (select count(*)::int from public.commission_ledger where id::text like '62000000%'), 1
@@ -367,7 +360,7 @@ begin
     id, profile_id, provider_id, method_type, display_name, provider_token,
     provider_customer_id, is_default, is_active
   ) values (
-    v_method, v_customer, '5b000000-0000-4000-8000-000000000001',
+    v_method, v_customer, '5b000000-0000-4000-8000-000000000003',
     'mpesa', 'Verification M-Pesa', 'tok_verify_' || replace(gen_random_uuid()::text, '-', ''),
     'verify_customer', true, true
   );
@@ -576,7 +569,7 @@ begin
     completed_at, metadata
   ) values (
     v_payment_cancel, v_job_cancel, v_customer, v_method,
-    '5b000000-0000-4000-8000-000000000001', v_qtotal, 'TZS',
+    '5b000000-0000-4000-8000-000000000003', v_qtotal, 'TZS',
     'verify-cancel-' || replace(gen_random_uuid()::text, '-', ''),
     'succeeded', 'charge', now(), '{"source":"phase5_verification"}'::jsonb
   );
@@ -601,17 +594,17 @@ declare
   v_count     integer;
 begin
   v_payment := public.job_pay(
-    v_job, v_method, '5b000000-0000-4000-8000-000000000001',
+    v_job, v_method, '5b000000-0000-4000-8000-000000000003',
     v_ref, v_idem
   );
 
   v_payment_again := public.job_pay(
-    v_job, v_method, '5b000000-0000-4000-8000-000000000001',
+    v_job, v_method, '5b000000-0000-4000-8000-000000000003',
     v_ref, v_idem
   );
 
   v_payment_idem := public.job_pay(
-    v_job, v_method, '5b000000-0000-4000-8000-000000000001',
+    v_job, v_method, '5b000000-0000-4000-8000-000000000003',
     'verify-pay-second-' || replace(gen_random_uuid()::text, '-', ''), v_idem
   );
 
@@ -635,12 +628,14 @@ begin
   );
 
   insert into _phase5_verification values (
-    13, 'job_pay writes one commission ledger row, driver/platform wallets and a promo redemption',
+    13, 'job_pay writes one commission ledger row, driver/platform wallets only and a promo redemption',
     case when (select count(*) from public.commission_ledger where job_id = v_job) = 1
               and (select count(*) from public.promo_redemptions where job_id = v_job) = 1
               and (select count(*) from public.wallet_transactions
                    where reference_id = v_job and reference_type = 'job'
-                     and transaction_type in ('payment', 'driver_earning', 'commission_deduction')) >= 3
+                     and transaction_type in ('driver_earning', 'commission_deduction')) = 2
+              and not exists (select 1 from public.wallet_transactions
+                   where reference_id = v_job and transaction_type = 'payment')
          then 'PASS' else 'FAIL' end,
     (select count(*) from public.commission_ledger where job_id = v_job)::text || ' ledger, '
     || (select count(*) from public.promo_redemptions where job_id = v_job)::text || ' redemption, '
@@ -717,7 +712,7 @@ begin
 
   -- job_refund() delegates through the latest succeeded charge.
   v_payment2 := public.job_pay(
-    v_job2, v_method, '5b000000-0000-4000-8000-000000000001',
+    v_job2, v_method, '5b000000-0000-4000-8000-000000000003',
     'verify-refund-job-' || replace(gen_random_uuid()::text, '-', '')
   );
   v_refund3 := public.job_refund(v_job2, 500.00, 'partial', 'Verification job_refund');
@@ -755,7 +750,7 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
--- 13. Commission cascade, withholding and tax resolution
+-- 13. Commission cascade, and no tax
 -- ----------------------------------------------------------------------------
 do $$
 declare
@@ -772,7 +767,6 @@ declare
   v_total numeric(14,2);
   v_commission numeric(14,2);
   v_net numeric(14,2);
-  v_tax numeric(14,2);
 begin
   -- Resolve and calculate before the driver-specific rule exists.
   v_resolved := public.resolve_commission_rule(v_default);
@@ -823,29 +817,27 @@ begin
 
   update public.commission_rules set is_active = false where id = v_rule;
 
-  v_tax := public.apply_withholding_tax(v_default);
-
   insert into _phase5_verification values (
-    21, 'apply_withholding_tax records 5% of driver net earning',
-    case when v_tax = round(v_net * 0.0500, 2)
-              and exists (
-                select 1 from public.commission_ledger
-                where id = v_ledger_default and withholding_tax_amount = v_tax
-              )
+    21, 'no tax is taken from a fare or a driver earning',
+    case when exists (
+           select 1 from public.commission_ledger
+           where id = v_ledger_default and withholding_tax_amount = 0
+             and driver_net_earning = v_total - v_commission
+         ) and not exists (select 1 from public.quotes where vat <> 0 or total <> subtotal - promo_discount)
          then 'PASS' else 'FAIL' end,
-    'tax=' || v_tax::text || ' net=' || v_net::text
+    'total=' || v_total::text || ' net=' || v_net::text
   );
 
   insert into _phase5_verification values (
-    22, 'resolve_tax_rate returns VAT 18% and withholding 5%',
-    case when public.resolve_tax_rate(
-                '33333333-0000-4000-8000-000000000001', 'vat', 'customer_charge', now()
-              ) = 0.1800
-              and public.resolve_tax_rate(
-                '33333333-0000-4000-8000-000000000001', 'withholding', 'driver_payout', now()
-              ) = 0.0500
+    22, 'tax cannot be switched on by accident',
+    case when to_regclass('public.tax_rates') is null
+              and (select count(*) from pg_constraint
+                    where conname like '%\_no\_tax\_yet' and conrelid in (
+                      'public.pricing_plan_base_rates'::regclass, 'public.quotes'::regclass,
+                      'public.invoices'::regclass, 'public.payouts'::regclass,
+                      'public.commission_ledger'::regclass)) = 5
          then 'PASS' else 'FAIL' end,
-    'VAT/withholding lookup'
+    'constraints hold tax at zero'
   );
 
   insert into _phase5_verification values (
@@ -867,12 +859,10 @@ declare
   v_payout   uuid;
   v_ledger   uuid;
   v_net      numeric(14,2);
-  v_tax      numeric(14,2);
   v_batch_status text;
   v_payout_status text;
 begin
   v_ledger := public.calculate_and_record_commission(v_job);
-  v_tax := public.apply_withholding_tax(v_job);
   select driver_net_earning into v_net from public.commission_ledger where id = v_ledger;
   -- A payout never exceeds what is in the driver's wallet (0210).
   perform public.wallet_credit('d0000000-0000-4000-8000-000000000003', v_net, 'TZS',
@@ -1047,7 +1037,7 @@ begin
   insert into public.payment_webhooks (
     provider_id, event_type, event_id, provider_reference, payload, signature_valid
   ) values (
-    '5b000000-0000-4000-8000-000000000001', 'verification.event',
+    '5b000000-0000-4000-8000-000000000003', 'verification.event',
     'verify-webhook-' || replace(gen_random_uuid()::text, '-', ''),
     'verify-pay-reference', '{"check":true}'::jsonb, true
   )
@@ -1101,7 +1091,7 @@ begin
   begin
     insert into public.payments (job_id, customer_id, provider_id, amount, currency_code)
     values ((select id from _phase5_scratch where key = 'job_pay'), v_customer,
-            '5b000000-0000-4000-8000-000000000001', 1.00, 'TZS');
+            '5b000000-0000-4000-8000-000000000003', 1.00, 'TZS');
   exception when others then v_blocked := v_blocked + 1; v_error := sqlerrm;
   end;
 

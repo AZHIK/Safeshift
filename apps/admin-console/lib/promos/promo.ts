@@ -45,7 +45,7 @@ export const DISCOUNT_TYPES: { value: DiscountType; label: string; help: string 
   {
     value: 'percentage',
     label: 'Percentage',
-    help: 'A share of the fare before VAT, with no cap.',
+    help: 'A share of the fare, with no cap.',
   },
   {
     value: 'capped_percentage',
@@ -57,7 +57,7 @@ export const DISCOUNT_TYPES: { value: DiscountType; label: string; help: string 
     label: 'Fixed amount',
     help: 'A fixed amount off, never more than the fare.',
   },
-  { value: 'free_ride', label: 'Free ride', help: 'The whole fare before VAT is discounted.' },
+  { value: 'free_ride', label: 'Free ride', help: 'The whole fare is discounted.' },
 ];
 
 export const RULE_TYPES: {

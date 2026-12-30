@@ -39,7 +39,7 @@ function extractProviderError(body: unknown): { status?: string; message?: strin
   if (!body || typeof body !== 'object') return {};
   let envelope = (body as { error?: unknown }).error;
   if (!envelope || typeof envelope !== 'object') {
-    // Flat envelopes (ClickPesa, Snippe): { message, error_code? }.
+    // Flat envelopes (Snippe): { message, error_code? }.
     const flat = body as { message?: unknown; error_code?: unknown };
     if (typeof flat.message !== 'string') return {};
     envelope = {

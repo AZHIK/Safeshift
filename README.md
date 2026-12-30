@@ -11,39 +11,35 @@ Pilot: Stage 1 corridor, Dar es Salaam — 50–100 verified vehicles.
 
 ## Status
 
-- Phase 1–9 database layer complete: 144 migrations, seven local demo seeds,
-  the local SMS sandbox seed, and schema gates for every phase.
-- Latest verified gate results: Phase 1 `151 PASS`, Phase 2 `166 PASS`, Phase 3
-  `150 PASS`, Phase 4 `154 PASS`, Phase 5 `81 PASS`, Phase 6 `154 PASS`, all
-  with `0 FAIL`; Phase 7–9 schema gates are run by `pnpm db:verify`, with
-  function and integration gates run separately.
-- Flutter customer and driver apps are wired to Supabase: OTP auth, Riverpod
-  data providers, Hive offline cache, Realtime/polling, Storage uploads,
-  delivery OTP, push-token registration, and deep links.
-- Phase 9 marketplace flows are implemented locally: driver onboarding,
-  business accounts, recurring jobs, fleet portal, admin console, disputes,
-  support, safety, and trip sharing.
-- Phase 7 provider integrations and Edge Functions are implemented locally. The
-  Maps Edge Functions are deployed to the hosted test project; the remaining
-  functions are not deployed. Phase 8 staging, real SMS/FCM, universal links,
-  mobile Maps, and payment-provider checks still require external credentials
-  and devices.
-- Next.js web workspace is scaffolded.
+- **Database:** migrations, local demo seeds and SQL gates. CI runs every gate
+  on each push; run them yourself with `pnpm db:verify`.
+- **Customer and driver apps (Flutter):** phone OTP and Google sign-in, booking,
+  live tracking, wallet, payments, documents, support, offline cache, push and
+  deep links.
+- **Admin console (Next.js):** operations, verification, pricing, payments,
+  payouts, fleets, staff and settings.
+- **Web app (Next.js):** a placeholder page only. There is no customer web
+  booking or business portal yet.
+- **Edge Functions:** implemented and tested with fake providers.
+
+Not proven by this repository, because each needs real accounts or devices: a
+hosted deployment, real SMS, push and mobile-money traffic, universal links
+(the association files and the iOS entitlement are missing), and store builds.
 
 ## Stack
 
-| Layer         | Technology                                                           |
-| ------------- | -------------------------------------------------------------------- |
-| Mobile        | Flutter — customer and driver apps                                   |
-| Web           | Next.js App Router — customer web, business portal, admin console    |
-| Backend       | Supabase — Postgres/PostGIS, Auth, Storage, Realtime, Edge Functions |
-| Maps          | Google Maps Platform                                                 |
-| Payments      | Selcom / Flutterwave, cards via Flutterwave / Stripe                 |
-| Messaging     | Firebase Cloud Messaging, Meseji (SMS), Brevo (email)                |
-| Jobs          | Supabase pg_cron, Upstash QStash                                     |
-| Observability | Sentry, BetterStack, PostHog                                         |
-| CI/CD         | GitHub Actions, Vercel, Codemagic + Fastlane                         |
-| Edge/DNS      | Cloudflare                                                           |
+| Layer     | Technology                                                             |
+| --------- | ---------------------------------------------------------------------- |
+| Mobile    | Flutter: customer and driver apps                                      |
+| Web       | Next.js App Router: admin console, web placeholder                     |
+| Backend   | Supabase: Postgres/PostGIS, Auth, Storage, Realtime, Edge Functions    |
+| Maps      | Google Maps Platform                                                   |
+| Payments  | Snippe (mobile money in and out), cash. No cards, no automatic refunds |
+| Messaging | Firebase Cloud Messaging, Meseji (SMS), Brevo (email)                  |
+| Jobs      | Supabase `pg_cron`                                                     |
+| CI        | GitHub Actions                                                         |
+
+No error-reporting or uptime service is connected yet.
 
 ## Monorepo layout
 
@@ -52,19 +48,21 @@ safeshift/
 ├── apps/
 │   ├── customer-mobile/      # Flutter — Melos workspace
 │   ├── driver-mobile/        # Flutter — Melos workspace
-│   └── web/                  # Next.js — pnpm workspace
+│   ├── admin-console/        # Next.js — pnpm workspace
+│   └── web/                  # Next.js — pnpm workspace (placeholder)
 ├── packages/
 │   ├── shared-flutter/       # Shared Dart tokens, formatters, models
 │   └── shared-types/         # Shared TypeScript contracts + generated DB types
 ├── supabase/
 │   ├── migrations/           # SQL migrations — source of truth
-│   ├── scripts/              # Phase 1–9 schema and integration gates
+│   ├── scripts/              # Database and integration gates
 │   ├── functions/            # Deno Edge Functions
 │   └── seed*.sql             # Seed fixtures
 ├── docs/
-│   ├── api/
 │   ├── architecture/
-│   └── runbooks/
+│   ├── runbooks/
+│   └── testing/
+├── AppIcons/                 # Source icon pack
 ├── scripts/                  # Bootstrap and database verification
 ├── .github/workflows/        # CI
 ├── package.json              # pnpm + Turborepo entry point
@@ -149,7 +147,7 @@ corepack pnpm db:reset
 corepack pnpm db:verify
 ```
 
-`db:reset` **recreates the local database**, applies all 144 migrations, then
+`db:reset` **recreates the local database**, applies every migration, then
 loads the ten files configured in `supabase/config.toml`. These include demo
 users and jobs, shared configuration, the local SMS sandbox, and an inactive
 example country. Use this command only when it is acceptable to discard local
@@ -217,8 +215,10 @@ or jobs. Set `STAGING_DATABASE_URL` to the staging project's Postgres connection
 string before running it. Never use `db reset` against a hosted database; that
 command removes its data.
 
-`db:verify` runs the Phase 1–9 schema gates in order and fails on the first
-`FAIL`. The Phase 8 and Phase 9 live integration gates run separately:
+`db:verify` runs every SQL gate in `supabase/scripts/` and stops at the first
+failure. It leaves test rows behind, so run `db:reset` first when you repeat it.
+The live integration gates run separately, against the local stack only (they
+need the `supabase` CLI on your PATH, `jq` and `python3`):
 
 ```bash
 supabase/scripts/verify-phase-8-integration.sh
@@ -275,7 +275,7 @@ Get the service role key from the dashboard (**Project Settings → API
 Keys → service_role**), or with:
 
 ```bash
-npx --yes supabase projects api-keys --project-ref <project-ref>
+npx --yes supabase projects api-keys --remote=<project-ref>
 ```
 
 ### 2. Inspect first
@@ -304,7 +304,7 @@ Expected output:
 ==> Pre-flight checks
   ok Service role key accepted (role: service_role)
   ok Project reachable at https://<project-ref>.supabase.co
-  ok 94 admin permissions in the catalogue
+  ok 99 admin permissions in the catalogue
 ==> Creating the auth user
   ok Created auth user (…)
 ==> Promoting the profile to primary_role = 'admin'
@@ -408,7 +408,7 @@ To add a vehicle type or cargo type, add the row, add the SVG under
 | Command                         | Purpose                                          |
 | ------------------------------- | ------------------------------------------------ |
 | `corepack pnpm dev`             | Run all persistent JS/TS dev tasks               |
-| `corepack pnpm build`           | Build shared types and web                       |
+| `corepack pnpm build`           | Build shared types, web and admin console        |
 | `corepack pnpm typecheck`       | Typecheck all TypeScript packages                |
 | `corepack pnpm lint`            | Lint all TypeScript packages                     |
 | `corepack pnpm flutter:analyze` | Analyze all Flutter/Dart packages                |
@@ -416,6 +416,8 @@ To add a vehicle type or cargo type, add the row, add the SVG under
 | `corepack pnpm flutter:format`  | Format all Dart source                           |
 | `corepack pnpm db:types`        | Regenerate Supabase TypeScript types             |
 | `corepack pnpm catalog:icons`   | Upload the catalogue icons to Supabase Storage   |
+| `corepack pnpm test`            | Run the admin console tests                      |
+| `corepack pnpm format:check`    | Check formatting, as CI does                     |
 | `corepack pnpm check`           | Typecheck, lint, build, Flutter analyze and test |
 
 ## Environment
@@ -423,9 +425,11 @@ To add a vehicle type or cargo type, add the row, add the SVG under
 Never commit real secrets.
 
 ```bash
-cp .env.example .env
+cp supabase/functions/.env.local.example supabase/functions/.env.local
 cp apps/web/.env.example apps/web/.env.local
 ```
+
+No script reads the root `.env.example`; it only lists variable names.
 
 ### One credential file
 
@@ -460,7 +464,7 @@ To run the mobile apps against a hosted project, see
 - Browser-safe values only use `NEXT_PUBLIC_*`.
 - The Supabase `service_role` key is server-only and belongs in Supabase Vault or
   Edge Function secrets.
-- Provider keys for FCM, Meseji, Brevo, Selcom, and Flutterwave remain server
+- Provider keys for FCM, Meseji, Brevo, and Snippe remain server
   secrets. Mobile builds receive only public Supabase/Firebase client values
   through `--dart-define`.
 - Staging is a separate Supabase project seeded with configuration only; see
@@ -488,7 +492,7 @@ dashboards, **Data API** and **API Keys**) and copy:
 Or from the CLI:
 
 ```bash
-npx --yes supabase projects api-keys --project-ref <project-ref>
+npx --yes supabase projects api-keys --remote=<project-ref>
 ```
 
 Never use the `service_role` / secret key in either app. The sync script refuses
@@ -612,6 +616,25 @@ cd apps/customer-mobile
 flutter build apk --dart-define-from-file=dart_defines.local.json
 ```
 
+##### Release builds
+
+Google Play refuses a build signed with the debug key. Create one upload
+keystore per app and keep a backup of it outside this computer:
+
+```bash
+cd apps/customer-mobile/android
+keytool -genkey -v -keystore upload-keystore.jks -storetype JKS \
+  -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+cp key.properties.example key.properties    # then enter the passwords
+cd ..
+flutter build appbundle --release --dart-define-from-file=dart_defines.local.json
+```
+
+The keystore and `key.properties` are git-ignored. Without `key.properties` the
+release build falls back to the debug key and prints a warning. Register the
+SHA-1 of the upload key, and of the Play app signing key, for Google sign-in.
+iOS is signed in Xcode with your Apple team.
+
 #### 3. Native Google sign-in setup
 
 The client IDs are not enough on their own. Google also has to recognise each
@@ -632,7 +655,9 @@ app build:
 ## Google Maps server key
 
 The Google Cloud credential named **Maps Platform API key** is the API key.
-There is no separate “server key” object. Use that key for the SafeShift server:
+Create one for the server and a **different, restricted** one for the mobile apps:
+`GOOGLE_MAPS_API_KEY` is built into the apps, so an unrestricted key must never go
+there. The server key is `GOOGLE_MAPS_SERVER_API_KEY`:
 
 1. In Google Cloud Console, enable **Geocoding API** and **Routes API**.
 2. Open **APIs & Services → Credentials → Maps Platform API key**.
@@ -659,7 +684,7 @@ export TEST_PROJECT_REF="$(printf '%s' "$TEST_SUPABASE_URL" | sed -E 's#^https:/
 export TEST_ANON_KEY="$(sed -n 's/^SUPABASE_ANON_KEY=//p' apps/customer-mobile/.env.hosted-test)"
 
 printf 'Google Maps server key: '
-read -rs GOOGLE_MAPS_API_KEY
+read -rs MAPS_SERVER_KEY
 printf '\n'
 ```
 
@@ -669,7 +694,7 @@ Test **Geocoding API**. Stop if the status is not `OK`:
 printf 'Geocoding API: '
 curl -sS --get 'https://maps.googleapis.com/maps/api/geocode/json' \
   --data-urlencode 'address=Kariakoo Market, Dar es Salaam' \
-  --data-urlencode "key=$GOOGLE_MAPS_API_KEY" |
+  --data-urlencode "key=$MAPS_SERVER_KEY" |
 python3 -c '
 import json, sys
 d = json.load(sys.stdin)
@@ -684,7 +709,7 @@ Test **Routes API**. Stop if the condition is not `ROUTE_EXISTS`:
 printf 'Routes API: '
 curl -sS -X POST 'https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix' \
   -H 'Content-Type: application/json' \
-  -H "X-Goog-Api-Key: $GOOGLE_MAPS_API_KEY" \
+  -H "X-Goog-Api-Key: $MAPS_SERVER_KEY" \
   -H 'X-Goog-FieldMask: originIndex,destinationIndex,duration,distanceMeters,status,condition' \
   -d '{"origins":[{"waypoint":{"location":{"latLng":{"latitude":-6.8180,"longitude":39.2700}}}}],"destinations":[{"waypoint":{"location":{"latLng":{"latitude":-6.7750,"longitude":39.2250}}}}],"travelMode":"DRIVE","routingPreference":"TRAFFIC_AWARE"}' |
 python3 -c '
@@ -703,13 +728,18 @@ Store the key locally and in the hosted test project, then deploy the Maps
 functions:
 
 ```bash
-printf 'GOOGLE_MAPS_API_KEY=%s\n' "$GOOGLE_MAPS_API_KEY" > supabase/functions/.env.local
-npx --yes supabase secrets set --project-ref "$TEST_PROJECT_REF" \
-  --env-file supabase/functions/.env.local
-npx --yes supabase functions deploy maps-geocode --project-ref "$TEST_PROJECT_REF"
-npx --yes supabase functions deploy maps-distance --project-ref "$TEST_PROJECT_REF"
-npx --yes supabase functions deploy maps-route --project-ref "$TEST_PROJECT_REF"
-unset GOOGLE_MAPS_API_KEY
+# Replaces this one line; the other credentials in the file stay.
+touch supabase/functions/.env.local
+sed -i.bak '/^GOOGLE_MAPS_SERVER_API_KEY=/d' supabase/functions/.env.local
+rm supabase/functions/.env.local.bak
+printf '\nGOOGLE_MAPS_SERVER_API_KEY=%s\n' "$MAPS_SERVER_KEY" >> supabase/functions/.env.local
+
+npx --yes supabase secrets set --remote="$TEST_PROJECT_REF" \
+  GOOGLE_MAPS_SERVER_API_KEY="$MAPS_SERVER_KEY"
+npx --yes supabase functions deploy maps-geocode --remote="$TEST_PROJECT_REF"
+npx --yes supabase functions deploy maps-distance --remote="$TEST_PROJECT_REF"
+npx --yes supabase functions deploy maps-route --remote="$TEST_PROJECT_REF"
+unset MAPS_SERVER_KEY
 ```
 
 Test the deployed functions with the hosted test OTP user. This uses the test
@@ -755,10 +785,10 @@ Clean up the shell variables:
 unset USER_JWT TEST_ANON_KEY TEST_SUPABASE_URL TEST_PROJECT_REF
 ```
 
-Use a **separate mobile key** later for Android/iOS. Do not put this server key
-in a Flutter app or browser. See
-`docs/runbooks/running-apps-and-hosted-supabase-testing.md` §8 for mobile key
-placement.
+The mobile key goes in `GOOGLE_MAPS_API_KEY`. `pnpm creds:sync` copies it into the
+Android manifests and iOS app delegates, which are committed, so restrict it in
+Google Cloud to the two app package names (with their SHA-1s), the iOS bundle
+IDs, and the Maps SDKs.
 
 ## Shared code rules
 
@@ -773,12 +803,13 @@ placement.
 
 ## CI
 
-`.github/workflows/ci.yml` runs three jobs:
+`.github/workflows/ci.yml` runs four jobs:
 
-1. Node workspace — frozen install, typecheck, lint, build.
-2. Flutter workspace — Melos bootstrap, analyze, test.
-3. Database gates — Supabase start, reset, Phase 1–9 schema verification, and
-   the Phase 8 live integration script.
+1. Node workspace: frozen install, typecheck, lint, tests, formatting, build.
+2. Edge Functions: `deno task verify` (check, lint, test).
+3. Flutter workspace: Melos bootstrap, analyze, test.
+4. Database gates: Supabase start, reset, every SQL gate, then the Phase 8 and
+   Phase 9 integration scripts.
 
 ## Documentation
 
@@ -792,6 +823,13 @@ placement.
 - `docs/architecture/0015`–`0016` — Phase 7 integration and Edge Functions
 - `docs/architecture/0016-phase-9-remaining-flows.md` — Phase 9 marketplace flows
 - `docs/architecture/0017-phase-8-client-integration.md` — Phase 8 mobile clients
+- `docs/architecture/0017-admin-configuration-console.md`,
+  `0018-fleet-owner-operations.md` — console settings and fleets
+- `docs/google-oauth-login-setup.md` — Google sign-in
+- `docs/runbooks/platform-initial-setup.md` — first setup in the console
+- `docs/runbooks/payment-provider-activation.md` — switching Snippe on
+- `docs/testing/` — manual test scripts
+- `supabase/functions/README.md` — every Edge Function
 - `docs/runbooks/phase-8-staging-and-qa.md` — staging setup and manual QA
 - `docs/runbooks/running-apps-and-hosted-supabase-testing.md` — run all apps and
   test against a hosted Supabase test project
@@ -799,5 +837,3 @@ placement.
 ## License
 
 See `LICENSE`.
-
-flutter run -d 203f79 --dart-define-from-file=.env.local

@@ -16,14 +16,14 @@ Deno.test('exhausted provider calls are recorded in the dead letter queue', asyn
   });
 
   await recordDeadLetter(
-    'payment-selcom-initiate',
+    'payment-initiate',
     { payment_id: 'payment-1', job_id: 'job-1' },
     new Error('provider unavailable'),
     4,
     client,
   );
 
-  assertEquals(captured.value?.function_name, 'payment-selcom-initiate');
+  assertEquals(captured.value?.function_name, 'payment-initiate');
   assertEquals(captured.value?.attempt_count, 4);
   assertEquals(captured.value?.payload, { payment_id: 'payment-1', job_id: 'job-1' });
   assertEquals(captured.value?.error_message, 'provider unavailable');

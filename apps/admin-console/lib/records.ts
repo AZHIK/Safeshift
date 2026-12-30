@@ -199,7 +199,7 @@ export const records: Record<string, RecordList> = {
     'invoices',
     'invoices',
     'Invoices',
-    'id business_account_id invoice_number status subtotal tax_amount total currency_code issued_at created_at',
+    'id business_account_id invoice_number status total currency_code issued_at created_at',
     'created_at',
     '/invoices/',
   ),

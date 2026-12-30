@@ -584,22 +584,35 @@ class HomeNotifier extends Notifier<HomeState> {
         return;
       }
       await _repo.setAvailability(true);
-      final earnings = await _repo.earnings();
+    } catch (error, stack) {
+      // The server still has this driver offline, so no offer would come:
+      // showing "searching" here would leave them waiting for nothing.
+      if (!ref.mounted) return;
       state = state.copyWith(
-        driverStatus: DriverStatus.onlineSearching,
+        driverStatus: DriverStatus.offline,
+        clearIncoming: true,
+        clearActive: true,
+        errorMessage: ErrorHandler.map(error, stackTrace: stack).message,
+      );
+      return;
+    }
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      driverStatus: DriverStatus.onlineSearching,
+      clearIncoming: true,
+      clearActive: true,
+      clearError: true,
+      countdownSeconds: HomeDelays.countdownSeconds,
+    );
+    try {
+      final earnings = await _repo.earnings();
+      if (!ref.mounted) return;
+      state = state.copyWith(
         todayEarnings: earnings.todayAmount,
         completedToday: earnings.todayTrips,
-        clearIncoming: true,
-        clearActive: true,
-        clearError: true,
-        countdownSeconds: HomeDelays.countdownSeconds,
       );
     } catch (_) {
-      state = state.copyWith(
-        driverStatus: DriverStatus.onlineSearching,
-        clearIncoming: true,
-        clearActive: true,
-      );
+      // Earnings can refresh on the next load.
     }
     _subscribeOffers();
     _startPolling();

@@ -81,7 +81,7 @@ export async function payPayoutAction(formData: FormData) {
   const problem = await send(payoutId, key);
   revalidatePath('/payouts', 'layout');
   if (problem) go(back, 'error', `Payout not sent: ${problem}`);
-  go(back, 'ok', 'Payout sent.');
+  go(back, 'ok', 'Payout sent. It is completed once the gateway confirms it.');
 }
 
 /** Sends every pending payout of a batch, one by one, and reports the outcome. */
@@ -201,5 +201,31 @@ export async function resolveWithdrawalAction(formData: FormData) {
     outcome === 'succeeded'
       ? 'Withdrawal marked as delivered.'
       : 'Withdrawal marked as failed. The money is back in the wallet.',
+  );
+}
+
+/**
+ * Settles a payout the gateway never answered for. "Delivered" debits the
+ * wallet; "failed" leaves the money there and lets the payout be sent again.
+ */
+export async function resolvePayoutAction(formData: FormData) {
+  const id = field(formData, 'payout_id');
+  const outcome = field(formData, 'outcome');
+  const note = field(formData, 'note').slice(0, 500);
+  if (!UUID_RE.test(id)) go('/payouts', 'error', 'Missing or invalid payout.');
+  if (outcome !== 'succeeded' && outcome !== 'failed') {
+    go('/payouts', 'error', 'Choose whether the money arrived.');
+  }
+  await rpcAction(
+    formData,
+    'payout_finish',
+    {
+      p_payout_id: id,
+      p_status: outcome,
+      p_reason: outcome === 'failed' ? note || 'Resolved by staff: not delivered' : null,
+    },
+    outcome === 'succeeded'
+      ? 'Payout marked as delivered.'
+      : 'Payout marked as failed. It can be sent again.',
   );
 }

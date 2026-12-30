@@ -92,7 +92,6 @@ describe.skipIf(!config)('pricing editor against Supabase', () => {
         p_per_km_rate: 500,
         p_per_min_rate: 50,
         p_minimum_charge: 3000,
-        p_vat_rate: 0.18,
       }),
       'create plan',
     ) as string;

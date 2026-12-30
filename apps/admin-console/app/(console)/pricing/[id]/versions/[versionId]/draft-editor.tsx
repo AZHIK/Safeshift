@@ -177,10 +177,7 @@ export function DraftEditor({
   return (
     <div className="section-stack">
       {header}
-      <Section
-        title="Base rates"
-        sub={`All amounts in ${currency}. VAT is added on top of the subtotal.`}
-      >
+      <Section title="Base rates" sub={`All amounts in ${currency}.`}>
         <div className="form-grid">
           {money('base_fare', 'Base fare')}
           {money('per_km_rate', 'Per km', 'Used beyond the last distance tier')}
@@ -199,7 +196,7 @@ export function DraftEditor({
           {money(
             'waiting_per_min_rate',
             'Waiting, per minute',
-            'Billed, plus VAT, for pickup waiting beyond the free minutes',
+            'Billed for pickup waiting beyond the free minutes',
           )}
           <label className="field">
             Free waiting minutes
@@ -214,23 +211,6 @@ export function DraftEditor({
             />
           </label>
           {money('multi_stop_fee', 'Fee per extra stop')}
-          <label className="field">
-            VAT %
-            <input
-              className="input"
-              type="number"
-              min="0"
-              max="100"
-              step="0.01"
-              disabled={readOnly}
-              value={show(
-                Number.isNaN(draft.base_rates.vat_rate)
-                  ? Number.NaN
-                  : round(draft.base_rates.vat_rate * 100),
-              )}
-              onChange={(e) => setRate('vat_rate', parseRequired(e.target.value) / 100)}
-            />
-          </label>
         </div>
       </Section>
 
@@ -866,10 +846,6 @@ function pruneDraft(d: PricingDraft, lookups: EditorLookups): PricingDraft {
         ? d.regulated_tariff_id
         : null,
   };
-}
-
-function round(n: number) {
-  return Math.round(n * 10000) / 10000;
 }
 
 function replace<T>(rows: T[], index: number, next: T): T[] {

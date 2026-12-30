@@ -1,5 +1,8 @@
 # The Admin Configuration Console
 
+> **No cancellation fees in this phase** (migration 0233): `cancellation_policies`, its permission and
+> the fee fields are gone. Passages about them describe the original design.
+
 - **Status:** Implemented locally; staging and device verification pending
 - **Date:** 2026-11-12
 - **Scope ADR:** `docs/architecture/0016-phase-9-remaining-flows.md`

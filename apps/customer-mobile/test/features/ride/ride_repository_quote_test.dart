@@ -24,8 +24,7 @@ void main() {
                 'breakdown': <String, dynamic>{
                   'final': <String, dynamic>{
                     'total': 18000,
-                    'subtotal': 16000,
-                    'vat': 2000,
+                    'subtotal': 18000,
                     'currency_code': 'TZS',
                   },
                   'calculation': <String, dynamic>{

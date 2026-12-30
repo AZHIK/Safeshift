@@ -56,7 +56,9 @@ else
 fi
 
 if command -v deno >/dev/null 2>&1; then
-  if deno check "$FUNCTIONS/sos_alert/index.ts" "$FUNCTIONS/create-trip-share-token/index.ts" >/dev/null 2>&1; then
+  # From the functions folder: at the repo root Deno rewrites the pnpm
+  # package.json and then fails.
+  if (cd "$FUNCTIONS" && deno check sos_alert/index.ts create-trip-share-token/index.ts) >/dev/null 2>&1; then
     ok 'Deno type-check passes for Phase 9 functions'
   else
     bad 'Deno type-check fails for Phase 9 functions'

@@ -68,7 +68,7 @@ export async function releaseDriverAction(formData: FormData) {
   back('ok', 'Driver released. The move is searching for a new driver.');
 }
 
-/** Cancels as operations. job_cancel charges no fee for an admin cancellation. */
+/** Cancels as operations. */
 export async function cancelJobAsOpsAction(formData: FormData) {
   await requireArea('jobs');
   const { jobId, back } = readJob(formData);

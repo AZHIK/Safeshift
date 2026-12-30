@@ -1,5 +1,11 @@
 # Phase 4 — Operational Core
 
+> **No cancellation fees in this phase** (migration 0233): `cancellation_policies`, its permission and
+> the fee fields are gone, and customers can cancel until the driver sets off. Passages about them describe the original design.
+
+> **No tax in this phase** (migration 0232): VAT and withholding are held at zero, and `tax_rates`,
+> its functions and `manage_taxes` are gone. The tax parts below describe the original design.
+
 **Status:** implemented and verified  
 **Migrations:** `0052`–`0075`  
 **Seed:** `supabase/seed-phase-4.sql`  

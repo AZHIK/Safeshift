@@ -63,11 +63,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
       - run: supabase start
       - run: supabase db reset
       - run: bash scripts/verify-db.sh
       - run: bash supabase/scripts/verify-phase-8-integration.sh
+      - run: bash supabase/scripts/verify-phase-9-integration.sh
+      - run: bash supabase/scripts/verify-phase-9-functions.sh
 
   ci:
     name: CI result

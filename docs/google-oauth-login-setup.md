@@ -79,10 +79,10 @@ These are public identifiers, not secrets. They reach the apps as
 IDs**; when building the driver app for iOS, pass its own
 `--dart-define=GOOGLE_IOS_CLIENT_ID=...`.
 
-**iOS only:** copy `ios/Flutter/Secrets.xcconfig.example` to
-`ios/Flutter/Secrets.xcconfig` in each app (git-ignored) and set the
-**reversed** iOS client ID, which is registered as a URL scheme in
-`Info.plist`:
+**iOS only:** the sync also writes `ios/Flutter/Secrets.xcconfig` (git-ignored) in
+both apps with the **reversed** form of `GOOGLE_IOS_CLIENT_ID`, which `Info.plist`
+registers as a URL scheme. It uses the same ID for both apps, so before building
+the other app change `GOOGLE_IOS_CLIENT_ID` and sync again:
 
 ```
 GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.1234-ios-customer

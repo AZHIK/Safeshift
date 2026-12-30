@@ -24,9 +24,9 @@ can sign in.
 7. [Step 5 — Vehicle catalogue](#step-5--vehicle-catalogue)
 8. [Step 6 — Cargo catalogue](#step-6--cargo-catalogue)
 9. [Step 7 — Documents and verification](#step-7--documents-and-verification)
-10. [Step 8 — Money: providers, commission, taxes](#step-8--money-providers-commission-taxes)
+10. [Step 8 — Money: provider, commission](#step-8--money-provider-commission)
 11. [Step 9 — Pricing](#step-9--pricing)
-12. [Step 10 — Trip rules: dispatch and cancellation](#step-10--trip-rules-dispatch-and-cancellation)
+12. [Step 10 — Trip rules: dispatch](#step-10--trip-rules-dispatch)
 13. [Step 11 — Messages to customers and drivers](#step-11--messages-to-customers-and-drivers)
 14. [Step 12 — Support, safety and ratings](#step-12--support-safety-and-ratings)
 15. [Step 13 — Staff](#step-13--staff)
@@ -47,7 +47,7 @@ can sign in.
 - An authenticator app on your phone. The console asks for a second sign-in step on every sign-in.
 - The business decisions for the launch market, agreed before you start. Use
   [Appendix A](#appendix-a--setup-record) to collect them: currency, cities and their boundaries,
-  vehicle classes, prices, commission, required documents, cancellation fees, payment provider.
+  vehicle classes, prices, commission, required documents, payment provider.
 
 **Where things are in the console**
 
@@ -84,14 +84,14 @@ Everything you create or change is recorded in **All tools → Change history** 
        │
  3 Country ──────────────┬───────────────┬──────────────┐
        │                 │               │              │
- 4 Regions → Cities → Service zones   7 Documents    8 Payment providers, commission, taxes
+ 4 Regions → Cities → Service zones   7 Documents    8 Payment provider, commission
        │                 │               │              │
  5 Vehicle catalogue ────┤               │              │
  6 Cargo catalogue       │               │              │
                          ▼               ▼              ▼
                     9 Pricing ◄────────────────────────┘
                          │
-              10 Dispatch & cancellation rules
+              10 Dispatch rules
               11 Message templates
               12 Support, safety, ratings
                          │
@@ -147,18 +147,17 @@ currency and language as active.
 
 **Settings → Countries → Add**
 
-| Field                     | What to do                                                                                    | Example                    |
-| ------------------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
-| Country                   | **Pick from the list** (ISO 3166). This fills the fields below. It cannot be changed later.   | 🇹🇿 Tanzania                |
-| Country name              | Filled in; the standard English name.                                                         | `Tanzania`                 |
-| Default currency          | Filled in with the country's currency. Change only if the market settles in another currency. | `TZS — Tanzanian Shilling` |
-| Default language          | Filled in with the country's first official language. Pick the one the apps should start in.  | `Swahili (Kiswahili)`      |
-| Phone code                | Filled in.                                                                                    | `+255`                     |
-| Time zone                 | Filled in with the country's own zone. Countries with several zones: pick the operating one.  | `Africa/Dar_es_Salaam`     |
-| Regulatory framework      | Type the regulator's name; shown on regulatory reports.                                       | `LATRA`                    |
-| Tax registration required | Per legal advice.                                                                             |                            |
-| Launched on               | Leave empty until go-live; set it on go-live day (step 15).                                   |                            |
-| Active                    | On.                                                                                           |                            |
+| Field                | What to do                                                                                    | Example                    |
+| -------------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
+| Country              | **Pick from the list** (ISO 3166). This fills the fields below. It cannot be changed later.   | 🇹🇿 Tanzania                |
+| Country name         | Filled in; the standard English name.                                                         | `Tanzania`                 |
+| Default currency     | Filled in with the country's currency. Change only if the market settles in another currency. | `TZS — Tanzanian Shilling` |
+| Default language     | Filled in with the country's first official language. Pick the one the apps should start in.  | `Swahili (Kiswahili)`      |
+| Phone code           | Filled in.                                                                                    | `+255`                     |
+| Time zone            | Filled in with the country's own zone. Countries with several zones: pick the operating one.  | `Africa/Dar_es_Salaam`     |
+| Regulatory framework | Type the regulator's name; shown on regulatory reports.                                       | `LATRA`                    |
+| Launched on          | Leave empty until go-live; set it on go-live day (step 15).                                   |                            |
+| Active               | On.                                                                                           |                            |
 
 On save, the server re-checks the country, currency, language and time zone against the standards,
 replaces anything that does not match, and adds the currency and language if the platform does not have
@@ -319,23 +318,17 @@ checks team must look at. Use it as the checks team's reference.
 
 ---
 
-## Step 8 — Money: providers, commission, taxes
+## Step 8 — Money: provider, commission
 
-### 8a. Payment providers
+### 8a. Payment provider
 
-**All data → payment_providers → Add record.** One per provider and country.
+Snippe is the only gateway. **Payments → Payment providers** lists it for
+Tanzania; press **Turn on** once its credentials are deployed. See
+[Switching Snippe on](payment-provider-activation.md).
 
-| Field                              | Example                                          | Notes                                                                      |
-| ---------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------- |
-| Country                            | `Tanzania`                                       |                                                                            |
-| Code                               | `selcom` or `flutterwave`                        | Must be one of these two: they are the providers the platform can talk to. |
-| Name                               | `Selcom`                                         |                                                                            |
-| Provider type                      | `mobile_money_aggregator`                        |                                                                            |
-| Supports refunds / partial refunds | on                                               |                                                                            |
-| Supports payouts                   | on for the provider that pays drivers and fleets |                                                                            |
-| Active                             | on                                               |                                                                            |
-
-The provider's credentials are set during deployment, not here.
+For another country, first confirm that Snippe serves it, then add a row in
+**All data → payment_providers** with code `snippe`, provider type
+`mobile_money_aggregator`, supports payouts on, supports refunds off.
 
 ### 8b. Commission
 
@@ -349,14 +342,10 @@ Add narrower rules only where the commission differs. The most specific rule win
 driver › fleet › vehicle type › city › country › platform default. A fleet's own rate can also be set on
 the fleet (step 14).
 
-### 8c. Taxes
+### 8c. Tax
 
-- **VAT on customer fares is set in each pricing plan** (step 9), not here.
-- **Settings → Tax rates:** add rates that apply elsewhere, e.g. **withholding** on driver payouts
-  (tax type `withholding`, applies to `driver_payout`, rate as a percentage), with the start date from
-  the tax authority's notice.
-
-**Check:** **Settings → Commission rules** shows an active rule with no scope.
+There is no tax in this phase: no VAT on fares, no withholding on payouts, and no
+tax settings. It will be added after testing and the LATRA integration.
 
 ---
 
@@ -377,7 +366,6 @@ pickup city and the chosen vehicle type. Create one plan per **city × vehicle t
 | Per km                      | `1200`                                          |            |
 | Per minute                  | `100`                                           |            |
 | Minimum charge              | `15000`                                         |            |
-| VAT %                       | `18`                                            |            |
 
 Saving publishes **version 1** straight away. To add distance or weight tiers, surcharges, time-of-day
 multipliers or zone multipliers, open the plan and **create a draft**, edit it, then **publish**.
@@ -394,7 +382,7 @@ vehicle type you priced.
 
 ---
 
-## Step 10 — Trip rules: dispatch and cancellation
+## Step 10 — Trip rules: dispatch
 
 ### 10a. Dispatch rules
 
@@ -410,19 +398,12 @@ needed. The most specific active rule wins.
 | Minimum acceptance rate    | `0` at launch |
 | Minimum driver rating      | `0` at launch |
 
-### 10b. Cancellation policies
+### 10b. Cancellation
 
-**Settings → Cancellation policies → Add** — at least one for customers and one for drivers.
+Nothing to set up. A customer can cancel until the driver sets off for the destination; after that
+only staff can stop the move.
 
-| Field                              | Example                                                |
-| ---------------------------------- | ------------------------------------------------------ |
-| Country                            | `Tanzania`                                             |
-| Name                               | `Customer — standard`                                  |
-| Applies to                         | `customer` or `driver`                                 |
-| Free cancellation window (minutes) | `5`                                                    |
-| Fee type, Fee value                | `flat` `2000`, `percentage_of_quote` `10`, or `tiered` |
-
-**Check:** both lists show active rules for the country.
+**Check:** the list shows an active rule for the country.
 
 ---
 
@@ -574,7 +555,7 @@ plan for each vehicle type), step 10 (only if it needs its own rules), step 13 (
 then a rehearsal (step 15) in that city.
 
 **New country:** steps 2 to 15 for that country: currency, language, country, cities, vehicle types for
-the country, its required documents, a payment provider, commission, taxes, pricing, rules, templates in
+the country, its required documents, a payment provider, commission, pricing, rules, templates in
 its language, support categories, staff.
 
 ---
@@ -601,28 +582,26 @@ engineer rebuilds the same setup.
 
 **Environment:** ________ **Console address:** ________ **Set up by:** ________ **Date:** ________
 
-| Step | Item                                                                     | Values entered | Done by / date |
-| ---- | ------------------------------------------------------------------------ | -------------- | -------------- |
-| 1    | Super admin account                                                      |                |                |
-| 2a   | Currencies (code, symbol, decimals)                                      |                |                |
-| 2b   | Languages (code, name)                                                   |                |                |
-| 3    | Country (ISO, currency, language, time zone)                             |                |                |
-| 4a   | Regions                                                                  |                |                |
-| 4b   | Cities (name, region, **districts chosen**)                              |                |                |
-| 4c   | Service zones (name, type, boundary)                                     |                |                |
-| 5b   | Vehicle types (code, name, kg range, order)                              |                |                |
-| 5c   | Makes and models                                                         |                |                |
-| 6    | Cargo categories and types (code, allowed vehicles)                      |                |                |
-| 7    | Document types (code, applies to, required, expires)                     |                |                |
-| 8a   | Payment providers (code, payouts on/off)                                 |                |                |
-| 8b   | Commission rules (scope, %, start date)                                  |                |                |
-| 8c   | Tax rates (type, applies to, %, start date)                              |                |                |
-| 9    | Pricing plans (code, city, vehicle, base, per km, per min, minimum, VAT) |                |                |
-| 9    | Regulated tariffs (reference, effective dates)                           |                |                |
-| 10a  | Dispatch rules                                                           |                |                |
-| 10b  | Cancellation policies (applies to, free minutes, fee)                    |                |                |
-| 11   | Notification templates (code × channel × language)                       |                |                |
-| 12   | Support categories, saved replies, rating categories, retention          |                |                |
-| 13   | Staff (name, role, scope)                                                |                |                |
-| 14   | Fleets (name, city, owner, commission)                                   |                |                |
-| 15   | Rehearsal passed; Launched on set for country and city                   |                |                |
+| Step | Item                                                                | Values entered | Done by / date |
+| ---- | ------------------------------------------------------------------- | -------------- | -------------- |
+| 1    | Super admin account                                                 |                |                |
+| 2a   | Currencies (code, symbol, decimals)                                 |                |                |
+| 2b   | Languages (code, name)                                              |                |                |
+| 3    | Country (ISO, currency, language, time zone)                        |                |                |
+| 4a   | Regions                                                             |                |                |
+| 4b   | Cities (name, region, **districts chosen**)                         |                |                |
+| 4c   | Service zones (name, type, boundary)                                |                |                |
+| 5b   | Vehicle types (code, name, kg range, order)                         |                |                |
+| 5c   | Makes and models                                                    |                |                |
+| 6    | Cargo categories and types (code, allowed vehicles)                 |                |                |
+| 7    | Document types (code, applies to, required, expires)                |                |                |
+| 8a   | Payment providers (code, payouts on/off)                            |                |                |
+| 8b   | Commission rules (scope, %, start date)                             |                |                |
+| 9    | Pricing plans (code, city, vehicle, base, per km, per min, minimum) |                |                |
+| 9    | Regulated tariffs (reference, effective dates)                      |                |                |
+| 10a  | Dispatch rules                                                      |                |                |
+| 11   | Notification templates (code × channel × language)                  |                |                |
+| 12   | Support categories, saved replies, rating categories, retention     |                |                |
+| 13   | Staff (name, role, scope)                                           |                |                |
+| 14   | Fleets (name, city, owner, commission)                              |                |                |
+| 15   | Rehearsal passed; Launched on set for country and city              |                |                |

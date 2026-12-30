@@ -1,5 +1,8 @@
 # Design 0018 — Fleet owners run their fleet in the admin console
 
+> **No tax in this phase** (migration 0232): VAT and withholding are held at zero, and `tax_rates`,
+> its functions and `manage_taxes` are gone. The tax parts below describe the original design.
+
 - **Status:** implemented 2026-11-30 (migrations 0189–0191, Edge Functions `fleet-driver-create`,
   `admin-fleet-create`, updated `payout-execute`; console pages under `/fleet`).
 - **Decisions (product owner, 2026-11-30):**

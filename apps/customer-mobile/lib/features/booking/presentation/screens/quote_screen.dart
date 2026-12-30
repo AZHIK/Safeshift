@@ -197,11 +197,6 @@ class QuoteScreen extends ConsumerWidget {
                                 value: quote.subtotal,
                                 format: currency,
                               ),
-                              _PriceRow(
-                                label: 'VAT',
-                                value: quote.vat,
-                                format: currency,
-                              ),
                               const Divider(height: AppSizes.lg),
                               _PriceRow(
                                 label: tr(

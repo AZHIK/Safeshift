@@ -378,7 +378,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     'driver_earning' => tr('Trip earning', 'Mapato ya safari'),
     'payout' => tr('Withdrawal', 'Kutoa pesa'),
     'adjustment' => tr('Adjustment', 'Marekebisho'),
-    'withholding_tax' => tr('Withholding tax', 'Kodi ya zuio'),
     _ => type.replaceAll('_', ' '),
   };
 }

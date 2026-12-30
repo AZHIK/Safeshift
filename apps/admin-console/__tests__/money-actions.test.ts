@@ -140,7 +140,9 @@ describe('payment actions', () => {
         headers: { 'x-idempotency-key': 'refund-abc12345' },
       },
     ]);
-    expect(url).toContain(`/payments/${PAYMENT}?ok=Refund accepted by the provider and processing`);
+    expect(url).toContain(
+      `/payments/${PAYMENT}?ok=Refund recorded. Send the money to the customer`,
+    );
   });
 
   it('refuses to refund more than remains, without calling the function', async () => {
@@ -170,7 +172,9 @@ describe('payment actions', () => {
       refund_type: 'partial',
       reason: 'Damaged item',
     });
-    expect(url).toBe(`/payments/${PAYMENT}?error=Refund not sent: Provider rejected the refund`);
+    expect(url).toBe(
+      `/payments/${PAYMENT}?error=Refund not recorded: Provider rejected the refund`,
+    );
   });
 
   it('rejects a missing idempotency key', async () => {
@@ -288,7 +292,9 @@ describe('payout actions', () => {
         headers: { 'x-idempotency-key': 'payout-abc12345' },
       },
     ]);
-    expect(url).toBe(`/payouts/${BATCH}?ok=Payout sent.`);
+    expect(url).toBe(
+      `/payouts/${BATCH}?ok=Payout sent. It is completed once the gateway confirms it.`,
+    );
   });
 
   it('pays all pending payouts with one key each and reports failures', async () => {
@@ -335,6 +341,40 @@ describe('payout actions', () => {
       { name: 'admin_release_payout', args: { p_payout_id: PAYOUT } },
       { name: 'admin_retry_payout', args: { p_payout_id: PAYOUT } },
     ]);
+  });
+
+  it('settles an unanswered payout both ways through payout_finish', async () => {
+    const c = client();
+    const { resolvePayoutAction } = await import('@/app/(console)/payouts/actions');
+    expect(await run(resolvePayoutAction, { payout_id: PAYOUT, outcome: 'succeeded' })).toBe(
+      '/payouts?ok=Payout marked as delivered.',
+    );
+    expect(
+      await run(resolvePayoutAction, {
+        payout_id: PAYOUT,
+        outcome: 'failed',
+        note: 'Wrong number',
+      }),
+    ).toBe('/payouts?ok=Payout marked as failed. It can be sent again.');
+    expect(c.rpcCalls).toEqual([
+      {
+        name: 'payout_finish',
+        args: { p_payout_id: PAYOUT, p_status: 'succeeded', p_reason: null },
+      },
+      {
+        name: 'payout_finish',
+        args: { p_payout_id: PAYOUT, p_status: 'failed', p_reason: 'Wrong number' },
+      },
+    ]);
+  });
+
+  it('does not settle a payout without a clear outcome', async () => {
+    const c = client();
+    const { resolvePayoutAction } = await import('@/app/(console)/payouts/actions');
+    expect(await run(resolvePayoutAction, { payout_id: PAYOUT, outcome: '' })).toBe(
+      '/payouts?error=Choose whether the money arrived.',
+    );
+    expect(c.rpcCalls).toEqual([]);
   });
 
   it('requires a reason to hold', async () => {

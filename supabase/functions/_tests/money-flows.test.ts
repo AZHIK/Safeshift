@@ -1,11 +1,12 @@
 // deno-lint-ignore-file require-await
 import { assertEquals } from 'jsr:@std/assert@1.0.14';
+import { ProviderError, ProviderUnavailableError } from '../_shared/errors.ts';
 import { createHandler } from '../_shared/handler.ts';
 import type { IdempotencyRecord, IdempotencyStore } from '../_shared/idempotency.ts';
 import { handle as refundHandle } from '../payment-refund/handler.ts';
 import { handle as payoutHandle } from '../payout-execute/handler.ts';
 import { fakeAuthDeps, jsonRequest } from './fixtures.ts';
-import { createSupabaseMock, type QueryContext } from './mocks.ts';
+import { createSupabaseMock } from './mocks.ts';
 
 const paymentId = '11111111-1111-4111-8111-111111111111';
 const refundPaymentId = '22222222-2222-4222-8222-222222222222';
@@ -25,104 +26,41 @@ class MemoryStore implements IdempotencyStore {
   }
 }
 
-function refundService(
-  updates: Record<string, unknown>[],
-  charge: Record<string, unknown> = {},
-  rpc: (
-    name: string,
-    args: Record<string, unknown>,
-  ) => { data: unknown; error: { message: string } | null } = () => ({
-    data: null,
-    error: null,
-  }),
-) {
-  return createSupabaseMock({
-    rpc,
-    tables: {
-      payments: {
-        select: () => ({
-          data: {
-            id: paymentId,
-            provider_id: 'p1',
-            provider_reference: 'SEL-123',
-            amount: 50000,
-            currency_code: 'TZS',
-            payment_type: 'charge',
-            provider_status: 'succeeded',
-            ...charge,
-          },
-          error: null,
-        }),
-      },
-      payment_providers: {
-        select: () => ({ data: { code: 'selcom', supports_refunds: true }, error: null }),
-      },
-      refunds: {
-        select: () => ({
-          data: { id: refundId, provider_reference: null, status: 'requested' },
-          error: null,
-        }),
-        update: (ctx: QueryContext) => {
-          updates.push(ctx.payload as Record<string, unknown>);
-          // Mirror refunds_status_check on the real table.
-          const status = (ctx.payload as { status?: string }).status;
-          if (status && !['requested', 'processing', 'succeeded', 'failed'].includes(status)) {
-            return {
-              data: null,
-              error: { message: 'violates check constraint "refunds_status_check"' },
-            };
-          }
-          return { data: null, error: null };
-        },
-      },
-    },
-  });
-}
-
-function refundRequest(key = 'refund-key-1') {
-  return jsonRequest('http://localhost/functions/v1/payment-refund', {
-    body: { payment_id: paymentId, amount: 20000, reason: 'Damaged item', refund_type: 'partial' },
-    headers: { 'x-idempotency-key': key },
-  });
-}
-
-function refundHandler(
-  service: ReturnType<typeof createSupabaseMock>,
-  providerStatus: 'pending' | 'succeeded' | 'failed',
-  store = new MemoryStore(),
-  calls: unknown[] = [],
-) {
+function refundHandler(store = new MemoryStore(), calls: unknown[] = [], error: unknown = null) {
   return createHandler('payment-refund', (req, ctx) =>
     refundHandle(req, ctx, {
       auth: fakeAuthDeps(),
-      service,
+      service: createSupabaseMock({
+        tables: { refunds: { select: () => ({ data: { id: refundId }, error: null }) } },
+      }),
       idempotency: store,
       userClient: () =>
         createSupabaseMock({
           rpc: (name, args) => {
             calls.push({ name, args });
-            return { data: refundPaymentId, error: null };
+            return { data: error ? null : refundPaymentId, error: error as null };
           },
         }),
-      refundProvider: async () => ({ refund_reference: 'R-1', status: providerStatus }),
     }),
   );
 }
 
-Deno.test('payment-refund records an accepted, unsettled refund as processing', async () => {
-  const updates: Record<string, unknown>[] = [];
+function refundRequest(headers: Record<string, string> = { 'x-idempotency-key': 'refund-key-1' }) {
+  return jsonRequest('http://localhost/functions/v1/payment-refund', {
+    body: { payment_id: paymentId, amount: 20000, reason: 'Damaged item', refund_type: 'partial' },
+    headers,
+  });
+}
+
+Deno.test('payment-refund books the refund and leaves it for staff to pay', async () => {
   const calls: unknown[] = [];
-  const res = await refundHandler(
-    refundService(updates),
-    'pending',
-    new MemoryStore(),
-    calls,
-  )(refundRequest());
-  const body = await res.json();
+  const res = await refundHandler(new MemoryStore(), calls)(refundRequest());
   assertEquals(res.status, 201);
-  assertEquals(body.data.status, 'processing');
-  // Stays processing; only the provider reference is recorded.
-  assertEquals(updates, [{ provider_reference: 'R-1' }]);
+  assertEquals((await res.json()).data, {
+    refund_id: refundId,
+    refund_payment_id: refundPaymentId,
+    status: 'processing',
+  });
   assertEquals(calls, [
     {
       name: 'payment_refund',
@@ -136,102 +74,40 @@ Deno.test('payment-refund records an accepted, unsettled refund as processing', 
   ]);
 });
 
-Deno.test('payment-refund completes a settled refund in the database', async () => {
-  const rpcs: { name: string; args: Record<string, unknown> }[] = [];
-  const service = refundService([], {}, (name, args) => {
-    rpcs.push({ name, args });
-    return { data: null, error: null };
-  });
-  const res = await refundHandler(service, 'succeeded')(refundRequest());
-  assertEquals(res.status, 201);
-  assertEquals((await res.json()).data.status, 'succeeded');
-  assertEquals(rpcs, [
-    {
-      name: 'complete_refund',
-      args: { p_refund_id: refundId, p_provider_reference: 'R-1' },
-    },
-  ]);
-});
-
-Deno.test('payment-refund never reverses a refund the provider accepted', async () => {
-  const rpcs: string[] = [];
-  const service = refundService([], {}, (name) => {
-    rpcs.push(name);
-    return name === 'complete_refund'
-      ? { data: null, error: { message: 'db down' } }
-      : { data: null, error: null };
-  });
-  const res = await refundHandler(service, 'succeeded')(refundRequest());
-  assertEquals(res.status, 500);
-  assertEquals(rpcs, ['complete_refund']);
-});
-
-Deno.test('payment-refund reverses the booked refund when the provider rejects it', async () => {
-  const updates: Record<string, unknown>[] = [];
-  const rpcs: { name: string; args: Record<string, unknown> }[] = [];
-  const service = refundService(updates, {}, (name, args) => {
-    rpcs.push({ name, args });
-    return { data: null, error: null };
-  });
-  const res = await refundHandler(service, 'failed')(refundRequest());
-  assertEquals(res.status, 502);
-  assertEquals(rpcs, [
-    {
-      name: 'reverse_failed_refund',
-      args: { p_refund_id: refundId, p_reason: 'Provider rejected the refund' },
-    },
-  ]);
-});
-
-Deno.test('payment-refund still marks the refund failed if the reversal errors', async () => {
-  const updates: Record<string, unknown>[] = [];
-  const service = refundService(updates, {}, () => ({ data: null, error: { message: 'db down' } }));
-  const res = await refundHandler(service, 'failed')(refundRequest());
-  assertEquals(res.status, 502);
-  assertEquals(updates.at(-1), {
-    status: 'failed',
-    failure_reason: 'Provider rejected the refund',
-  });
-});
-
 Deno.test('payment-refund replays the stored response for a repeated key', async () => {
-  const store = new MemoryStore();
   const calls: unknown[] = [];
-  const handler = refundHandler(refundService([]), 'succeeded', store, calls);
-  await handler(refundRequest('same-key'));
-  const again = await handler(refundRequest('same-key'));
+  const handler = refundHandler(new MemoryStore(), calls);
+  await handler(refundRequest());
+  const again = await handler(refundRequest());
   assertEquals(again.status, 200);
   assertEquals(calls.length, 1);
 });
 
-Deno.test('payment-refund refuses anything but a succeeded charge', async () => {
-  const res = await refundHandler(
-    refundService([], { provider_status: 'pending' }),
-    'succeeded',
-  )(refundRequest());
-  assertEquals(res.status, 422);
+Deno.test('payment-refund passes on a refusal by the database', async () => {
+  const refused = { code: '23514', message: 'payment is not a succeeded charge' };
+  const res = await refundHandler(new MemoryStore(), [], refused)(refundRequest());
+  assertEquals(res.status >= 400, true);
 });
 
 Deno.test('payment-refund requires an idempotency key', async () => {
-  const req = jsonRequest('http://localhost/functions/v1/payment-refund', {
-    body: { payment_id: paymentId, amount: 20000, reason: 'Damaged item' },
-  });
-  const res = await refundHandler(refundService([]), 'succeeded')(req);
-  assertEquals(res.status, 422);
+  assertEquals((await refundHandler()(refundRequest({}))).status, 422);
 });
 
-function payoutService(
-  updates: Record<string, unknown>[],
-  payout: Record<string, unknown> = {},
-  destination = '+255712345678',
-) {
+type Rpc = { name: string; args: Record<string, unknown> };
+
+/** `claimed: false` is a payout another request took first. */
+function payoutService(rpcs: Rpc[], payout: Record<string, unknown> = {}, claimed = true) {
   return createSupabaseMock({
-    // The database decides where a payout goes (the fleet's phone for a
-    // fleet payout, the driver's otherwise).
-    rpc: (name, args) =>
-      name === 'payout_destination_phone' && args.p_payout_id === payoutId
-        ? { data: destination, error: null }
-        : { data: null, error: null },
+    rpc: (name, args) => {
+      rpcs.push({ name, args });
+      // The database decides where a payout goes (the fleet's phone for a
+      // fleet payout, the driver's otherwise).
+      if (name === 'payout_destination_phone') {
+        return { data: payout.fleet_id ? '+255700000003' : '+255712345678', error: null };
+      }
+      if (name === 'payout_claim') return { data: claimed ? 'PO1' : null, error: null };
+      return { data: args.p_status === 'succeeded' ? 'completed' : 'failed', error: null };
+    },
     tables: {
       payouts: {
         select: () => ({
@@ -247,36 +123,26 @@ function payoutService(
           },
           error: null,
         }),
-        update: (ctx: QueryContext) => {
-          updates.push(ctx.payload as Record<string, unknown>);
-          return { data: null, error: null };
-        },
       },
-      payment_providers: { select: () => ({ data: { code: 'selcom' }, error: null }) },
+      payment_providers: { select: () => ({ data: { code: 'snippe' }, error: null }) },
     },
   });
 }
 
 function payoutHandler(
   service: ReturnType<typeof createSupabaseMock>,
-  status: 'pending' | 'succeeded' | 'failed',
-  calls: unknown[] = [],
+  outcome: 'pending' | 'succeeded' | 'failed' | Error,
+  sent: unknown[] = [],
 ) {
   return createHandler('payout-execute', (req, ctx) =>
     payoutHandle(req, ctx, {
       auth: fakeAuthDeps(),
       service,
       idempotency: new MemoryStore(),
-      userClient: () =>
-        createSupabaseMock({
-          rpc: (name, args) => {
-            calls.push({ name, args });
-            return { data: null, error: null };
-          },
-        }),
-      transfer: async (_code, amount, currency, phone, reference) => {
-        calls.push({ transfer: { amount, currency, phone, reference } });
-        return { provider_reference: 'T-1', status };
+      transfer: async (_code, input) => {
+        sent.push(input);
+        if (outcome instanceof Error) throw outcome;
+        return { provider_reference: 'T-1', status: outcome };
       },
     }),
   );
@@ -289,42 +155,76 @@ function payoutRequest() {
   });
 }
 
-Deno.test('payout-execute sends the net amount to the driver and settles the payout', async () => {
-  const updates: Record<string, unknown>[] = [];
-  const calls: unknown[] = [];
-  const res = await payoutHandler(payoutService(updates), 'pending', calls)(payoutRequest());
+const finishes = (rpcs: Rpc[]) =>
+  rpcs.filter((r) => r.name === 'payout_finish').map((r) => r.args.p_status);
+
+Deno.test('payout-execute leaves an accepted payout processing until it is confirmed', async () => {
+  const rpcs: Rpc[] = [];
+  const sent: unknown[] = [];
+  const res = await payoutHandler(payoutService(rpcs), 'pending', sent)(payoutRequest());
   assertEquals(res.status, 200);
-  assertEquals(calls, [
+  assertEquals((await res.json()).data.status, 'processing');
+  assertEquals(sent, [
     {
-      transfer: {
-        amount: 120000,
-        currency: 'TZS',
-        phone: '+255712345678',
-        reference: `payout:${payoutId}`,
-      },
+      amount: 120000,
+      currency: 'TZS',
+      phone: '+255712345678',
+      orderReference: 'PO1',
+      recipientName: 'SafeShift driver',
+      description: 'SafeShift driver payout',
     },
-    { name: 'execute_payout', args: { p_payout_id: payoutId } },
   ]);
-  assertEquals(updates[0], {
-    status: 'processing',
-    provider_reference: 'T-1',
-    failure_reason: null,
-  });
+  assertEquals(finishes(rpcs), []);
+});
+
+Deno.test('payout-execute completes a payout the gateway confirms at once', async () => {
+  const rpcs: Rpc[] = [];
+  const res = await payoutHandler(payoutService(rpcs), 'succeeded')(payoutRequest());
+  assertEquals((await res.json()).data.status, 'completed');
+  assertEquals(finishes(rpcs), ['succeeded']);
 });
 
 Deno.test("payout-execute sends a fleet payout to the fleet's payout phone", async () => {
-  const calls: unknown[] = [];
-  const service = payoutService([], { fleet_id: 'fleet-1' }, '+255700000003');
-  const res = await payoutHandler(service, 'pending', calls)(payoutRequest());
+  const sent: unknown[] = [];
+  const service = payoutService([], { fleet_id: 'fleet-1' });
+  const res = await payoutHandler(service, 'pending', sent)(payoutRequest());
   assertEquals(res.status, 200);
-  assertEquals((calls[0] as { transfer: { phone: string } }).transfer.phone, '+255700000003');
+  assertEquals((sent[0] as { phone: string }).phone, '+255700000003');
 });
 
 Deno.test('payout-execute marks a rejected transfer as failed', async () => {
-  const updates: Record<string, unknown>[] = [];
-  const res = await payoutHandler(payoutService(updates), 'failed')(payoutRequest());
-  assertEquals(res.status, 422);
-  assertEquals(updates[0].status, 'failed');
+  for (const outcome of ['failed', new ProviderError('snippe', 'no', { status: 400 })] as const) {
+    const rpcs: Rpc[] = [];
+    const res = await payoutHandler(payoutService(rpcs), outcome)(payoutRequest());
+    assertEquals(res.status >= 400, true);
+    assertEquals(finishes(rpcs), ['failed']);
+  }
+});
+
+Deno.test('payout-execute keeps a payout processing when the gateway does not answer', async () => {
+  const rpcs: Rpc[] = [];
+  const timeout = new ProviderUnavailableError('snippe', 'timed out');
+  const res = await payoutHandler(payoutService(rpcs), timeout)(payoutRequest());
+  assertEquals(res.status, 200);
+  assertEquals((await res.json()).data.status, 'processing');
+  assertEquals(finishes(rpcs), []);
+});
+
+Deno.test('payout-execute never sends a payout that is taken or on its way', async () => {
+  const sent: unknown[] = [];
+  const taken = await payoutHandler(
+    payoutService([], {}, false),
+    'succeeded',
+    sent,
+  )(payoutRequest());
+  assertEquals(taken.status, 409);
+  const onItsWay = await payoutHandler(
+    payoutService([], { status: 'processing' }),
+    'succeeded',
+    sent,
+  )(payoutRequest());
+  assertEquals((await onItsWay.json()).data.status, 'processing');
+  assertEquals(sent, []);
 });
 
 Deno.test('payout-execute does not pay a completed payout twice', async () => {

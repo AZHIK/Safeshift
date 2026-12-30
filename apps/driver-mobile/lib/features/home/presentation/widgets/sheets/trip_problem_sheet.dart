@@ -206,8 +206,8 @@ class _NoShowTileState extends ConsumerState<_NoShowTile> {
         ? tr('Checking your waiting time…', 'Inaangalia muda wako wa kusubiri…')
         : ready
         ? tr(
-            'You waited the full free time. The customer pays the cancellation fee.',
-            'Umesubiri muda wote wa bure. Mteja atalipa ada ya kughairi.',
+            'You waited the full free time. You can end this move now.',
+            'Umesubiri muda wote wa bure. Unaweza kumaliza safari hii sasa.',
           )
         : tr(
             'Available in ${_format(left!)}. Try calling the customer first.',

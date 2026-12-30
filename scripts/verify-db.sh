@@ -10,81 +10,41 @@ if ! docker inspect -f '{{.State.Running}}' "$CONTAINER" >/dev/null 2>&1; then
   exit 1
 fi
 
-for phase in 1 2 3 4 5 6 7 8 9; do
-  gateway="$ROOT/supabase/scripts/verify-phase-${phase}-schema.sql"
-  output="$(mktemp)"
+SCRIPTS="$ROOT/supabase/scripts"
+output="$(mktemp)"
+trap 'rm -f "$output"' EXIT
 
-  echo "==> Phase ${phase} schema verification"
-  if ! docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$gateway" > "$output" 2>&1; then
+# Runs one gate. It must exit cleanly, report no FAIL and, when a pattern is
+# given, print the summary line that matches it.
+run_gate() {
+  local name="$1" summary="${2:-}"
+  echo "==> $name"
+  if ! docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+    < "$SCRIPTS/$name.sql" > "$output" 2>&1 \
+    || grep -Eq '(^|[[:space:]|])FAIL([[:space:]|]|$)' <(grep -v ', 0 FAIL' "$output") \
+    || { [[ -n "$summary" ]] && ! grep -Eq "$summary" "$output"; }; then
     cat "$output"
-    rm -f "$output"
+    echo "FAILED: $name" >&2
     exit 1
   fi
+  if [[ -n "$summary" ]]; then grep -E "$summary" "$output" | tail -1; fi
+}
 
-  if ! grep -Eq "PHASE ${phase} SCHEMA VERIFICATION: [0-9]+ PASS, 0 FAIL" "$output"; then
-    cat "$output"
-    rm -f "$output"
-    exit 1
-  fi
-
-  grep -E "PHASE ${phase} SCHEMA VERIFICATION" "$output" | tail -1
-  rm -f "$output"
+# These run inside a transaction that is rolled back, so they go first: the
+# phase gates below leave fixtures behind. A new gate is picked up by itself.
+for file in "$SCRIPTS"/verify-*.sql; do
+  name="$(basename "$file" .sql)"
+  case "$name" in
+    verify-phase-*|verify-production-schema) ;;
+    *) run_gate "$name" ;;
+  esac
 done
 
-echo "==> Configuration console verification"
-output="$(mktemp)"
-if ! docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
-  < "$ROOT/supabase/scripts/verify-phase-10-config.sql" > "$output" 2>&1; then
-  cat "$output"
-  rm -f "$output"
-  exit 1
-fi
-if grep -Eq '(^|[[:space:]])FAIL([[:space:]]|$)' "$output"; then
-  cat "$output"
-  rm -f "$output"
-  exit 1
-fi
-grep -E 'PASS' "$output" | tail -12
-rm -f "$output"
+for phase in 1 2 3 4 5 6 7 8 9; do
+  run_gate "verify-phase-${phase}-schema" "PHASE ${phase} SCHEMA VERIFICATION: [0-9]+ PASS, 0 FAIL"
+done
 
-echo "==> Service types verification"
-output="$(mktemp)"
-if ! docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
-  < "$ROOT/supabase/scripts/verify-service-types.sql" > "$output" 2>&1 \
-  || ! grep -Eq 'SERVICE TYPES VERIFICATION: [0-9]+ PASS, 0 FAIL' "$output"; then
-  cat "$output"
-  rm -f "$output"
-  exit 1
-fi
-grep -E 'SERVICE TYPES VERIFICATION' "$output"
-rm -f "$output"
-
-echo "==> Pricing without weight verification"
-output="$(mktemp)"
-if ! docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
-  < "$ROOT/supabase/scripts/verify-pricing-without-weight.sql" > "$output" 2>&1 \
-  || ! grep -Eq 'PRICING WITHOUT WEIGHT VERIFICATION: [0-9]+ PASS, 0 FAIL' "$output"; then
-  cat "$output"
-  rm -f "$output"
-  exit 1
-fi
-grep -E 'PRICING WITHOUT WEIGHT VERIFICATION' "$output"
-rm -f "$output"
-
-echo "==> Payment integrity verification"
-output="$(mktemp)"
-if ! docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
-  < "$ROOT/supabase/scripts/verify-payment-integrity.sql" > "$output" 2>&1 \
-  || ! grep -Eq 'PAYMENT INTEGRITY VERIFICATION: [0-9]+ PASS, 0 FAIL' "$output"; then
-  cat "$output"
-  rm -f "$output"
-  exit 1
-fi
-grep -E 'PAYMENT INTEGRITY VERIFICATION' "$output"
-rm -f "$output"
-
-echo "==> Production schema verification"
-docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
-  < "$ROOT/supabase/scripts/verify-production-schema.sql"
+run_gate verify-phase-10-config 'PASS'
+run_gate verify-production-schema
 
 echo "All database gates passed."

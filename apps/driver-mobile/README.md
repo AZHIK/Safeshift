@@ -2,7 +2,7 @@
 
 Driver-facing Flutter application for the SafeShift logistics marketplace (Dar es Salaam).
 
-## Phase 8
+## What it does
 
 The app is connected to Supabase through `supabase_flutter` and Riverpod:
 driver profile and registration detection, availability and location updates,
@@ -28,10 +28,12 @@ hidden during an active job.
 
 ```sh
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
 flutter analyze
 flutter test
 ```
+
+Generated code (`*.g.dart`) is committed. After changing a `@riverpod` provider,
+run `dart run build_runner build --delete-conflicting-outputs`.
 
 ## Environment and running
 

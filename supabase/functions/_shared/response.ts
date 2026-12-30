@@ -4,7 +4,7 @@ import type { ApiEnvelope } from './types/index.ts';
 export const CORS_HEADERS: Record<string, string> = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers':
-    'authorization, apikey, content-type, x-idempotency-key, x-request-id, x-cron-secret, x-internal-secret, x-selcom-signature, x-flutterwave-signature, x-signature, x-webhook-signature, verif-hash',
+    'authorization, apikey, content-type, x-idempotency-key, x-request-id, x-cron-secret, x-internal-secret, x-signature, x-webhook-signature',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
   'access-control-max-age': '86400',
 };

@@ -148,6 +148,10 @@ curl -fsS -X POST "$BASE_URL/storage/v1/object/job-evidence/$PARCEL_PATH" \
 api "$CUSTOMER_TOKEN" POST /rest/v1/rpc/job_attach_parcel_photos \
   "$(jq -nc --arg job "$JOB_ID" --arg photo "$PARCEL_PATH" '{p_job_id:$job,p_photo_paths:[$photo]}')" >/dev/null
 
+# Go online as the driver app does, so the result does not depend on what ran
+# before this script.
+api "$DRIVER_TOKEN" PATCH "/rest/v1/drivers?id=eq.$DRIVER_ID" '{"is_available": true}' >/dev/null
+
 DISPATCH="$(api "$CUSTOMER_TOKEN" POST /rest/v1/rpc/match_dispatch \
   "$(jq -nc --arg job "$JOB_ID" '{
     p_job_id: $job, p_radius_km: 20, p_limit: 5, p_timeout_seconds: 60

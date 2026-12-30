@@ -32,10 +32,12 @@ the Management API, then link it. Do not reuse the development project.
 ## 3. Push migrations
 
 ```bash
-npx --yes supabase db push
+npx --yes supabase db push --remote
 ```
 
-Confirm the migration history ends at `0123_phase_8_chat_threads.sql`. The push
+The CLI pushes to the **local** database without `--remote`. Confirm that
+`npx --yes supabase migration list --remote` ends at the newest file in
+`supabase/migrations/`. The push
 creates the Phase 8 RPCs, `job_delivery_codes`, the four private storage buckets,
 their RLS policies, and the `job_offers` Realtime publication entry.
 
@@ -55,8 +57,8 @@ The file inserts only reference/configuration data:
 - document types, vehicle makes/types/models, equipment, cargo catalogue
 - verification checklist templates
 - regulated tariff and published pricing plans/versions/rates
-- cancellation policies, rating categories, dispatch rule
-- payment providers, tax rates, commission rules
+- rating categories, dispatch rule
+- payment provider, commission rules
 - notification templates, prohibited items, support categories, retention policy
 
 It contains no `auth.users`, `profiles`, `customers`, `drivers`, `vehicles`,
@@ -127,8 +129,8 @@ curl -sS -X POST "https://${STAGING_PROJECT_REF}.supabase.co/auth/v1/admin/users
 
 The app calls `ensure_my_profile('customer', ...)` on first OTP login. A driver
 UAT account additionally needs a controlled `drivers` row and verified vehicle;
-create that fixture through a service-role SQL session or the future Phase 9
-onboarding flow. It is UAT data, not seed configuration, and must be documented
+create that fixture through the driver app's sign-up and an approval in the
+console. It is UAT data, not seed configuration, and must be documented
 in the UAT ticket.
 
 ## 6. Edge Functions
@@ -137,7 +139,7 @@ The Phase 8 mobile flows use PostgREST RPCs and Storage directly. Deploy the
 Phase 7 Edge Functions only when testing provider integrations:
 
 ```bash
-npx --yes supabase functions deploy --project-ref "$STAGING_PROJECT_REF"
+npx --yes supabase functions deploy --remote="$STAGING_PROJECT_REF"
 ```
 
 Set function secrets in the Supabase dashboard or CLI secret store. Do not put
@@ -168,7 +170,7 @@ Run against the local stack first, then repeat the device-only items in staging.
 ### Environment and build
 
 - [ ] `flutter pub get`, `flutter analyze`, and `flutter test` pass in both apps.
-- [ ] `npx supabase db reset` completes through migration `0123` and all local
+- [ ] `npx supabase db reset` completes with all migrations and local
       seeds.
 - [ ] `verify-phase-8-schema.sql` reports `20 PASS, 0 FAIL`.
 - [ ] `verify-phase-8-integration.sh` reports `0 failed`.
@@ -250,4 +252,4 @@ Record these as blockers, not passed checks, until credentials/hardware exist:
 - universal-link association files, entitlement, and domain verification;
 - Maps and payment provider sandbox credentials;
 - camera/gallery and background-location device testing;
-- Phase 5 refund/payout settlement and compensation decisions.
+- refund and compensation decisions.

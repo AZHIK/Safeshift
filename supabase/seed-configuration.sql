@@ -73,7 +73,6 @@ insert into public.admin_permissions_catalog (permission_key, description, categ
   ('manage_surge',                 'Create and modify demand surge multipliers',          'pricing'),
   ('view_all_jobs',                'View every job and operational record',               'operations'),
   ('assign_drivers',               'Assign drivers and vehicles to jobs',                 'operations'),
-  ('manage_cancellation_policies', 'Manage country cancellation policies',                'operations'),
   ('manage_dispatch',              'Manage dispatch rules and matching configuration',    'operations'),
   ('manage_ratings',               'Manage rating categories and moderation',             'support'),
   ('view_all_ratings',             'View every rating and rating report',                 'support'),
@@ -86,7 +85,7 @@ select 'super_admin', p.permission_key
 from public.admin_permissions_catalog p
 where p.permission_key in (
   'view_all_quotes', 'manage_surge', 'view_all_jobs', 'assign_drivers',
-  'manage_cancellation_policies', 'manage_dispatch', 'manage_ratings',
+  'manage_dispatch', 'manage_ratings',
   'view_all_ratings', 'view_all_disputes', 'resolve_disputes'
 )
 on conflict do nothing;
@@ -96,7 +95,6 @@ insert into public.admin_role_permissions (role_name, permission_key) values
   ('operations_admin', 'manage_surge'),
   ('operations_admin', 'view_all_jobs'),
   ('operations_admin', 'assign_drivers'),
-  ('operations_admin', 'manage_cancellation_policies'),
   ('operations_admin', 'manage_dispatch'),
   ('operations_admin', 'view_all_ratings'),
   ('operations_admin', 'view_all_disputes'),
@@ -108,7 +106,6 @@ insert into public.admin_role_permissions (role_name, permission_key) values
   ('support_agent',    'resolve_disputes'),
   ('finance_admin',    'view_all_quotes'),
   ('finance_admin',    'view_all_jobs'),
-  ('finance_admin',    'manage_cancellation_policies'),
   ('finance_admin',    'view_all_disputes'),
   ('analyst',          'view_all_quotes'),
   ('analyst',          'view_all_jobs'),
@@ -136,7 +133,6 @@ insert into public.admin_permissions_catalog (permission_key, description, categ
   ('view_all_wallets',          'View every wallet and wallet ledger',                'finance'),
   ('manage_commission',         'Manage commission rules',                            'finance'),
   ('view_all_commissions',      'View every commission ledger entry',                 'finance'),
-  ('manage_taxes',              'Manage country tax rates',                           'compliance'),
   ('view_payouts',              'View payout batches and driver payouts',             'finance'),
   ('process_payouts',           'Create and execute payouts',                         'finance'),
   ('view_invoices',             'View all business invoices',                         'finance'),
@@ -150,7 +146,7 @@ from public.admin_permissions_catalog p
 where p.permission_key in (
   'manage_payments', 'view_all_payment_methods', 'process_refunds', 'view_all_payments',
   'view_payment_webhooks', 'view_all_refunds', 'view_all_wallets', 'manage_commission',
-  'view_all_commissions', 'manage_taxes', 'view_payouts', 'process_payouts',
+  'view_all_commissions', 'view_payouts', 'process_payouts',
   'view_invoices', 'manage_invoices', 'view_fleet_billing'
 )
 on conflict do nothing;
@@ -165,7 +161,6 @@ insert into public.admin_role_permissions (role_name, permission_key) values
   ('finance_admin', 'view_all_wallets'),
   ('finance_admin', 'manage_commission'),
   ('finance_admin', 'view_all_commissions'),
-  ('finance_admin', 'manage_taxes'),
   ('finance_admin', 'view_payouts'),
   ('finance_admin', 'process_payouts'),
   ('finance_admin', 'view_invoices'),
@@ -347,10 +342,27 @@ select cron.schedule(
 );
 
 
+-- From migration 0229_payout_confirmation_and_reconciliation.sql
+select cron.schedule(
+  'safeshift_payment_reconcile',
+  '*/2 * * * *',
+  $$select private.invoke_payment_reconcile();$$
+);
+
+-- safeshift_retention deletes rows only. Expired export files live in Storage,
+-- which only the Edge Function can clean.
+select cron.schedule(
+  'safeshift_storage_retention',
+  '30 5 * * *',
+  $$select private.invoke_scheduled_function('scheduled-retention');$$
+);
+
+
 -- From migration 0119_phase_7_edge_function_support.sql
 insert into public.edge_function_config (function_name, url) values
   ('scheduled-daily-metrics', null),
   ('scheduled-demand-capture', null),
+  ('scheduled-payment-reconcile', null),
   ('scheduled-retention', null)
 on conflict (function_name) do nothing;
 
@@ -582,7 +594,6 @@ insert into public.admin_role_permissions (role_name, permission_key) values
   ('operations_admin',   'manage_cargo_catalog'),
   ('operations_admin',   'manage_document_types'),
   ('operations_admin',   'manage_dispatch'),
-  ('operations_admin',   'manage_cancellation_policies'),
   ('verification_admin', 'manage_document_types'),
   ('support_agent',      'manage_support')
 on conflict do nothing;

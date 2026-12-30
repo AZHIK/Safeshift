@@ -1,6 +1,6 @@
 # shared-types
 
-Shared TypeScript contracts for `apps/web`, `supabase/functions`, and any future
+Shared TypeScript contracts for `apps/web`, `apps/admin-console`, `supabase/functions`, and any future
 TypeScript service.
 
 ## Contents
@@ -41,7 +41,7 @@ With the local Supabase stack running:
 pnpm db:types
 ```
 
-The generated file is intentionally excluded from Prettier. Commit it whenever
+`db:types` also formats the file; `pnpm format` skips it. Commit it whenever
 the schema changes so type changes are reviewed with the migration.
 
 ## Rules

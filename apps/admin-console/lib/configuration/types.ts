@@ -87,7 +87,7 @@ export type ConfigField = {
   max?: number;
   step?: number;
   /**
-   * The form shows the stored number times this factor. A tax rate stored as
+   * The form shows the stored number times this factor. A rate stored as
    * 0.18 uses 100, so staff enter and see 18. min, max and step apply to the
    * number as shown.
    */

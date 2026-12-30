@@ -25,7 +25,6 @@ final quoteProvider = FutureProvider.autoDispose<Quote?>((ref) async {
     distanceFee: snapshot.distanceFee,
     timeFee: snapshot.timeFee,
     cargoHandlingFee: 0,
-    vat: snapshot.vat,
     total: snapshot.total,
     vehicleClassId: draft.vehicleClass.id,
   );

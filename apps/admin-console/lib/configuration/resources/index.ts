@@ -24,12 +24,7 @@ import {
   regionsResource,
   serviceZonesResource,
 } from './geography';
-import {
-  cancellationPoliciesResource,
-  dispatchRulesResource,
-  featureFlagsResource,
-  ratingCategoriesResource,
-} from './platform';
+import { dispatchRulesResource, featureFlagsResource, ratingCategoriesResource } from './platform';
 import { documentTypesResource, verificationChecklistsResource } from './verification';
 import { prohibitedItemsResource, supportCategoriesResource } from './support';
 import {
@@ -63,7 +58,6 @@ export const supportCategories = supportCategoriesResource;
 export const notificationTemplates = notificationTemplatesResource;
 export const localizationStrings = localizationStringsResource;
 export const featureFlags = featureFlagsResource;
-export const cancellationPolicies = cancellationPoliciesResource;
 export const dispatchRules = dispatchRulesResource;
 export const ratingCategories = ratingCategoriesResource;
 export const adminRoles = adminRolesResource;
@@ -94,7 +88,6 @@ export const CONFIGURATION_RESOURCES: Record<string, ConfigResource> = {
   'notification-templates': notificationTemplates,
   'localization-strings': localizationStrings,
   'feature-flags': featureFlags,
-  'cancellation-policies': cancellationPolicies,
   'dispatch-rules': dispatchRules,
   'rating-categories': ratingCategories,
   'admin-roles': adminRoles,
@@ -186,7 +179,6 @@ export const CONFIGURATION_GROUPS: ConfigNavGroup[] = [
   {
     label: '5. Pricing',
     items: [
-      item('tax-rates', 'Tax Rates', policyResources['tax-rates']),
       item('commission-rules', 'Commission Rules', policyResources['commission-rules']),
       item('surge', 'Surge Windows', policyResources.surge),
       item('zone-overrides', 'Zone Price Overrides', policyResources['zone-overrides']),
@@ -195,7 +187,6 @@ export const CONFIGURATION_GROUPS: ConfigNavGroup[] = [
   {
     label: '6. Operating rules',
     items: [
-      item('cancellation-policies', 'Cancellation Policies', cancellationPolicies),
       item('dispatch-rules', 'Dispatch Rules', dispatchRules),
       item('feature-flags', 'Feature Flags', featureFlags),
       item('rating-categories', 'Rating Categories', ratingCategories),
@@ -239,7 +230,6 @@ export const CONFIGURATION_GROUPS: ConfigNavGroup[] = [
 export const CONFIGURATION_PERMISSIONS = [
   'manage_surge',
   'manage_commission',
-  'manage_taxes',
   'adjust_pricing',
   'manage_retention',
   'manage_configuration',
@@ -251,7 +241,6 @@ export const CONFIGURATION_PERMISSIONS = [
   'manage_notifications',
   'manage_localization',
   'manage_features',
-  'manage_cancellation_policies',
   'manage_dispatch',
   'manage_ratings',
   'manage_countries',
@@ -278,7 +267,6 @@ export const CONFIGURATION_UMBRELLA_PERMISSIONS = [
   'manage_notifications',
   'manage_localization',
   'manage_features',
-  'manage_cancellation_policies',
   'manage_dispatch',
   'manage_ratings',
   'manage_countries',
@@ -306,7 +294,6 @@ export const CONFIGURATION_SLUG_BY_TABLE: Record<string, string> = {
   notification_templates: 'notification-templates',
   localization_strings: 'localization-strings',
   feature_flags: 'feature-flags',
-  cancellation_policies: 'cancellation-policies',
   dispatch_rules: 'dispatch-rules',
   rating_categories: 'rating-categories',
   admin_roles: 'admin-roles',

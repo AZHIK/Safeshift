@@ -1,14 +1,14 @@
 # payout-execute
 
-Executes a driver payout through Selcom or Flutterwave.
+Sends one staff payout to a driver or fleet through Snippe.
 
 - **Auth:** `process_payouts` permission.
-- **Method:** `POST`.
-- **Headers:** `X-Idempotency-Key` is required.
-- **Body:** `{ payout_id, provider_code? }`.
+- **Method:** `POST`. `X-Idempotency-Key` is required.
+- **Body:** `{ payout_id }`.
 - **Response:** `{ payout_id, status, provider_reference }`.
+- **Secrets:** `SNIPPE_API_KEY`.
 
-The handler moves an approved payout to `processing`, looks up the driver's payout phone, initiates
-the provider transfer, then calls the Phase 5 `execute_payout` RPC with the user's JWT to complete
-the payout and debit the wallet. Already-completed payouts are returned idempotently. Provider
-rejection marks the payout failed and records a dead letter.
+`payout_claim` moves a pending payout to `processing`, so two requests can never send it twice. It
+becomes `completed`, and the wallet is debited, only when Snippe confirms delivery. A clear refusal
+marks it failed. If Snippe does not answer it stays `processing`; after 30 minutes it appears under
+"Needs attention" on the Payouts page.

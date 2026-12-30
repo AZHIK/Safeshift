@@ -21,7 +21,9 @@ Supabase Auth **Send SMS hook**. Every phone OTP is delivered through Meseji
    secret there and set it: `supabase secrets set SEND_SMS_HOOK_SECRET='v1,whsec_...'`.
 4. Authentication → Sign In / Providers: keep **Phone** and **Google** on
    (Google setup: `docs/google-oauth-login-setup.md`);
-   turn **Email** sign-ups off. URL Configuration must list
+   keep **Email** on too, because staff sign in to the console with it, and enable the
+   **Before User Created** hook with `public.before_user_created_hook`, which refuses public
+   email sign-ups. URL Configuration must list
    `safeshift://login-callback` as a redirect URL.
 
 The phone number and code are never logged.

@@ -1,5 +1,11 @@
 # Phase 7 — Edge Functions Implementation
 
+> **No tax in this phase** (migration 0232): VAT and withholding are held at zero, and `tax_rates`,
+> its functions and `manage_taxes` are gone. The tax parts below describe the original design.
+
+> **Superseded in part:** Snippe is now the only payment gateway and other gateways'
+> code is gone. For current behaviour see `supabase/functions/README.md`.
+
 - **Status:** Implemented locally; not deployed
 - **Date:** 2026-10-28
 - **Scope ADR:** `docs/architecture/0015-phase-7-integrations-automation.md`

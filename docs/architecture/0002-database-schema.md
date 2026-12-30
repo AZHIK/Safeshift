@@ -1,5 +1,8 @@
 # Design 0002 — SafeShift Database Schema (written design, not SQL)
 
+> **Superseded in part:** Snippe is now the only payment gateway and other gateways'
+> code is gone. For current behaviour see `supabase/functions/README.md`.
+
 - **Status:** Accepted (design) — SQL migrations to be written in Sprint 2 from this document
 - **Date:** 2026-10-07 (Sprint 1)
 - **Source of truth at runtime:** Supabase Postgres with PostGIS — the single core data layer

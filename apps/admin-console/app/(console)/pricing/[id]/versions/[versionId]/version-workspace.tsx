@@ -24,7 +24,6 @@ const LINES: [string, string][] = [
   ['waiting_charge', 'Waiting'],
   ['multi_stop_charge', 'Extra stops'],
   ['subtotal', 'Subtotal'],
-  ['vat', 'VAT'],
   ['total', 'Total'],
 ];
 

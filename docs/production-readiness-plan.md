@@ -1,7 +1,9 @@
 # SafeShift production readiness plan
 
-Status: in progress. This plan covers the current working tree, including the
-uncommitted courier and configuration work through migration 0140. The assumed
+Status: written at migration 0142 and kept as a record. The database gates and
+admin, function and integration checks it calls pending now run in CI, and payment
+is settled: cash or Snippe after delivery. Staging, real devices, monitoring and
+business sign-off are still open. The assumed
 first release includes the customer and driver mobile apps, admin console, trip
 sharing page, and Supabase backend. Customer web booking is a separate scope
 decision. Payment timing and cash policy require a product decision.

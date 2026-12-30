@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { alertStatusLabel, isSos, sortAlerts, type AlertRow } from '@/lib/alerts';
-import { buildPayload, rowToValues } from '@/lib/configuration/validation';
-import { policyResources } from '@/lib/configuration/resources/policies';
 import { formatDeadline, fromStaffInput, toStaffInput } from '@/lib/format';
 import { safeReturnPath, withMessage } from '@/lib/return-path';
 
@@ -48,16 +46,6 @@ describe('East Africa Time', () => {
     expect(toStaffInput('2026-11-25T11:00:00Z')).toBe('2026-11-25T14:00');
     expect(fromStaffInput('2026-11-25T14:00')).toBe('2026-11-25T11:00:00.000Z');
     expect(fromStaffInput('not a date')).toBeNull();
-  });
-});
-
-describe('tax rate as a percentage', () => {
-  const taxRates = policyResources['tax-rates'];
-
-  it('shows a stored 0.18 as 18 and saves 18 as 0.18', () => {
-    expect(rowToValues(taxRates, { rate: 0.18 }).rate).toBe(18);
-    expect(buildPayload(taxRates, { ...rowToValues(taxRates, {}), rate: '18' }).rate).toBe(0.18);
-    expect(buildPayload(taxRates, { ...rowToValues(taxRates, {}), rate: '7.5' }).rate).toBe(0.075);
   });
 });
 

@@ -1,0 +1,7 @@
+# Copy to key.properties (git-ignored) and fill in. storeFile is relative to
+# this android/ folder, or an absolute path. Keep a backup of the keystore: an
+# app that loses its upload key needs Google's help to publish again.
+storeFile=upload-keystore.jks
+storePassword=
+keyAlias=upload
+keyPassword=

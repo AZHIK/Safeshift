@@ -138,26 +138,7 @@ export const quoteSchema = z
     return { ...value, service_details: parsed.data as Record<string, unknown> };
   });
 
-export const paymentInitiateSchema = z
-  .object({
-    job_id: z.string().uuid(),
-    amount: z.number().positive().optional(),
-    phone: z.string().trim().min(7).max(32).optional(),
-    card_token: z.string().trim().min(1).max(500).optional(),
-    payment_method_id: optionalUuid,
-  })
-  .refine(
-    (value) =>
-      value.phone !== undefined ||
-      value.card_token !== undefined ||
-      value.payment_method_id !== undefined,
-    {
-      message: 'phone, card_token, or payment_method_id is required',
-      path: ['phone'],
-    },
-  );
-
-const gatewayCode = z.enum(['selcom', 'flutterwave', 'clickpesa', 'snippe']);
+const gatewayCode = z.enum(['snippe']);
 const mobileMoneyPhone = z
   .string()
   .trim()

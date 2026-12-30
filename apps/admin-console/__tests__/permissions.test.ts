@@ -24,7 +24,6 @@ vi.mock('@/lib/configuration/guard', () => ({
 
 /** The permission each configuration page is expected to require. */
 const EXPECTED: Record<string, string> = {
-  'tax-rates': 'manage_taxes',
   'commission-rules': 'manage_commission',
   surge: 'manage_surge',
   'zone-overrides': 'adjust_pricing',
@@ -54,7 +53,6 @@ const EXPECTED: Record<string, string> = {
   'notification-templates': 'manage_notifications',
   'localization-strings': 'manage_localization',
   'feature-flags': 'manage_features',
-  'cancellation-policies': 'manage_cancellation_policies',
   'dispatch-rules': 'manage_dispatch',
   'rating-categories': 'manage_ratings',
   'admin-roles': 'manage_admins',
@@ -110,7 +108,6 @@ describe('configuration permissions', () => {
       'manage_notifications',
       'manage_localization',
       'manage_features',
-      'manage_cancellation_policies',
       'manage_dispatch',
       'manage_ratings',
       'manage_countries',
@@ -129,7 +126,6 @@ describe('configuration permissions', () => {
       'manage_cargo_catalog',
       'manage_document_types',
       'manage_dispatch',
-      'manage_cancellation_policies',
       'manage_countries',
       'manage_geography',
     ];
@@ -149,7 +145,6 @@ describe('configuration permissions', () => {
     expect(visible).toContain('cargo-types');
     expect(visible).toContain('document-types');
     expect(visible).toContain('dispatch-rules');
-    expect(visible).toContain('cancellation-policies');
 
     // Not part of the operations remit.
     expect(visible).not.toContain('notification-templates');

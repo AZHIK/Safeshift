@@ -64,8 +64,6 @@ export default async function Invoice({
           ))}
         />
         <section className="card card-pad">
-          <p>Subtotal · {money(i.subtotal)}</p>
-          <p>Tax · {money(i.tax_amount)}</p>
           <strong>Total · {money(i.total)}</strong>
           {i.due_at && <p>Due · {formatDate(i.due_at)}</p>}
         </section>

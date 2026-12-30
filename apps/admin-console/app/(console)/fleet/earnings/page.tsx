@@ -15,7 +15,6 @@ type Earnings = {
     jobs: number;
     gross: number;
     commission: number;
-    withholding: number;
     net: number;
     paid: number;
     currency: string | null;
@@ -114,11 +113,7 @@ export default async function FleetEarningsPage({
             <MetricCard
               label="Earned by the fleet"
               value={money(earnings.totals.net)}
-              note={
-                earnings.totals.withholding > 0
-                  ? `After ${money(earnings.totals.withholding)} withholding tax`
-                  : 'After commission'
-              }
+              note="After commission"
             />
             <MetricCard
               label="Paid out"

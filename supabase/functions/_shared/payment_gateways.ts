@@ -1,27 +1,14 @@
 /**
- * One interface over every payment gateway, so the Edge Functions never
- * branch on a provider name. Which gateway is used is data: the
- * payment_providers row that is active (and default) for the country.
- *
- * Adding a gateway: write its client in providers/, add an adapter here, and
- * register its code in `paymentGateway()`.
+ * The payment gateway behind one small interface, so the Edge Functions can be
+ * tested without Snippe. Snippe is the only gateway; it collects mobile money
+ * and pays out, and has no refund API (staff send refunds by hand).
  */
 import { ProviderError, ValidationError } from './errors.ts';
-import {
-  clickPesaClient,
-  flutterwaveClient,
-  selcomClient,
-  snippeClient,
-} from './provider_factory.ts';
-import { type ClickPesaClient, mapClickPesaStatus } from './providers/clickpesa.ts';
-import type { FlutterwaveClient } from './providers/flutterwave.ts';
-import type { SelcomClient } from './providers/selcom.ts';
+import { snippeClient } from './provider_factory.ts';
 import { mapSnippeStatus, type SnippeClient } from './providers/snippe.ts';
 import type { SupabaseClient } from './db.ts';
-import type { RefundResult } from './types/index.ts';
-import { parseFlutterwaveWebhook, parseSelcomWebhook } from './webhooks.ts';
 
-export const GATEWAY_CODES = ['selcom', 'flutterwave', 'clickpesa', 'snippe'] as const;
+export const GATEWAY_CODES = ['snippe'] as const;
 export type GatewayCode = (typeof GATEWAY_CODES)[number];
 
 export type TerminalStatus = 'succeeded' | 'failed' | 'cancelled';
@@ -58,7 +45,7 @@ export interface PayoutResult {
 }
 
 export interface GatewayEvent {
-  kind: 'payment' | 'payout' | 'refund';
+  kind: 'payment' | 'payout';
   eventType: string;
   eventId: string;
   /** The gateway's id for the transaction, as returned by collect(). */
@@ -86,7 +73,6 @@ export interface PaymentGateway {
   confirm?(providerReference: string): Promise<GatewayStatus>;
   /** The same check for a payout, so a lost webhook cannot leave it open. */
   confirmPayout?(providerReference: string): Promise<PayoutResult['status']>;
-  refund?(providerReference: string, amount: number, reason: string): Promise<RefundResult>;
   payout?(input: PayoutInput): Promise<PayoutResult>;
 }
 
@@ -107,69 +93,6 @@ export function webhookUrl(code: GatewayCode): string | undefined {
 
 function str(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
-}
-
-// ---------------------------------------------------------------------------
-// ClickPesa
-// ---------------------------------------------------------------------------
-export class ClickPesaGateway implements PaymentGateway {
-  readonly code = 'clickpesa' as const;
-  constructor(private readonly client: ClickPesaClient) {}
-
-  async collect(input: CollectInput): Promise<CollectResult> {
-    const result = await this.client.initiateUssdPush({
-      amount: input.amount,
-      currency: input.currency,
-      phone: input.phone,
-      orderReference: input.orderReference,
-    });
-    const status = mapClickPesaStatus(result.status);
-    // ClickPesa is queried by orderReference, so that is the provider reference.
-    return {
-      provider_reference: result.orderReference,
-      status: status === 'cancelled' ? 'failed' : status,
-      redirect_url: null,
-    };
-  }
-
-  verifyWebhook(_headers: Headers, _rawBody: string, payload: Record<string, unknown>) {
-    return this.client.verifyWebhookChecksum(payload);
-  }
-
-  parseWebhook(payload: Record<string, unknown>): GatewayEvent {
-    const event = (str(payload.event) ?? 'UNKNOWN').toUpperCase();
-    const data = (payload.data ?? {}) as Record<string, unknown>;
-    const ref = str(data.orderReference);
-    const kind: GatewayEvent['kind'] = event.startsWith('PAYOUT') ? 'payout' : 'payment';
-    let status: GatewayStatus;
-    if (event === 'PAYMENT RECEIVED') status = 'succeeded';
-    else if (event === 'PAYMENT FAILED') status = 'failed';
-    else if (event === 'PAYOUT REFUNDED' || event === 'PAYOUT REVERSED') status = 'failed';
-    else if (event === 'PAYOUT INITIATED') status = 'pending';
-    else status = mapClickPesaStatus(data.status);
-    const amount = Number(data.collectedAmount ?? data.amount ?? NaN);
-    return {
-      kind,
-      eventType: event,
-      // ClickPesa sends no event id: transaction id + event is unique.
-      eventId: `${event}:${str(data.id) ?? ref ?? 'unknown'}`,
-      providerReference: ref,
-      orderReference: ref,
-      status,
-      amount: Number.isFinite(amount) ? amount : null,
-      failureReason: status === 'failed' ? (str(data.message) ?? event.toLowerCase()) : null,
-    };
-  }
-
-  async confirm(providerReference: string): Promise<GatewayStatus> {
-    const result = await this.client.queryPayment(providerReference);
-    return result?.status ?? 'pending';
-  }
-
-  async payout(input: PayoutInput): Promise<PayoutResult> {
-    const result = await this.client.createMobileMoneyPayout(input);
-    return { provider_reference: input.orderReference, status: result.status };
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -247,126 +170,14 @@ export class SnippeGateway implements PaymentGateway {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Selcom and Flutterwave: the existing clients behind the same interface
-// ---------------------------------------------------------------------------
-export class SelcomGateway implements PaymentGateway {
-  readonly code = 'selcom' as const;
-  constructor(private readonly client: SelcomClient) {}
-
-  async collect(input: CollectInput): Promise<CollectResult> {
-    return await this.client.initiatePayment(
-      input.amount,
-      input.currency,
-      input.phone,
-      input.orderReference,
-      input.description,
-    );
-  }
-
-  verifyWebhook(headers: Headers, rawBody: string) {
-    return this.client.verifyWebhookSignature(headers, rawBody);
-  }
-
-  parseWebhook(payload: Record<string, unknown>): GatewayEvent {
-    const event = parseSelcomWebhook(payload);
-    return {
-      kind: event.eventType.toLowerCase().includes('refund') ? 'refund' : 'payment',
-      eventType: event.eventType,
-      eventId: event.eventId ?? `${event.eventType}:${event.providerReference}:${event.status}`,
-      providerReference: event.providerReference,
-      orderReference: null,
-      status: event.status,
-      amount: event.amount,
-      failureReason: event.status === 'failed' ? 'provider reported failure' : null,
-    };
-  }
-
-  async confirm(providerReference: string): Promise<GatewayStatus> {
-    return (await this.client.verifyPayment(providerReference)).status;
-  }
-
-  refund(providerReference: string, amount: number, reason: string) {
-    return this.client.refundPayment(providerReference, amount, reason);
-  }
-
-  payout(input: PayoutInput): Promise<PayoutResult> {
-    return this.client.initiatePayout(
-      input.amount,
-      input.currency,
-      input.phone,
-      input.orderReference,
-      input.description,
-    );
-  }
-}
-
-export class FlutterwaveGateway implements PaymentGateway {
-  readonly code = 'flutterwave' as const;
-  constructor(private readonly client: FlutterwaveClient) {}
-
-  async collect(input: CollectInput): Promise<CollectResult> {
-    return await this.client.initiatePayment(
-      input.amount,
-      input.currency,
-      input.phone,
-      input.orderReference,
-      input.description,
-    );
-  }
-
-  verifyWebhook(headers: Headers, rawBody: string) {
-    return this.client.verifyWebhookSignature(headers, rawBody);
-  }
-
-  parseWebhook(payload: Record<string, unknown>): GatewayEvent {
-    const event = parseFlutterwaveWebhook(payload);
-    const data = (payload.data ?? payload) as Record<string, unknown>;
-    return {
-      kind: event.eventType.toLowerCase().includes('refund') ? 'refund' : 'payment',
-      eventType: event.eventType,
-      eventId: event.eventId ?? `${event.eventType}:${event.providerReference}:${event.status}`,
-      providerReference: event.providerReference,
-      orderReference: str(data.tx_ref),
-      status: event.status,
-      amount: event.amount,
-      failureReason: event.status === 'failed' ? 'provider reported failure' : null,
-    };
-  }
-
-  async confirm(providerReference: string): Promise<GatewayStatus> {
-    return (await this.client.verifyPayment(providerReference)).status;
-  }
-
-  refund(providerReference: string, amount: number, reason: string) {
-    return this.client.refundPayment(providerReference, amount, reason);
-  }
-
-  payout(input: PayoutInput): Promise<PayoutResult> {
-    return this.client.initiateTransfer(
-      input.amount,
-      input.currency,
-      input.phone,
-      input.orderReference,
-      input.description,
-    );
-  }
-}
-
 export function isGatewayCode(code: string): code is GatewayCode {
   return (GATEWAY_CODES as readonly string[]).includes(code);
 }
 
 export async function paymentGateway(code: string, requestId?: string): Promise<PaymentGateway> {
   switch (code) {
-    case 'clickpesa':
-      return new ClickPesaGateway(await clickPesaClient(requestId));
     case 'snippe':
       return new SnippeGateway(await snippeClient(requestId));
-    case 'selcom':
-      return new SelcomGateway(await selcomClient(requestId));
-    case 'flutterwave':
-      return new FlutterwaveGateway(await flutterwaveClient(requestId));
     default:
       throw new ValidationError(`Payment provider ${code} is not supported`);
   }
@@ -425,16 +236,6 @@ export async function settleJobPayment(
   });
   if (error) throw error;
   return status;
-}
-
-export function requireRefunds(gateway: PaymentGateway): NonNullable<PaymentGateway['refund']> {
-  if (!gateway.refund) {
-    throw new ProviderError(
-      gateway.code,
-      `${gateway.code} has no refund API; complete the refund manually`,
-    );
-  }
-  return gateway.refund.bind(gateway);
 }
 
 export function requirePayouts(gateway: PaymentGateway): NonNullable<PaymentGateway['payout']> {

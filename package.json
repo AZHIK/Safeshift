@@ -20,7 +20,7 @@
     "db:start": "npx --yes supabase start",
     "db:stop": "npx --yes supabase stop",
     "db:reset": "npx --yes supabase db reset",
-    "db:types": "npx --yes supabase gen types typescript --local --schema public > packages/shared-types/src/database.generated.ts",
+    "db:types": "npx --yes supabase gen types typescript --local --schema public > packages/shared-types/src/database.generated.ts && prettier --ignore-path /dev/null --write packages/shared-types/src/database.generated.ts",
     "db:verify": "bash scripts/verify-db.sh",
     "db:watch-otp": "bash scripts/watch-local-otp.sh",
     "catalog:icons": "bash scripts/upload-catalog-icons.sh",

@@ -23,7 +23,7 @@ function field(formData: FormData, name: string): string {
   return String(formData.get(name) ?? '').trim();
 }
 
-/** Issues a refund through the payment-refund function (provider + ledger). */
+/** Records a refund through the payment-refund function. Staff send the money. */
 export async function refundPaymentAction(formData: FormData) {
   await requireArea('payments');
   const paymentId = field(formData, 'payment_id');
@@ -61,7 +61,7 @@ export async function refundPaymentAction(formData: FormData) {
   const problem = validateRefund(input, refundable);
   if (problem) go(back, 'error', problem);
 
-  const { data, error } = await supabase.functions.invoke('payment-refund', {
+  const { error } = await supabase.functions.invoke('payment-refund', {
     body: {
       payment_id: paymentId,
       amount: input.amount,
@@ -70,16 +70,13 @@ export async function refundPaymentAction(formData: FormData) {
     },
     headers: { 'x-idempotency-key': idempotencyKey },
   });
-  if (error) go(back, 'error', `Refund not sent: ${await edgeErrorMessage(error)}`);
+  if (error) go(back, 'error', `Refund not recorded: ${await edgeErrorMessage(error)}`);
 
   revalidatePath('/payments', 'layout');
-  const status = (data as { data?: { status?: string } } | null)?.data?.status;
   go(
     back,
     'ok',
-    status === 'succeeded'
-      ? 'Refund paid out.'
-      : 'Refund accepted by the provider and processing. It completes when the provider confirms.',
+    'Refund recorded. Send the money to the customer, then mark the refund as paid with the transfer reference.',
   );
 }
 

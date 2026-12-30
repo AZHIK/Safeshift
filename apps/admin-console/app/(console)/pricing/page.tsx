@@ -27,7 +27,6 @@ type VersionRow = VersionTiming & {
         per_km_rate: number;
         per_min_rate: number;
         minimum_charge: number;
-        vat_rate: number;
       }[]
     | null;
 };
@@ -94,9 +93,7 @@ export default async function PricingPage({
   const { data: baseRateData, error: baseRateError } = versionIds.length
     ? await supabase
         .from('pricing_plan_base_rates')
-        .select(
-          'pricing_plan_version_id, base_fare, per_km_rate, per_min_rate, minimum_charge, vat_rate',
-        )
+        .select('pricing_plan_version_id, base_fare, per_km_rate, per_min_rate, minimum_charge')
         .in('pricing_plan_version_id', versionIds)
     : { data: [], error: null };
   const baseRatesByVersion = new Map(
@@ -242,8 +239,7 @@ export default async function PricingPage({
                   {formatMoney(rates.per_min_rate, active.currency_code)}/min
                 </div>
                 <div className="small muted">
-                  Minimum {formatMoney(rates.minimum_charge, active.currency_code)} · VAT{' '}
-                  {Number(rates.vat_rate ?? 0) * 100}%
+                  Minimum {formatMoney(rates.minimum_charge, active.currency_code)}
                 </div>
               </div>
             ) : (

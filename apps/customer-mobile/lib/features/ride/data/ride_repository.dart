@@ -12,7 +12,6 @@ class QuoteSnapshot {
     required this.quoteId,
     required this.total,
     required this.subtotal,
-    required this.vat,
     required this.baseFee,
     required this.distanceFee,
     required this.timeFee,
@@ -31,7 +30,6 @@ class QuoteSnapshot {
   final String quoteId;
   final double total;
   final double subtotal;
-  final double vat;
   final double baseFee;
   final double distanceFee;
   final double timeFee;
@@ -40,11 +38,11 @@ class QuoteSnapshot {
   final String currencyCode;
   final DateTime? expiresAt;
 
-  /// Discount from the applied promo code, before VAT.
+  /// Discount from the applied promo code.
   final double promoDiscount;
   final String? promoCode;
 
-  /// Net extras, before multipliers and VAT.
+  /// Net extras, before multipliers.
   final double loadingCharge;
   final double unloadingCharge;
   final double equipmentCharge;
@@ -82,7 +80,6 @@ class CustomerJobSnapshot {
     this.acceptedAt,
     this.cancelledAt,
     this.cancellationReason,
-    this.cancellationFee,
     this.dispatchAttempts = 0,
     this.lastDispatchedAt,
     this.driverId,
@@ -128,7 +125,6 @@ class CustomerJobSnapshot {
   final DateTime? completedAt;
   final DateTime? cancelledAt;
   final String? cancellationReason;
-  final double? cancellationFee;
   final int dispatchAttempts;
   final DateTime? lastDispatchedAt;
   final String? driverId;
@@ -265,26 +261,11 @@ class DispatchResult {
   final Map<String, dynamic>? diagnostics;
 }
 
-/// What cancelling the move right now would cost, from the server's
-/// cancellation policy. Read-only.
+/// Whether the move can still be cancelled in the app. Read-only.
 class CancellationPreview {
-  const CancellationPreview({
-    required this.cancellable,
-    required this.fee,
-    required this.currencyCode,
-    this.freeUntil,
-    this.message,
-  });
+  const CancellationPreview({required this.cancellable});
 
   final bool cancellable;
-  final double fee;
-  final String currencyCode;
-
-  /// When the fee starts applying, if cancelling is still free.
-  final DateTime? freeUntil;
-
-  /// Why the move cannot be cancelled in the app, when [cancellable] is false.
-  final String? message;
 }
 
 class RideRepository {
@@ -385,7 +366,6 @@ class RideRepository {
       quoteId: quoteId,
       total: money(finalPart['total']),
       subtotal: money(finalPart['subtotal']),
-      vat: money(finalPart['vat']),
       baseFee: money(calculation['base_fare']),
       distanceFee: money(calculation['distance_charge']),
       timeFee: money(calculation['time_charge']),
@@ -707,13 +687,7 @@ class RideRepository {
       'job_cancellation_preview',
       params: <String, dynamic>{'p_job_id': jobId},
     );
-    return CancellationPreview(
-      cancellable: row['cancellable'] == true,
-      fee: (row['fee'] as num?)?.toDouble() ?? 0,
-      currencyCode: (row['currency_code'] as String?) ?? 'TZS',
-      freeUntil: DateTime.tryParse('${row['free_until'] ?? ''}'),
-      message: row['message'] as String?,
-    );
+    return CancellationPreview(cancellable: row['cancellable'] == true);
   }
 
   /// End of the driver's free waiting window at pickup, or null when the
@@ -847,7 +821,6 @@ class RideRepository {
       completedAt: DateTime.tryParse('${row['completed_at'] ?? ''}'),
       cancelledAt: DateTime.tryParse('${row['cancelled_at'] ?? ''}'),
       cancellationReason: row['cancellation_reason'] as String?,
-      cancellationFee: optionalMoney(row['cancellation_fee']),
       dispatchAttempts: (row['dispatch_attempts'] as num?)?.toInt() ?? 0,
       lastDispatchedAt: DateTime.tryParse('${row['last_dispatched_at'] ?? ''}'),
       driverId: row['driver_id'] as String?,

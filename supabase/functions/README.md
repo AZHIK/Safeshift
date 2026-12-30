@@ -1,6 +1,6 @@
 # Supabase Edge Functions
 
-Server-only Phase 7 functions. They run on Deno 2 and are deployed with the Supabase CLI. Flutter
+Server-only functions. They run on Deno 2 and are deployed with the Supabase CLI. Flutter
 apps must never hold provider credentials or call provider APIs directly.
 
 ## Rules
@@ -18,35 +18,45 @@ apps must never hold provider credentials or call provider APIs directly.
   `dead_letter_queue`.
 - Logs are structured JSON and redact phone numbers, emails, names, addresses, coordinates, tokens,
   and secret-shaped fields. Never log request bodies.
-- Money mutations go through the Phase 5 RPCs. Edge Functions only attach a pending provider
-  reference and reconcile terminal webhook status on refunds and payouts; they never write wallet or
-  ledger rows.
+- Money mutations go through the Phase 5 RPCs. Edge Functions never write wallet or ledger
+  rows. A request the gateway did not answer stays open; only a clear refusal ends it as failed.
 
 ## Function inventory
 
-| Function                       | Auth                  | Purpose                                             |
-| ------------------------------ | --------------------- | --------------------------------------------------- |
-| `health`                       | public                | Liveness and Vault/database readiness.              |
-| `auth-validate`                | JWT                   | Return role, country, and hydrated permissions.     |
-| `maps-distance`                | JWT                   | Google Routes API with a seven-day cache.           |
-| `maps-geocode`                 | JWT                   | Forward/reverse geocoding with a 30-day cache.      |
-| `maps-route`                   | JWT                   | Google Compute Routes geometry, distance, duration. |
-| `quote-calculate`              | JWT (customer)        | Phase 4 quote RPC.                                  |
-| `sms-send`                     | permission / internal | Meseji SMS.                                         |
-| `auth-sms-hook`                | Standard Webhooks sig | Supabase Auth Send SMS hook: OTPs via Meseji.       |
-| `email-send`                   | permission / internal | Brevo transactional email.                          |
-| `push-send`                    | permission / internal | FCM push to active devices.                         |
-| `notification-dispatch`        | permission            | Fan out template notifications.                     |
-| `payment-selcom-initiate`      | JWT (customer)        | Create and start a Selcom charge.                   |
-| `payment-selcom-webhook`       | signature             | Reconcile Selcom callbacks.                         |
-| `payment-flutterwave-initiate` | JWT (customer)        | Create and start a Flutterwave charge.              |
-| `payment-flutterwave-webhook`  | signature             | Reconcile Flutterwave callbacks.                    |
-| `payment-refund`               | permission            | Phase 5 refund RPC + provider refund.               |
-| `payout-execute`               | permission            | Phase 5 payout RPC + provider transfer.             |
-| `data-export`                  | JWT / permission      | ZIP export with signed URL.                         |
-| `scheduled-daily-metrics`      | cron secret           | Previous-day metric rollups.                        |
-| `scheduled-demand-capture`     | cron secret           | Pricing demand snapshot.                            |
-| `scheduled-retention`          | cron secret           | Retention, idempotency, export cleanup.             |
+| Function                      | Auth                  | Purpose                                             |
+| ----------------------------- | --------------------- | --------------------------------------------------- |
+| `health`                      | public                | Liveness and Vault/database readiness.              |
+| `auth-validate`               | JWT                   | Return role, country, and hydrated permissions.     |
+| `maps-distance`               | JWT                   | Google Routes API with a seven-day cache.           |
+| `maps-geocode`                | JWT                   | Forward/reverse geocoding with a 30-day cache.      |
+| `maps-route`                  | JWT                   | Google Compute Routes geometry, distance, duration. |
+| `quote-calculate`             | JWT (customer)        | Phase 4 quote RPC.                                  |
+| `sms-send`                    | permission / internal | Meseji SMS.                                         |
+| `auth-sms-hook`               | Standard Webhooks sig | Supabase Auth Send SMS hook: OTPs via Meseji.       |
+| `email-send`                  | permission / internal | Brevo transactional email.                          |
+| `push-send`                   | permission / internal | FCM push to active devices.                         |
+| `notification-dispatch`       | permission            | Fan out template notifications.                     |
+| `payment-initiate`            | JWT (customer)        | Send the mobile-money prompt for a job.             |
+| `payment-status`              | JWT (customer)        | Is the job paid; re-checks an open prompt.          |
+| `payment-webhook/snippe`      | signature             | Snippe reports payments, top-ups and payouts.       |
+| `wallet-topup-initiate`       | JWT                   | Load a driver or fleet wallet.                      |
+| `wallet-topup-status`         | JWT                   | How a top-up is going.                              |
+| `wallet-withdraw-initiate`    | JWT                   | Withdraw from a wallet to mobile money.             |
+| `wallet-withdraw-status`      | JWT                   | How a withdrawal is going.                          |
+| `payment-refund`              | permission            | Record a refund that staff send by hand.            |
+| `payout-execute`              | permission            | Send a staff payout.                                |
+| `promo-campaign-send`         | permission            | Announce a promotion to eligible customers.         |
+| `admin-otp`                   | JWT                   | Email or SMS code for console sign-in.              |
+| `admin-staff-create`          | permission            | Create a console account.                           |
+| `admin-fleet-create`          | permission            | Create a fleet and its owner.                       |
+| `fleet-driver-create`         | JWT (fleet owner)     | Add a driver to a fleet.                            |
+| `sos_alert`                   | JWT                   | Notify contacts and the safety team.                |
+| `create-trip-share-token`     | JWT (customer)        | Link to follow a trip.                              |
+| `data-export`                 | JWT / permission      | ZIP export with signed URL.                         |
+| `scheduled-daily-metrics`     | cron secret           | Previous-day metric rollups.                        |
+| `scheduled-demand-capture`    | cron secret           | Pricing demand snapshot.                            |
+| `scheduled-payment-reconcile` | cron secret           | Finish requests whose webhook was lost.             |
+| `scheduled-retention`         | cron secret           | Retention, idempotency, export cleanup.             |
 
 Each directory has a `README.md` with its request, response, auth, and secret contract. Handlers
 live in `handler.ts` and are exported without starting a server; `index.ts` only wires
@@ -60,7 +70,7 @@ live in `handler.ts` and are exported without starting a server; `index.ts` only
   request IDs, CORS, and structured request logs.
 - `_shared/db.ts`, `vault.ts` — service/user Supabase clients and Vault reads.
 - `_shared/idempotency.ts`, `retry.ts`, `dead_letter.ts` — retry and replay controls.
-- `_shared/providers/` — Selcom, Flutterwave, Meseji, Brevo, FCM, and Google Maps
+- `_shared/providers/` — Snippe, Meseji, Brevo, FCM, and Google Maps
   clients.
 - `_shared/notifications.ts`, `notification_request.ts` — template/preference lookup,
   `notification_log`, provider fallback, and token deactivation.
@@ -75,7 +85,7 @@ npx --yes supabase db reset
 npx --yes supabase functions serve --env-file supabase/functions/.env.local
 ```
 
-Copy `supabase/functions/.env.local.example` to `.env.local` and fill in local values. The filled
+Copy `supabase/functions/.env.local.example` to `.env.local` and fill in local values first. The filled
 file is gitignored and must never be committed. For Vault, copy
 `supabase/scripts/setup-vault-secrets.sh.example` and run it against the local database. The CLI
 also injects `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` while serving.
@@ -113,10 +123,18 @@ signatures, and missing cron secrets against a running local stack.
 ## Deployment
 
 - Deploy only after `pnpm db:verify` and the function gate are green.
-- Set provider secrets in Supabase Vault; do not bake them into function env vars in production.
+- Set provider secrets as function secrets (`supabase secrets set`) or in Supabase Vault; a function
+  secret wins.
 - Keep `verify_jwt = false` in `supabase/config.toml` and `_config.toml` only because each handler
   enforces its own gate. Removing an in-handler guard requires turning gateway JWT verification back
   on for that function.
-- Scheduled functions are invoked by the external scheduler with `X-Cron-Secret`. The Phase 6
-  database cron jobs remain unchanged.
-- Webhook URLs must be registered with Selcom and Flutterwave per environment.
+- `pg_cron` calls `scheduled-payment-reconcile` (every two minutes, when something is open) and
+  `scheduled-retention` (daily). Both need `safeshift_project_url` and `CRON_SECRET` in Vault, with
+  the same `CRON_SECRET` as the function secret; until then the database log shows a warning and
+  nothing is called. See `supabase/scripts/setup-vault-secrets.sh.example`.
+- The metrics and demand functions do the same work as database cron jobs, so no external scheduler
+  is needed.
+- Enter `https://<project-ref>.supabase.co/functions/v1/payment-webhook/snippe` as the webhook URL in
+  Snippe, per environment.
+- Functions deleted from this folder stay deployed until you remove them:
+  `supabase functions delete <name> --remote=<project-ref>`.

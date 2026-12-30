@@ -10,7 +10,7 @@ import { requireArea } from '@/lib/guard';
 import { tone } from '@/lib/money/money';
 import { createClient } from '@/lib/supabase/server';
 
-import { createPayoutBatchAction, resolveWithdrawalAction } from './actions';
+import { createPayoutBatchAction, resolvePayoutAction, resolveWithdrawalAction } from './actions';
 import { RecordActions } from '@/components/record-actions';
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +35,7 @@ type Attention = {
   status: string;
   hold_reason: string | null;
   failure_reason: string | null;
+  order_reference: string | null;
 };
 
 type Withdrawal = {
@@ -73,6 +74,11 @@ function lastWeek(): { from: string; to: string } {
   return { from: iso(start), to: iso(end) };
 }
 
+/** Payouts still processing since before this moment need a look. */
+function stuckBefore(): string {
+  return new Date(Date.now() - STUCK_AFTER_MS).toISOString();
+}
+
 export default async function PayoutsPage({
   searchParams,
 }: {
@@ -98,9 +104,9 @@ export default async function PayoutsPage({
     supabase
       .from('payouts')
       .select(
-        'id, batch_id, driver_id, net_amount, currency_code, status, hold_reason, failure_reason',
+        'id, batch_id, driver_id, net_amount, currency_code, status, hold_reason, failure_reason, order_reference',
       )
-      .in('status', ['on_hold', 'failed'])
+      .or(`status.in.(on_hold,failed),and(status.eq.processing,updated_at.lt.${stuckBefore()})`)
       .order('updated_at', { ascending: false })
       .limit(50),
     supabase.from('countries').select('id, name').eq('is_active', true).order('name'),
@@ -135,7 +141,10 @@ export default async function PayoutsPage({
             <div className="card">
               <div className="card-pad" style={{ paddingBottom: 0 }}>
                 <h2 className="card-title">Needs attention ({needs.length})</h2>
-                <p className="card-sub">Held or failed payouts. Drivers are waiting for these.</p>
+                <p className="card-sub">
+                  Held or failed payouts, and ones the gateway has not confirmed after 30 minutes.
+                  Drivers are waiting for these.
+                </p>
               </div>
               <DataTable
                 columns={['Status', 'Net', 'Why']}
@@ -145,22 +154,57 @@ export default async function PayoutsPage({
                   </span>,
                   formatMoney(p.net_amount, p.currency_code),
                   <span key="w" className="small">
-                    {p.hold_reason ?? p.failure_reason ?? '—'}
+                    {p.hold_reason ??
+                      p.failure_reason ??
+                      (p.status === 'processing' ? 'Not confirmed by the gateway' : '—')}
                   </span>,
                 ])}
-                actions={needs.map((p) => (
-                  <RecordActions
-                    key={p.id}
-                    table="payouts"
-                    id={p.id}
-                    viewHref={p.batch_id ? `/payouts/${p.batch_id}` : undefined}
-                    items={
-                      p.driver_id
-                        ? [{ kind: 'link', label: 'Open driver', href: `/drivers/${p.driver_id}` }]
-                        : []
-                    }
-                  />
-                ))}
+                actions={needs.map((p) =>
+                  p.status === 'processing' ? (
+                    <FormDialog
+                      key={p.id}
+                      description={`Check ${p.order_reference ?? 'this payout'} in the provider dashboard first. Marking a delivered payout as failed lets it be paid twice.`}
+                      title="Resolve payout"
+                      trigger="Resolve"
+                    >
+                      <form action={resolvePayoutAction} className="form">
+                        <input name="payout_id" type="hidden" value={p.id} />
+                        <label className="field">
+                          Did the money arrive?
+                          <select className="input" name="outcome" required>
+                            <option value="succeeded">Yes, delivered</option>
+                            <option value="failed">No, allow it to be sent again</option>
+                          </select>
+                        </label>
+                        <label className="field">
+                          Note
+                          <input className="input" name="note" maxLength={500} />
+                        </label>
+                        <button className="btn btn-primary" type="submit">
+                          Save
+                        </button>
+                      </form>
+                    </FormDialog>
+                  ) : (
+                    <RecordActions
+                      key={p.id}
+                      table="payouts"
+                      id={p.id}
+                      viewHref={p.batch_id ? `/payouts/${p.batch_id}` : undefined}
+                      items={
+                        p.driver_id
+                          ? [
+                              {
+                                kind: 'link',
+                                label: 'Open driver',
+                                href: `/drivers/${p.driver_id}`,
+                              },
+                            ]
+                          : []
+                      }
+                    />
+                  ),
+                )}
               />
             </div>
           ) : null}

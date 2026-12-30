@@ -61,11 +61,6 @@ export interface PaymentVerification {
   paid_at: string | null;
 }
 
-export interface RefundResult {
-  refund_reference: string;
-  status: 'pending' | 'succeeded' | 'failed';
-}
-
 export interface SmsResult {
   provider_message_id: string;
   status: 'sent' | 'queued' | 'failed';

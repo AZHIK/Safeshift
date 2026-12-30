@@ -275,7 +275,7 @@ export function PromoFormClient({
               value={show(form.min_purchase_amount)}
               onChange={(e) => set({ min_purchase_amount: parseNum(e.target.value) })}
             />
-            <span className="small muted">Fare before discount and VAT.</span>
+            <span className="small muted">Fare before the discount.</span>
           </label>
         </div>
       </section>

@@ -32,7 +32,7 @@ begin
     distance_km, estimated_duration_min, expires_at
   ) values (
     v_quote, v_request, (select id from public.pricing_plan_versions limit 1), 'TZS',
-    1000, 2000, 500, 3500, 630, 4130, '{}'::jsonb, 8, 20, now() + interval '15 minutes'
+    1000, 2000, 500, 3500, 0, 3500, '{}'::jsonb, 8, 20, now() + interval '15 minutes'
   );
   return v_quote;
 end $$;

@@ -653,12 +653,12 @@ insert into public.pricing_plan_base_rates (
   minimum_charge, loading_fee, unloading_fee, waiting_per_min_rate,
   waiting_free_minutes, multi_stop_fee, vat_rate
 ) values
-  ('32000000-0000-4000-8000-000000000001', 'TZS',  5000.00, 1200.00,  50.00,  8000.00, 2000.00, 2000.00, 100.00, 5,  3000.00, 0.1800),
-  ('32000000-0000-4000-8000-000000000002', 'TZS',  8000.00, 1500.00,  60.00, 12000.00, 2500.00, 2500.00, 120.00, 5,  3500.00, 0.1800),
-  ('32000000-0000-4000-8000-000000000003', 'TZS', 20000.00, 2500.00, 100.00, 30000.00, 5000.00, 5000.00, 200.00, 10, 6000.00, 0.1800),
-  ('32000000-0000-4000-8000-000000000004', 'TZS', 45000.00, 4000.00, 150.00, 60000.00, 8000.00, 8000.00, 300.00, 10, 10000.00, 0.1800),
-  ('32000000-0000-4000-8000-000000000005', 'TZS', 35000.00, 3200.00, 130.00, 45000.00, 6000.00, 6000.00, 250.00, 10, 8000.00, 0.1800),
-  ('32000000-0000-4000-8000-000000000006', 'TZS', 40000.00, 3500.00, 140.00, 50000.00, 7000.00, 7000.00, 280.00, 10, 9000.00, 0.1800) on conflict do nothing;
+  ('32000000-0000-4000-8000-000000000001', 'TZS',  5000.00, 1200.00,  50.00,  8000.00, 2000.00, 2000.00, 100.00, 5,  3000.00, 0),
+  ('32000000-0000-4000-8000-000000000002', 'TZS',  8000.00, 1500.00,  60.00, 12000.00, 2500.00, 2500.00, 120.00, 5,  3500.00, 0),
+  ('32000000-0000-4000-8000-000000000003', 'TZS', 20000.00, 2500.00, 100.00, 30000.00, 5000.00, 5000.00, 200.00, 10, 6000.00, 0),
+  ('32000000-0000-4000-8000-000000000004', 'TZS', 45000.00, 4000.00, 150.00, 60000.00, 8000.00, 8000.00, 300.00, 10, 10000.00, 0),
+  ('32000000-0000-4000-8000-000000000005', 'TZS', 35000.00, 3200.00, 130.00, 45000.00, 6000.00, 6000.00, 250.00, 10, 8000.00, 0),
+  ('32000000-0000-4000-8000-000000000006', 'TZS', 40000.00, 3500.00, 140.00, 50000.00, 7000.00, 7000.00, 280.00, 10, 9000.00, 0) on conflict do nothing;
 
 -- Distance tiering demonstration on the van plan.
 ;
@@ -760,35 +760,6 @@ cross join (values
 
 -- ---------------------------------------------------------------------------
 
--- 1. Cancellation policies (country-scoped, one per cancelling role).
--- ---------------------------------------------------------------------------
-;
-
--- ---------------------------------------------------------------------------
-
--- 1. Cancellation policies (country-scoped, one per cancelling role).
--- ---------------------------------------------------------------------------
-insert into public.cancellation_policies (
-  id, country_id, name, description, applies_to_role,
-  free_cancellation_window_minutes, fee_type, fee_value, currency_code,
-  fee_tiers, is_active, created_at, updated_at
-) values
-  (
-    '4a000000-0000-4000-8000-000000000001',
-    '33333333-0000-4000-8000-000000000001',
-    'Tanzania customer cancellation',
-    'Customers cancel free up to 10 minutes before pickup, then pay 20% of the quote.',
-    'customer', 10, 'percentage_of_quote', 20.0000, 'TZS', null, true,
-    now() - interval '30 days', now() - interval '30 days'
-  ),
-  (
-    '4a000000-0000-4000-8000-000000000002',
-    '33333333-0000-4000-8000-000000000001',
-    'Tanzania driver cancellation',
-    'Drivers cancel free up to 5 minutes before pickup, then pay a TZS 5,000 fee.',
-    'driver', 5, 'flat', 5000.0000, 'TZS', null, true,
-    now() - interval '30 days', now() - interval '30 days'
-  ) on conflict do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 2. Rating categories. applies_to_role is the rater role.
@@ -847,22 +818,6 @@ insert into public.payment_providers (
   supports_refunds, supports_partial_refunds, supports_payouts, config, is_active, is_default
 ) values
   (
-    '5b000000-0000-4000-8000-000000000001',
-    '33333333-0000-4000-8000-000000000001',
-    'selcom', 'Selcom', 'mobile_money_aggregator',
-    'selcom_webhook_secret', true, true, true,
-    '{"settlement":"T+1","methods":["mpesa","tigopesa","airtelmoney","halopesa"]}'::jsonb,
-    true, false
-  ),
-  (
-    '5b000000-0000-4000-8000-000000000002',
-    '33333333-0000-4000-8000-000000000001',
-    'flutterwave', 'Flutterwave', 'card_processor',
-    'flutterwave_webhook_secret', true, true, false,
-    '{"settlement":"T+2","methods":["card"]}'::jsonb,
-    true, false
-  ),
-  (
     '5b000000-0000-4000-8000-000000000003',
     '33333333-0000-4000-8000-000000000001',
     'snippe', 'Snippe', 'mobile_money_aggregator',
@@ -873,32 +828,6 @@ insert into public.payment_providers (
 
 -- ---------------------------------------------------------------------------
 
--- 3. Tax rates: 18% VAT on customer charges, 5% withholding on payouts.
--- ---------------------------------------------------------------------------
-;
-
--- ---------------------------------------------------------------------------
-
--- 3. Tax rates: 18% VAT on customer charges, 5% withholding on payouts.
--- ---------------------------------------------------------------------------
-insert into public.tax_rates (
-  id, country_id, tax_type, name, rate, applies_to,
-  effective_from, is_active, notes
-) values
-  (
-    '5d000000-0000-4000-8000-000000000001',
-    '33333333-0000-4000-8000-000000000001',
-    'vat', 'Tanzania VAT', 0.1800, 'customer_charge',
-    now() - interval '30 days', true,
-    'VAT on the gross customer fare, already included in persisted quote totals.'
-  ),
-  (
-    '5d000000-0000-4000-8000-000000000002',
-    '33333333-0000-4000-8000-000000000001',
-    'withholding', 'Withholding on Transport Services', 0.0500, 'driver_payout',
-    now() - interval '30 days', true,
-    'Withholding tax applied to the driver net earning and recorded separately.'
-  ) on conflict do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 4. Commission rules.

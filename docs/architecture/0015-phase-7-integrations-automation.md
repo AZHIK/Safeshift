@@ -1,5 +1,8 @@
 # Phase 7 — Integrations and Automation
 
+> **Superseded in part:** Snippe is now the only payment gateway and other gateways'
+> code is gone. For current behaviour see `supabase/functions/README.md`.
+
 - **Status:** Accepted for implementation
 - **Date:** 2026-10-28
 - **Deciders:** Engineering

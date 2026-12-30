@@ -20,7 +20,6 @@ export type BaseRates = {
   waiting_free_minutes: number;
   multi_stop_fee: number;
   /** Fraction, e.g. 0.18 for 18 %. */
-  vat_rate: number;
 };
 
 export type DistanceTier = { min_km: number; max_km: number | null; per_km_rate: number };
@@ -73,7 +72,6 @@ export const EMPTY_BASE_RATES: BaseRates = {
   waiting_per_min_rate: 0,
   waiting_free_minutes: 5,
   multi_stop_fee: 0,
-  vat_rate: 0.18,
 };
 
 export const DEFAULT_TIMEZONE = 'Africa/Dar_es_Salaam';
@@ -116,7 +114,6 @@ export function draftFromVersion(version: Row): PricingDraft {
       waiting_per_min_rate: num(rates.waiting_per_min_rate),
       waiting_free_minutes: num(rates.waiting_free_minutes, 5),
       multi_stop_fee: num(rates.multi_stop_fee),
-      vat_rate: num(rates.vat_rate, 0.18),
     },
     distance_tiers: [...rows('pricing_distance_tiers')].sort(byOrder).map((t) => ({
       min_km: num(t.min_km),
@@ -260,9 +257,6 @@ export function validateDraft(draft: PricingDraft): DraftIssue[] {
       section: 'Base rates',
       message: 'Free waiting minutes must be a whole number, 0 or more.',
     });
-  }
-  if (!isFiniteNumber(r.vat_rate) || r.vat_rate < 0 || r.vat_rate > 1) {
-    issues.push({ section: 'Base rates', message: 'VAT must be between 0 % and 100 %.' });
   }
 
   checkRanges(

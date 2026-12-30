@@ -68,13 +68,11 @@ class RideState {
     this.destinationAddress,
     this.quoteTotal,
     this.quoteSubtotal,
-    this.quoteVat,
     this.deliveryOtp,
     this.errorMessage,
     this.routeError,
     this.acceptedAt,
     this.cancellationReason,
-    this.cancellationFee,
     this.dispatchAttempts = 0,
     this.driverLocationFresh = false,
     this.driverLocationUpdatedAt,
@@ -153,7 +151,6 @@ class RideState {
   final String? destinationAddress;
   final double? quoteTotal;
   final double? quoteSubtotal;
-  final double? quoteVat;
   final String? deliveryOtp;
   final String? errorMessage;
 
@@ -162,7 +159,6 @@ class RideState {
 
   final DateTime? acceptedAt;
   final String? cancellationReason;
-  final double? cancellationFee;
   final int dispatchAttempts;
 
   /// Whether the driver's last GPS fix is recent enough to trust.
@@ -302,13 +298,11 @@ class RideState {
     String? destinationAddress,
     double? quoteTotal,
     double? quoteSubtotal,
-    double? quoteVat,
     String? deliveryOtp,
     String? errorMessage,
     String? routeError,
     DateTime? acceptedAt,
     String? cancellationReason,
-    double? cancellationFee,
     int? dispatchAttempts,
     bool? driverLocationFresh,
     DateTime? driverLocationUpdatedAt,
@@ -393,7 +387,6 @@ class RideState {
           : (destinationAddress ?? this.destinationAddress),
       quoteTotal: clearQuote ? null : (quoteTotal ?? this.quoteTotal),
       quoteSubtotal: clearQuote ? null : (quoteSubtotal ?? this.quoteSubtotal),
-      quoteVat: clearQuote ? null : (quoteVat ?? this.quoteVat),
       deliveryOtp: clearOtp ? null : (deliveryOtp ?? this.deliveryOtp),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       routeError: clearRouteError ? null : (routeError ?? this.routeError),
@@ -401,9 +394,6 @@ class RideState {
       cancellationReason: clearJob
           ? null
           : (cancellationReason ?? this.cancellationReason),
-      cancellationFee: clearJob
-          ? null
-          : (cancellationFee ?? this.cancellationFee),
       dispatchAttempts: clearJob
           ? 0
           : (dispatchAttempts ?? this.dispatchAttempts),
@@ -1190,7 +1180,6 @@ class RideNotifier extends Notifier<RideState> {
         quoteId: quote.quoteId,
         quoteTotal: quote.total,
         quoteSubtotal: quote.subtotal,
-        quoteVat: quote.vat,
         distanceKm: quote.distanceKm,
         durationMin: quote.durationMin,
         isQuoting: false,
@@ -1536,8 +1525,7 @@ class RideNotifier extends Notifier<RideState> {
   /// Cancels the unmatched job and books the same move with [vehicle].
   ///
   /// The job is tied to a quote for one vehicle class, so switching means a
-  /// new quote and a new job. Nobody accepted the old job, so the server
-  /// charges no cancellation fee.
+  /// new quote and a new job.
   Future<void> switchVehicleAndRedispatch(VehicleTypeOption vehicle) async {
     if (state.isSubmitting) return;
     final jobId = state.jobId;
@@ -2032,7 +2020,6 @@ class RideNotifier extends Notifier<RideState> {
         stage: RideStage.confirm,
         jobStatus: status,
         cancellationReason: job.cancellationReason,
-        cancellationFee: job.cancellationFee,
         errorMessage: _cancelledMessage(job.cancellationReason),
         clearDriver: true,
       );

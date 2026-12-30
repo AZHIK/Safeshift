@@ -3,9 +3,9 @@
 -- Local/service-role execution only.
 --
 -- Demonstrates the money layer:
---   2 payment providers, 3 saved methods, 2 tax rates, 3 commission rules
+--   2 payment providers, 3 saved methods, 3 commission rules
 --   2 charge payments + 1 refund payment, 1 succeeded refund
---   5 wallets (3 customers, 1 driver, 1 platform) with 10 ledger entries
+--   5 wallets (3 customers, 1 driver, 1 platform) with 7 ledger entries
 --   1 commission-ledger row, 1 draft payout batch, 1 pending payout/item
 --   1 draft business invoice with 3 lines, 1 fleet billing accrual
 --
@@ -25,22 +25,6 @@ insert into public.payment_providers (
   supports_refunds, supports_partial_refunds, supports_payouts, config, is_active, is_default
 ) values
   (
-    '5b000000-0000-4000-8000-000000000001',
-    '33333333-0000-4000-8000-000000000001',
-    'selcom', 'Selcom', 'mobile_money_aggregator',
-    'selcom_webhook_secret', true, true, true,
-    '{"settlement":"T+1","methods":["mpesa","tigopesa","airtelmoney","halopesa"]}'::jsonb,
-    true, false
-  ),
-  (
-    '5b000000-0000-4000-8000-000000000002',
-    '33333333-0000-4000-8000-000000000001',
-    'flutterwave', 'Flutterwave', 'card_processor',
-    'flutterwave_webhook_secret', true, true, false,
-    '{"settlement":"T+2","methods":["card"]}'::jsonb,
-    true, false
-  ),
-  (
     '5b000000-0000-4000-8000-000000000003',
     '33333333-0000-4000-8000-000000000001',
     'snippe', 'Snippe', 'mobile_money_aggregator',
@@ -59,7 +43,7 @@ insert into public.payment_methods (
   (
     '5c000000-0000-4000-8000-000000000001',
     'c0000000-0000-4000-8000-000000000001',
-    '5b000000-0000-4000-8000-000000000001',
+    '5b000000-0000-4000-8000-000000000003',
     'mpesa', 'M-Pesa ••• 4567', 'tok_mpesa_c1', 'cust_c1',
     true, true, now() - interval '3 days',
     '{"network":"Vodacom"}'::jsonb
@@ -67,7 +51,7 @@ insert into public.payment_methods (
   (
     '5c000000-0000-4000-8000-000000000002',
     'c0000000-0000-4000-8000-000000000002',
-    '5b000000-0000-4000-8000-000000000001',
+    '5b000000-0000-4000-8000-000000000003',
     'airtelmoney', 'Airtel Money ••• 8899', 'tok_airtel_c2', 'cust_c2',
     true, true, now() - interval '2 hours',
     '{"network":"Airtel"}'::jsonb
@@ -75,32 +59,10 @@ insert into public.payment_methods (
   (
     '5c000000-0000-4000-8000-000000000003',
     'd0000000-0000-4000-8000-000000000001',
-    '5b000000-0000-4000-8000-000000000001',
+    '5b000000-0000-4000-8000-000000000003',
     'mpesa', 'Driver payout M-Pesa ••• 1122', 'tok_payout_d1', 'driver_d1',
     true, true, now() - interval '3 days',
     '{"purpose":"payout"}'::jsonb
-  );
-
--- ---------------------------------------------------------------------------
--- 3. Tax rates: 18% VAT on customer charges, 5% withholding on payouts.
--- ---------------------------------------------------------------------------
-insert into public.tax_rates (
-  id, country_id, tax_type, name, rate, applies_to,
-  effective_from, is_active, notes
-) values
-  (
-    '5d000000-0000-4000-8000-000000000001',
-    '33333333-0000-4000-8000-000000000001',
-    'vat', 'Tanzania VAT', 0.1800, 'customer_charge',
-    now() - interval '30 days', true,
-    'VAT on the gross customer fare, already included in persisted quote totals.'
-  ),
-  (
-    '5d000000-0000-4000-8000-000000000002',
-    '33333333-0000-4000-8000-000000000001',
-    'withholding', 'Withholding on Transport Services', 0.0500, 'driver_payout',
-    now() - interval '30 days', true,
-    'Withholding tax applied to the driver net earning and recorded separately.'
   );
 
 -- ---------------------------------------------------------------------------
@@ -157,7 +119,7 @@ insert into public.payments (
     '4f000000-0000-4000-8000-000000000001',
     'c0000000-0000-4000-8000-000000000001',
     '5c000000-0000-4000-8000-000000000001',
-    '5b000000-0000-4000-8000-000000000001',
+    '5b000000-0000-4000-8000-000000000003',
     (select total from public.quotes where id = '4e000000-0000-4000-8000-000000000001'),
     'TZS', 'seed-charge-j1', 'succeeded', 'charge', null,
     now() - interval '3 days' + interval '55 minutes',
@@ -169,7 +131,7 @@ insert into public.payments (
     '4f000000-0000-4000-8000-000000000002',
     'c0000000-0000-4000-8000-000000000002',
     '5c000000-0000-4000-8000-000000000002',
-    '5b000000-0000-4000-8000-000000000001',
+    '5b000000-0000-4000-8000-000000000003',
     (select total from public.quotes where id = '4e000000-0000-4000-8000-000000000002'),
     'TZS', 'seed-charge-j2', 'pending', 'charge', null,
     null,
@@ -181,7 +143,7 @@ insert into public.payments (
     '4f000000-0000-4000-8000-000000000003',
     'c0000000-0000-4000-8000-000000000002',
     '5c000000-0000-4000-8000-000000000002',
-    '5b000000-0000-4000-8000-000000000001',
+    '5b000000-0000-4000-8000-000000000003',
     5000.00, 'TZS', 'seed-refund-j3', 'succeeded', 'refund',
     '5f000000-0000-4000-8000-000000000001',
     now() - interval '10 minutes',
@@ -220,10 +182,8 @@ insert into public.wallets (id, profile_id, currency_code) values
 do $$
 declare
   v_total1   numeric(14,2) := (select total from public.quotes where id = '4e000000-0000-4000-8000-000000000001');
-  v_total2   numeric(14,2) := (select total from public.quotes where id = '4e000000-0000-4000-8000-000000000002');
   v_comm     numeric(14,2) := round((select total from public.quotes where id = '4e000000-0000-4000-8000-000000000001') * 0.1200, 2);
   v_net      numeric(14,2);
-  v_wh       numeric(14,2);
   v_pay_net  numeric(14,2);
   v_calc_at  timestamptz := now() - interval '3 days' + interval '55 minutes';
   v_week     timestamptz := date_trunc('week', now());
@@ -232,8 +192,7 @@ declare
   v_payout   uuid := '64000000-0000-4000-8000-000000000001';
 begin
   v_net := round(v_total1 - v_comm, 2);
-  v_wh := round(v_net * 0.0500, 2);
-  v_pay_net := round(v_net - v_wh, 2);
+  v_pay_net := v_net;
 
   insert into public.commission_ledger (
     id, job_id, driver_id, rule_id, commission_amount, commission_rate,
@@ -244,7 +203,7 @@ begin
     '4f000000-0000-4000-8000-000000000001',
     'd0000000-0000-4000-8000-000000000001',
     '5e000000-0000-4000-8000-000000000001',
-    v_comm, 0.1200, 'TZS', v_total1, v_net, v_wh, false, v_calc_at, v_calc_at
+    v_comm, 0.1200, 'TZS', v_total1, v_net, 0, false, v_calc_at, v_calc_at
   );
 
   insert into public.wallet_transactions (
@@ -259,20 +218,11 @@ begin
      'topup', null, 'Seed customer 3 top-up', now() - interval '5 days'),
     ('61000000-0000-4000-8000-000000000005', 'topup', 100000.00, 'TZS', 0,
      'topup', null, 'Seed platform float', now() - interval '5 days'),
-    ('61000000-0000-4000-8000-000000000001', 'payment', -v_total1, 'TZS', 0,
-     'job', '4f000000-0000-4000-8000-000000000001', 'Payment for completed job J1',
-     now() - interval '3 days' + interval '55 minutes'),
-    ('61000000-0000-4000-8000-000000000002', 'payment', -v_total2, 'TZS', 0,
-     'job', '4f000000-0000-4000-8000-000000000002', 'Payment hold for in-transit job J2',
-     now() - interval '2 hours'),
     ('61000000-0000-4000-8000-000000000004', 'driver_earning', v_net, 'TZS', 0,
      'job', '4f000000-0000-4000-8000-000000000001', 'Driver earning for completed job J1',
      now() - interval '3 days' + interval '55 minutes'),
     ('61000000-0000-4000-8000-000000000005', 'commission_deduction', v_comm, 'TZS', 0,
      'job', '4f000000-0000-4000-8000-000000000001', 'Platform commission for J1',
-     now() - interval '3 days' + interval '55 minutes'),
-    ('61000000-0000-4000-8000-000000000005', 'withholding_tax', v_wh, 'TZS', 0,
-     'job', '4f000000-0000-4000-8000-000000000001', 'Withholding tax recorded for J1',
      now() - interval '3 days' + interval '55 minutes'),
     ('61000000-0000-4000-8000-000000000002', 'refund', 5000.00, 'TZS', 0,
      'payment', '5f000000-0000-4000-8000-000000000003', 'Goodwill refund for cancelled job J3',
@@ -298,8 +248,8 @@ begin
   ) values (
     v_payout, v_batch, 'd0000000-0000-4000-8000-000000000001',
     v_week, v_week + interval '7 days', v_pay_net, 'TZS',
-    v_total1, v_comm, v_wh, v_pay_net,
-    '5b000000-0000-4000-8000-000000000001',
+    v_total1, v_comm, 0, v_pay_net,
+    '5b000000-0000-4000-8000-000000000003',
     '5c000000-0000-4000-8000-000000000003',
     'pending', now() - interval '1 hour'
   );
@@ -325,7 +275,7 @@ insert into public.invoices (
   'b0000000-0000-4000-8000-000000000001',
   'INV-2026-0001', 'TZS',
   now() - interval '30 days', now(),
-  100000.00, 18000.00, 118000.00, 0.00,
+  100000.00, 0.00, 100000.00, 0.00,
   'draft', now(), now() + interval '30 days',
   'Seed draft invoice for Kilimanjaro Fresh Produce.'
 );

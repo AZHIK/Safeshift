@@ -1,55 +1,60 @@
-# Payment-provider activation
+# Switching Snippe on
 
-SafeShift routes customer collections through exactly one **default** provider
-per country. More than one provider may be configured and technically active,
-but the mobile apps never choose a gateway and customers never see its name.
+Snippe is the only payment gateway. It collects mobile money from customers,
+loads wallets, and sends withdrawals and payouts. The apps never name it. It has
+no refund API, so staff send refunds by hand. A database constraint stops any
+other provider being switched on, because the functions cannot talk to one.
 
-For Tanzania, the local and staging fixture deliberately uses **Snippe** as
-the default. This is a commercial routing choice, not evidence that Snippe has
-approved SafeShift's merchant account. Obtain written settlement, refund and
-support terms before making that same choice in production. Selcom and
-ClickPesa remain non-default options; ClickPesa's current adapter intentionally
-exposes no refund API.
+## Before real money
 
-## Do not activate a provider until all of these are true
+1. The SafeShift merchant account is approved, and its settlement account, fees,
+   limits, refund procedure and support contacts are written down.
+2. Success, refusal, timeout, repeated webhook, late webhook, wrong amount,
+   withdrawal and payout have each been tried on staging.
+3. Finance owns a daily comparison of Snippe's statement with `payments`,
+   `wallet_topups`, `wallet_withdrawals`, `payouts` and `refunds`.
 
-1. A legal SafeShift merchant account is approved and its settlement account,
-   fees, payout limits, callback signing, refund process and support escalation
-   contacts are documented.
-2. The provider's sandbox or controlled production environment passes success,
-   rejection, timeout, duplicate webhook, delayed webhook, incorrect amount,
-   collection retry, payout, and reconciliation tests.
-3. The required secrets are present in Supabase Vault or the Function secret
-   store. For ClickPesa these are `CLICKPESA_CLIENT_ID`, `CLICKPESA_API_KEY`
-   and `CLICKPESA_CHECKSUM_KEY`; do not put them in a Flutter build or Git.
-4. `payment-webhook/clickpesa` is configured at the provider and a valid signed
-   webhook reaches the intended environment. Test the checksum rejection path
-   before accepting money.
-5. Finance owns a daily reconciliation of provider settlement, `payments`,
-   `wallet_topups`, refunds, payout batches and unresolved webhooks.
+## Steps
 
-## Controlled activation
+1. Apply the migrations and deploy the functions together: the payout functions
+   call database functions added in migration 0229.
+2. Set the function secrets:
 
-1. Deploy `payment-initiate`, `payment-webhook`, `wallet-topup-initiate`,
-   `wallet-topup-status`, `payout-execute`, and `payment-refund` to staging.
-2. Load the provider secrets into staging, register its staging callback, and
-   execute the complete payment test matrix.
-3. In production, create or update the Snippe provider row with the real
-   secret reference. Set it active and default only after the checklist passes.
-   The database permits one `is_default` provider per country.
-4. Keep a second provider configured but not default. Promote it only through
-   an incident/change record after its own callbacks and reconciliation pass.
-5. Monitor `payment_webhooks`, `dead_letter_queue`, failed/pending payments,
-   payout failures and provider response latency. Revert by removing the
-   default/active provider from routing; do not change application code during
-   a provider incident.
+   ```bash
+   npx --yes supabase secrets set --remote=<project-ref> \
+     SNIPPE_API_KEY=<key> SNIPPE_WEBHOOK_SECRET=<secret> CRON_SECRET=<long-random-value>
+   ```
+
+3. Put the project URL and the **same** `CRON_SECRET` in Vault, so the database can
+   start the automatic recheck. Copy `supabase/scripts/setup-vault-secrets.sh.example`
+   as its header explains and run it with `DB_URL` set to this project.
+4. In Snippe, enter the webhook URL
+   `https://<project-ref>.supabase.co/functions/v1/payment-webhook/snippe`.
+5. In the console, open **Payments → Payment providers** and turn Snippe on.
+6. Pay one small job, load one wallet, withdraw once, and pay one payout. Each must
+   finish without staff help.
+7. Remove the functions of retired gateways if this project ever had them:
+
+   ```bash
+   for name in payment-selcom-initiate payment-selcom-webhook \
+     payment-flutterwave-initiate payment-flutterwave-webhook; do
+     npx --yes supabase functions delete "$name" --remote=<project-ref>
+   done
+   ```
+
+## Every day
+
+- **Payments → Needs attention:** customers charged twice, and Snippe events that
+  could not be applied.
+- **Payouts → Needs attention:** payouts Snippe has not confirmed after 30 minutes,
+  and withdrawals waiting for staff. Look the reference up in Snippe before
+  answering: calling a delivered payout failed lets it be paid twice.
+- **Refunds:** open the payment, issue the refund, send the money, then mark it as
+  paid with the transfer reference.
+- To stop taking mobile money during an incident, turn Snippe off. Cash still works.
 
 ## Policy
 
-- At launch, SafeShift supports a fixed quoted amount and payment after
-  delivery: cash or a mobile-money prompt.
-- Cash is recorded by the assigned driver only after collection; customers
-  cannot mark a cash fare paid.
-- Do not enable card payments, automatic fare adjustments, tips, multiple
-  customer-visible gateways, or a provider fallback retry until reconciliation
-  and customer-support procedures have been proven in staging.
+- The fare is the fixed quoted amount, paid after delivery in cash or by mobile
+  money.
+- The assigned driver records cash after collecting it; customers cannot.

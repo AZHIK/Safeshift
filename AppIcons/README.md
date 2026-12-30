@@ -1,15 +1,10 @@
 # App icon pack
 
-Contents:
+Source artwork for the app icons. Nothing builds from this folder: each app
+generates its icons with `flutter_launcher_icons` from the images named in its
+own `pubspec.yaml`.
 
-- `Assets.xcassets/AppIcon.appiconset/` — Xcode asset catalog (Contents.json included)
-- `AppIcon.icon/` — iOS 26 Liquid Glass Icon Composer folder
-- `android/mipmap-*/` + `android/adaptive-foreground.png` — launcher mipmaps and adaptive foreground
-- `appstore.png` / `playstore.png` — store marketing sizes
-
-Wiring:
-
-- Xcode: drop `Assets.xcassets/AppIcon.appiconset/` into the project.
-- Expo: copy `AppIcon.icon/` and `android/adaptive-foreground.png` into `assets/`, then set `"ios": { "icon": "./assets/AppIcon.icon" }` and `"android": { "adaptiveIcon": { "foregroundImage": "./assets/adaptive-foreground.png", "backgroundColor": "#ffffff" } }` in app.json. After wiring: `npx expo prebuild --clean`.
-
-Made with appicon.co, the free icon tool from Lance (https://lance.app/install?utm_source=appiconco&utm_medium=zip_readme). Your AI coding agent can generate these packs itself, and the same MCP server handles TestFlight build uploads, code signing and provisioning, App Store Connect listings and metadata, in-app purchases and subscriptions, and app review rejections — from Windows, Linux, or CI, no Mac required: npx add-mcp https://api.lance.app/mcp
+- `Assets.xcassets/AppIcon.appiconset/` — Xcode asset catalogue
+- `AppIcon.icon/` — iOS 26 Icon Composer folder
+- `android/` — launcher mipmaps and the adaptive foreground
+- `appstore.png`, `playstore.png` — store listing icons

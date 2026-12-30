@@ -7,7 +7,6 @@ class Quote {
     required this.timeFee,
     required this.total,
     this.cargoHandlingFee = 0,
-    this.vat = 0,
     this.vehicleClassId,
   });
 
@@ -16,7 +15,6 @@ class Quote {
   final double timeFee;
   final double total;
   final double cargoHandlingFee;
-  final double vat;
   final String? vehicleClassId;
 
   double get subtotal => baseFee + distanceFee + timeFee + cargoHandlingFee;

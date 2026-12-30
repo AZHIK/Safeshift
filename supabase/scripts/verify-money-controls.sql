@@ -25,9 +25,19 @@ begin
   where status = 'completed' and driver_id is not null and final_amount > 0
     and not exists (select 1 from public.commission_ledger l where l.job_id = jobs.id)
   limit 1;
-  select id into v_provider from public.payment_providers where code = 'selcom';
+  -- A freshly seeded database has none, so finish the job that is under way.
+  if v_job.id is null then
+    update public.jobs set status = 'completed', completed_at = now(), payment_method = 'mpesa',
+                           final_amount = coalesce(final_amount, 50000)
+     where id = (select c.id from public.jobs c
+                  where c.driver_id is not null and c.status between 'accepted' and 'delivered'
+                    and not exists (select 1 from public.commission_ledger l where l.job_id = c.id)
+                  limit 1)
+    returning * into v_job;
+  end if;
+  select id into v_provider from public.payment_providers where code = 'snippe';
   if v_admin is null or v_job.id is null or v_provider is null then
-    raise exception 'FIXTURE: need a super_admin, an uncommissioned completed job and the selcom provider';
+    raise exception 'FIXTURE: need a super_admin, an uncommissioned completed job and the snippe provider';
   end if;
 
   perform public.calculate_and_record_commission(v_job.id);

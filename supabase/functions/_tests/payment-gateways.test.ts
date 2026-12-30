@@ -1,21 +1,9 @@
 // deno-lint-ignore-file require-await
-import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1.0.14';
+import { assert, assertEquals } from 'jsr:@std/assert@1.0.14';
 import { createHandler } from '../_shared/handler.ts';
 import { hmacSha256Hex } from '../_shared/providers/base.ts';
-import {
-  canonicalize,
-  ClickPesaClient,
-  clickPesaChecksum,
-  clickPesaPhone,
-  resetClickPesaTokenCache,
-} from '../_shared/providers/clickpesa.ts';
 import { SnippeClient, snippePhone } from '../_shared/providers/snippe.ts';
-import {
-  ClickPesaGateway,
-  orderReference,
-  type PaymentGateway,
-  SnippeGateway,
-} from '../_shared/payment_gateways.ts';
+import { orderReference, type PaymentGateway, SnippeGateway } from '../_shared/payment_gateways.ts';
 import { gatewayCodeFrom, handle as webhookHandle } from '../payment-webhook/handler.ts';
 import { rawRequest } from './fixtures.ts';
 import { createSupabaseMock } from './mocks.ts';
@@ -46,135 +34,8 @@ Deno.test('orderReference is alphanumeric, 20 characters, and stable for an id',
 });
 
 Deno.test('phone numbers are sent as 255XXXXXXXXX', () => {
-  assertEquals(clickPesaPhone('+255 712 345 678'), '255712345678');
-  assertEquals(clickPesaPhone('0712345678'), '255712345678');
-  assertEquals(snippePhone('+255712345678'), '255712345678');
-});
-
-// ---------------------------------------------------------------------------
-// ClickPesa
-// ---------------------------------------------------------------------------
-Deno.test('ClickPesa checksum signs canonical JSON without checksum fields', async () => {
-  const payload = {
-    b: { z: 1, a: [2, { y: 1, x: 2 }] },
-    a: 'x',
-    checksum: 'old',
-    checksumMethod: 'm',
-  };
-  assertEquals(
-    JSON.stringify(canonicalize({ b: { z: 1, a: [2, { y: 1, x: 2 }] }, a: 'x' })),
-    '{"a":"x","b":{"a":[2,{"x":2,"y":1}],"z":1}}',
-  );
-  assertEquals(
-    await clickPesaChecksum(payload, 'key'),
-    await hmacSha256Hex('{"a":"x","b":{"a":[2,{"x":2,"y":1}],"z":1}}', 'key'),
-  );
-});
-
-Deno.test('ClickPesa mints one token, reuses it, and sends a checksummed USSD push', async () => {
-  resetClickPesaTokenCache();
-  const calls: Array<{ url: string; init: RequestInit }> = [];
-  const client = new ClickPesaClient({
-    clientId: 'client-1',
-    apiKey: 'api-1',
-    checksumKey: 'sum-key',
-    baseUrl: 'https://cp.test/third-parties',
-    sleep: noSleep,
-    fetchImpl: recordingFetch(
-      [
-        { body: { success: true, token: 'Bearer jwt-1' } },
-        {
-          body: { id: 'TX1', status: 'PROCESSING', orderReference: 'PYABC123', channel: 'M-PESA' },
-        },
-        { body: { id: 'TX2', status: 'PROCESSING', orderReference: 'PYABC124' } },
-      ],
-      calls,
-    ),
-  });
-
-  const gateway = new ClickPesaGateway(client);
-  const first = await gateway.collect({
-    amount: 15000,
-    currency: 'TZS',
-    phone: '+255712345678',
-    orderReference: 'PYABC123',
-    description: 'x',
-    customer: { name: null, email: null },
-  });
-  await client.initiateUssdPush({
-    amount: 1,
-    currency: 'TZS',
-    phone: '0712345678',
-    orderReference: 'PYABC124',
-  });
-
-  assertEquals(first, { provider_reference: 'PYABC123', status: 'pending', redirect_url: null });
-  assertEquals(calls.length, 3, 'token minted once');
-  assertEquals(calls[0].url, 'https://cp.test/third-parties/generate-token');
-  assertEquals((calls[0].init.headers as Record<string, string>)['client-id'], 'client-1');
-  assertEquals((calls[1].init.headers as Record<string, string>).authorization, 'Bearer jwt-1');
-
-  const sent = JSON.parse(String(calls[1].init.body));
-  assertEquals(sent.amount, '15000');
-  assertEquals(sent.phoneNumber, '255712345678');
-  assertEquals(sent.checksum, await clickPesaChecksum(sent, 'sum-key'));
-});
-
-Deno.test('ClickPesa refuses references it would reject', async () => {
-  resetClickPesaTokenCache();
-  const client = new ClickPesaClient({
-    clientId: 'c',
-    apiKey: 'k',
-    fetchImpl: recordingFetch([{ body: {} }], []),
-  });
-  await assertRejects(() =>
-    client.initiateUssdPush({
-      amount: 1,
-      currency: 'TZS',
-      phone: '255712345678',
-      orderReference: 'safeshift:abc',
-    }),
-  );
-});
-
-Deno.test('ClickPesa webhook checksum is verified and parsed', async () => {
-  const client = new ClickPesaClient({ clientId: 'c', apiKey: 'k', checksumKey: 'sum-key' });
-  const gateway = new ClickPesaGateway(client);
-  const data = {
-    id: 'TX9',
-    status: 'SUCCESS',
-    orderReference: 'TU0123456789ABCDEF01',
-    collectedAmount: '20000',
-    collectedCurrency: 'TZS',
-  };
-  const payload: Record<string, unknown> = { event: 'PAYMENT RECEIVED', data };
-  payload.checksum = await clickPesaChecksum(payload, 'sum-key');
-
-  assert(await gateway.verifyWebhook(new Headers(), '', payload));
-  assert(
-    !(await gateway.verifyWebhook(new Headers(), '', {
-      ...payload,
-      data: { ...data, collectedAmount: '1' },
-    })),
-  );
-
-  const event = gateway.parseWebhook(payload);
-  assertEquals(event.kind, 'payment');
-  assertEquals(event.status, 'succeeded');
-  assertEquals(event.orderReference, 'TU0123456789ABCDEF01');
-  assertEquals(event.amount, 20000);
-  assertEquals(event.eventId, 'PAYMENT RECEIVED:TX9');
-});
-
-Deno.test('ClickPesa webhook without a checksum key is refused', async () => {
-  const gateway = new ClickPesaGateway(new ClickPesaClient({ clientId: 'c', apiKey: 'k' }));
-  assert(
-    !(await gateway.verifyWebhook(new Headers(), '', {
-      event: 'PAYMENT RECEIVED',
-      checksum: 'x',
-      data: {},
-    })),
-  );
+  assertEquals(snippePhone('+255 712 345 678'), '255712345678');
+  assertEquals(snippePhone('0712345678'), '255712345678');
 });
 
 // ---------------------------------------------------------------------------
@@ -268,8 +129,8 @@ Deno.test('Snippe webhook signature covers timestamp and raw body, and expires',
 // ---------------------------------------------------------------------------
 Deno.test('payment-webhook reads the gateway code from the path or query', () => {
   assertEquals(
-    gatewayCodeFrom(new Request('http://x/functions/v1/payment-webhook/clickpesa')),
-    'clickpesa',
+    gatewayCodeFrom(new Request('http://x/functions/v1/payment-webhook/snippe')),
+    'snippe',
   );
   assertEquals(gatewayCodeFrom(new Request('http://x/payment-webhook?provider=Snippe')), 'snippe');
 });
@@ -407,10 +268,10 @@ Deno.test('payment-webhook stops at a duplicate delivery', async () => {
   assertEquals(rpcCalls.length, 0);
 });
 
-Deno.test('payment-webhook refuses an unknown provider', async () => {
+Deno.test('payment-webhook refuses a gateway that is not Snippe', async () => {
   const handler = createHandler('payment-webhook', (req, ctx) =>
     webhookHandle(req, ctx, { service: webhookService([]) }),
   );
-  const response = await handler(rawRequest('http://x/functions/v1/payment-webhook/paypal', '{}'));
+  const response = await handler(rawRequest('http://x/functions/v1/payment-webhook/selcom', '{}'));
   assertEquals(response.status, 422);
 });

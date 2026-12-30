@@ -3,7 +3,7 @@
 -- Local/service-role execution only.
 --
 -- Demonstrates the operational core:
---   2 cancellation policies, 5 rating categories, 1 dispatch rule
+--   5 rating categories, 1 dispatch rule
 --   3 quote requests (2 accepted, 1 abandoned), 2 persisted quotes
 --   3 jobs (completed, in transit, cancelled) with stops/items/evidence
 --   matching attempts, offers, acceptance stats, 4 ratings, 1 open dispute
@@ -17,31 +17,6 @@
 set search_path = public, extensions;
 
 begin;
-
--- ---------------------------------------------------------------------------
--- 1. Cancellation policies (country-scoped, one per cancelling role).
--- ---------------------------------------------------------------------------
-insert into public.cancellation_policies (
-  id, country_id, name, description, applies_to_role,
-  free_cancellation_window_minutes, fee_type, fee_value, currency_code,
-  fee_tiers, is_active, created_at, updated_at
-) values
-  (
-    '4a000000-0000-4000-8000-000000000001',
-    '33333333-0000-4000-8000-000000000001',
-    'Tanzania customer cancellation',
-    'Customers cancel free up to 10 minutes before pickup, then pay 20% of the quote.',
-    'customer', 10, 'percentage_of_quote', 20.0000, 'TZS', null, true,
-    now() - interval '30 days', now() - interval '30 days'
-  ),
-  (
-    '4a000000-0000-4000-8000-000000000002',
-    '33333333-0000-4000-8000-000000000001',
-    'Tanzania driver cancellation',
-    'Drivers cancel free up to 5 minutes before pickup, then pay a TZS 5,000 fee.',
-    'driver', 5, 'flat', 5000.0000, 'TZS', null, true,
-    now() - interval '30 days', now() - interval '30 days'
-  );
 
 -- ---------------------------------------------------------------------------
 -- 2. Rating categories. applies_to_role is the rater role.
@@ -303,7 +278,7 @@ end $$;
 insert into public.jobs (
   id, quote_id, city_id, customer_id, driver_id, vehicle_id, status,
   scheduled_at, accepted_at, started_at, completed_at, cancelled_at,
-  payment_status, payment_method, cancellation_policy_applied, cancellation_fee,
+  payment_status, payment_method,
   distance_km, actual_duration_min, actual_distance_km, notes, created_at, updated_at
 ) values
   (
@@ -319,7 +294,7 @@ insert into public.jobs (
     now() - interval '3 days' + interval '10 minutes',
     now() - interval '3 days' + interval '55 minutes',
     null,
-    'paid', 'mpesa', null, 0,
+    'paid', 'mpesa',
     8.5, 45, 9.1,
     'Delivered and signed for at Mlimani City.',
     now() - interval '3 days 5 minutes', now() - interval '3 days' + interval '55 minutes'
@@ -336,7 +311,7 @@ insert into public.jobs (
     now() - interval '2 hours' + interval '5 minutes',
     now() - interval '2 hours' + interval '10 minutes',
     null, null,
-    'paid', 'cash', null, 0,
+    'paid', 'cash',
     12.0, null, null,
     'Medium-truck move to Mbezi Beach; driver en route.',
     now() - interval '2 hours 5 minutes', now() - interval '2 hours' + interval '10 minutes'
@@ -350,8 +325,7 @@ insert into public.jobs (
     now() + interval '5 minutes',
     null, null, null,
     now() - interval '10 minutes',
-    'pending', null, 'Tanzania customer cancellation',
-    (select round(total * 0.20, 2) from public.quotes where id = '4e000000-0000-4000-8000-000000000002'),
+    'pending', null,
     12.0, null, null,
     'Customer cancelled before dispatch.',
     now() - interval '30 minutes', now() - interval '10 minutes'
@@ -486,16 +460,14 @@ values
 -- 10. Cancellation record for the third job.
 -- ---------------------------------------------------------------------------
 insert into public.job_cancellations (
-  id, job_id, cancelled_by, canceller_role, reason, cancellation_policy_id,
-  fee_applied, refund_amount, currency_code, refund_status, notes, created_at
+  id, job_id, cancelled_by, canceller_role, reason,
+  refund_amount, currency_code, refund_status, notes, created_at
 ) values (
   '5d000000-0000-4000-8000-000000000001',
   '4f000000-0000-4000-8000-000000000003',
   'c0000000-0000-4000-8000-000000000002',
   'customer',
   'Customer cancelled before dispatch.',
-  '4a000000-0000-4000-8000-000000000001',
-  (select round(total * 0.20, 2) from public.quotes where id = '4e000000-0000-4000-8000-000000000002'),
   0, 'TZS', 'not_applicable',
   'No payment had been captured; refund handled by Phase 5 when applicable.',
   now() - interval '10 minutes'

@@ -44,7 +44,6 @@ describe('draftFromVersion', () => {
           per_km_rate: '500',
           per_min_rate: '40',
           loading_fee: '1500',
-          vat_rate: '0.1800',
           waiting_free_minutes: 10,
         },
       ],
@@ -68,7 +67,6 @@ describe('draftFromVersion', () => {
     expect(result.base_rates).toMatchObject({
       base_fare: 2000,
       loading_fee: 1500,
-      vat_rate: 0.18,
       waiting_free_minutes: 10,
     });
     expect(result.distance_tiers).toEqual([
@@ -87,7 +85,6 @@ describe('draftFromVersion', () => {
 
   it('falls back to defaults when a version has no rows yet', () => {
     const result = draftFromVersion({});
-    expect(result.base_rates.vat_rate).toBe(0.18);
     expect(result.base_rates.waiting_free_minutes).toBe(5);
     expect(result.distance_tiers).toEqual([]);
   });
@@ -124,12 +121,6 @@ describe('validateDraft', () => {
     const d = draft();
     d.base_rates.per_km_rate = Number.NaN;
     expect(messages(d)).toContain('Base rates: Enter the per-km rate.');
-  });
-
-  it('rejects VAT outside 0–100 %', () => {
-    const d = draft();
-    d.base_rates.vat_rate = 1.5;
-    expect(messages(d)).toContain('Base rates: VAT must be between 0 % and 100 %.');
   });
 
   it('detects overlapping tiers, including an open-ended tier followed by another', () => {

@@ -801,10 +801,10 @@ begin
   select id into v_cargo from public.cargo_types where code = 'appliances';
 
   v_q := public.quote_preview(
-    v_version, 15, 20, 1000, null, v_cargo, null, null, '2026-10-05 08:00:00+03'
+    v_version, 18, 20, 1000, null, v_cargo, null, null, '2026-10-05 08:00:00+03'
   );
 
-  select public.regulated_max_fare(regulated_tariff_id, 15, 1000)
+  select public.regulated_max_fare(regulated_tariff_id, 18, 1000)
     into v_cap
   from public.pricing_plan_versions where id = v_version;
 

@@ -61,7 +61,6 @@ const countryRow = {
   default_timezone: 'Africa/Dar_es_Salaam',
   default_language_id: LANGUAGE_ID,
   regulatory_framework: 'NTSA',
-  tax_registration_required: true,
   is_active: true,
   launched_at: '2026-01-15T00:00:00+00:00',
 };
@@ -76,7 +75,6 @@ const validValues = {
   phone_code: '+255',
   default_timezone: 'Africa/Dar_es_Salaam',
   regulatory_framework: 'NTSA',
-  tax_registration_required: true,
   launched_at: '2026-01-15',
   is_active: true,
 };
@@ -127,7 +125,6 @@ describe('country server actions', () => {
       default_currency_id: CURRENCY_ID,
       default_language_id: LANGUAGE_ID,
       regulatory_framework: 'NTSA',
-      tax_registration_required: true,
       is_active: true,
     });
 

@@ -20,17 +20,12 @@ Deno.test('idempotency keys are scoped and stored with the response', async () =
   });
   const store = new SupabaseIdempotencyStore(client);
 
-  const cached = await store.get('key-1', 'payment-selcom-initiate');
+  const cached = await store.get('key-1', 'payment-initiate');
   assertEquals(cached, { response: { payment_id: 'existing-payment' } });
 
-  await store.put(
-    'key-1',
-    'payment-selcom-initiate',
-    { payment_id: 'new-payment' },
-    'request-hash',
-  );
+  await store.put('key-1', 'payment-initiate', { payment_id: 'new-payment' }, 'request-hash');
   assertEquals(captured.value?.key, 'key-1');
-  assertEquals(captured.value?.scope, 'payment-selcom-initiate');
+  assertEquals(captured.value?.scope, 'payment-initiate');
   assertEquals(captured.value?.request_hash, 'request-hash');
   assertEquals(captured.value?.response, { payment_id: 'new-payment' });
 });

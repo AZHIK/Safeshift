@@ -1502,8 +1502,8 @@ extension on _SearchingViewState {
         ),
         content: Text(
           tr(
-            'We will cancel the ${current?.name ?? 'current'} request at no charge and look for a ${vehicle.name} instead. The price will be recalculated for the new vehicle.',
-            'Tutaghairi ombi la ${current?.name ?? 'sasa'} bila malipo na kutafuta ${vehicle.name} badala yake. Bei itakokotolewa upya kwa gari jipya.',
+            'We will cancel the ${current?.name ?? 'current'} request and look for a ${vehicle.name} instead. The price will be recalculated for the new vehicle.',
+            'Tutaghairi ombi la ${current?.name ?? 'sasa'} na kutafuta ${vehicle.name} badala yake. Bei itakokotolewa upya kwa gari jipya.',
           ),
         ),
         actions: [
@@ -2040,16 +2040,17 @@ class _TrackingView extends ConsumerWidget {
   }
 }
 
-/// Statuses in which the customer can still cancel from the app: the goods
-/// have not been loaded yet.
+/// Statuses in which the customer can still cancel from the app: the driver
+/// has not set off for the destination yet.
 const _cancellableStatuses = <String?>{
   'accepted',
   'heading_to_pickup',
   'arrived',
   'cargo_verified',
+  'loading',
 };
 
-/// Shows what cancelling costs before the customer commits.
+/// Asks the customer to confirm, if the move can still be cancelled.
 Future<void> _confirmCancelMove(BuildContext context, WidgetRef ref) async {
   final notifier = ref.read(rideProvider.notifier);
   final messenger = ScaffoldMessenger.of(context);
@@ -2061,8 +2062,8 @@ Future<void> _confirmCancelMove(BuildContext context, WidgetRef ref) async {
       SnackBar(
         content: Text(
           tr(
-            'Could not check the cancellation fee. Try again.',
-            'Imeshindikana kuangalia ada ya kughairi. Jaribu tena.',
+            'Could not check this move. Try again.',
+            'Imeshindikana kuangalia safari hii. Jaribu tena.',
           ),
         ),
       ),
@@ -2074,37 +2075,19 @@ Future<void> _confirmCancelMove(BuildContext context, WidgetRef ref) async {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          preview.message ??
-              tr(
-                'This move can no longer be cancelled in the app.',
-                'Safari hii haiwezi tena kughairiwa kwenye programu.',
-              ),
+          tr(
+            'This move can no longer be cancelled. Contact support if you need help.',
+            'Safari hii haiwezi tena kughairiwa. Wasiliana na huduma kwa wateja ukihitaji msaada.',
+          ),
         ),
       ),
     );
     return;
   }
-  final fee = preview.fee.round();
-  final freeUntil = preview.freeUntil?.toLocal();
-  final body = fee > 0
-      ? tr(
-          'Your driver is already assigned, so a cancellation fee of ${preview.currencyCode} ${_tzs.format(fee)} applies.',
-          'Dereva wako ameshapangiwa, kwa hiyo ada ya kughairi ya ${preview.currencyCode} ${_tzs.format(fee)} itatozwa.',
-        )
-      : freeUntil != null
-      ? tr(
-          'You can cancel for free until ${DateFormat('h:mm a').format(freeUntil)}.',
-          'Unaweza kughairi bure hadi ${DateFormat('h:mm a').format(freeUntil)}.',
-        )
-      : tr(
-          'You can cancel this move for free.',
-          'Unaweza kughairi safari hii bure.',
-        );
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(tr('Cancel this move?', 'Ghairi safari hii?')),
-      content: Text(body),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -2115,11 +2098,7 @@ Future<void> _confirmCancelMove(BuildContext context, WidgetRef ref) async {
             backgroundColor: Theme.of(dialogContext).colorScheme.error,
           ),
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text(
-            fee > 0
-                ? tr('Cancel and pay fee', 'Ghairi na ulipe ada')
-                : tr('Cancel move', 'Ghairi safari'),
-          ),
+          child: Text(tr('Cancel move', 'Ghairi safari')),
         ),
       ],
     ),

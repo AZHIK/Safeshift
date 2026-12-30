@@ -1,74 +1,11 @@
 import { ProviderUnavailableError } from './errors.ts';
 import { readOptionalSecret, readSecret } from './vault.ts';
-import { SelcomClient } from './providers/selcom.ts';
-import { FlutterwaveClient } from './providers/flutterwave.ts';
-import { ClickPesaClient } from './providers/clickpesa.ts';
 import { SnippeClient } from './providers/snippe.ts';
 import { MesejiClient } from './providers/meseji.ts';
 import { BrevoClient } from './providers/brevo.ts';
 import { FcmClient, parseServiceAccount } from './providers/fcm.ts';
 import { GoogleMapsClient } from './providers/google_maps.ts';
 import type { FetchLike } from './providers/base.ts';
-
-export async function selcomClient(
-  requestId?: string,
-  fetchImpl?: FetchLike,
-): Promise<SelcomClient> {
-  const apiKey = await readOptionalSecret('SELCOM_API_KEY');
-  const apiSecret = await readOptionalSecret('SELCOM_API_SECRET');
-  if (!apiKey || !apiSecret) {
-    throw new ProviderUnavailableError('selcom', 'Selcom credentials are not configured');
-  }
-  return new SelcomClient({
-    apiKey,
-    apiSecret,
-    vendorId: (await readOptionalSecret('SELCOM_VENDOR_ID')) ?? undefined,
-    webhookSecret: (await readOptionalSecret('SELCOM_WEBHOOK_SECRET')) ?? undefined,
-    baseUrl: Deno.env.get('SELCOM_BASE_URL') ?? undefined,
-    requestId,
-    fetchImpl,
-  });
-}
-
-export async function flutterwaveClient(
-  requestId?: string,
-  fetchImpl?: FetchLike,
-): Promise<FlutterwaveClient> {
-  const secretKey = await readOptionalSecret('FLUTTERWAVE_SECRET_KEY');
-  if (!secretKey) {
-    throw new ProviderUnavailableError('flutterwave', 'Flutterwave credentials are not configured');
-  }
-  return new FlutterwaveClient({
-    secretKey,
-    secretHash:
-      (await readOptionalSecret('FLUTTERWAVE_WEBHOOK_SECRET')) ??
-      (await readOptionalSecret('FLUTTERWAVE_SECRET_HASH')) ??
-      undefined,
-    baseUrl: Deno.env.get('FLUTTERWAVE_BASE_URL') ?? undefined,
-    redirectUrl: Deno.env.get('FLUTTERWAVE_REDIRECT_URL') ?? undefined,
-    requestId,
-    fetchImpl,
-  });
-}
-
-export async function clickPesaClient(
-  requestId?: string,
-  fetchImpl?: FetchLike,
-): Promise<ClickPesaClient> {
-  const clientId = await readOptionalSecret('CLICKPESA_CLIENT_ID');
-  const apiKey = await readOptionalSecret('CLICKPESA_API_KEY');
-  if (!clientId || !apiKey) {
-    throw new ProviderUnavailableError('clickpesa', 'ClickPesa credentials are not configured');
-  }
-  return new ClickPesaClient({
-    clientId,
-    apiKey,
-    checksumKey: (await readOptionalSecret('CLICKPESA_CHECKSUM_KEY')) ?? undefined,
-    baseUrl: Deno.env.get('CLICKPESA_BASE_URL') ?? undefined,
-    requestId,
-    fetchImpl,
-  });
-}
 
 export async function snippeClient(
   requestId?: string,

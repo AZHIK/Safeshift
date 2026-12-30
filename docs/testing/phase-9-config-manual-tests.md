@@ -35,21 +35,21 @@ database.
 
 ## 1. Access control
 
-| #    | Check                                                                                        | Expected                                                                                                                                                            | Result |
-| ---- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 1.1  | Sign in as `super_admin` and open `/settings/configuration/vehicle-types`                    | The page renders with a table and a **New vehicle type** button                                                                                                     | ☐      |
-| 1.2  | As `super_admin`, open the sidebar                                                           | A **Configuration** section lists all twenty-one pages across the eight groups                                                                                      | ☐      |
-| 1.3  | As `super_admin`, open every one of the twenty-one pages                                     | All twenty-one render without an error                                                                                                                              | ☐      |
-| 1.4  | Sign in as `operations_admin` and open `/settings/configuration/vehicle-types`               | The page renders                                                                                                                                                    | ☐      |
-| 1.5  | As `operations_admin`, list the sidebar Configuration entries                                | Countries, Vehicles, Cargo, Verification, Platform (dispatch rules and cancellation policies). **No** Communication, **no** Support & Safety, **no** Administration | ☐      |
-| 1.6  | As `operations_admin`, open `/settings/configuration/notification-templates` directly by URL | Redirected to the dashboard with "You do not have permission to manage this configuration."                                                                         | ☐      |
-| 1.7  | Sign in as `support_agent` and open `/settings/configuration/support-categories`             | The page renders                                                                                                                                                    | ☐      |
-| 1.8  | As `support_agent`, list the sidebar Configuration entries                                   | Only **Support Categories**                                                                                                                                         | ☐      |
-| 1.9  | As `support_agent`, open `/settings/configuration/cargo-types` directly by URL               | Redirected to the dashboard                                                                                                                                         | ☐      |
-| 1.10 | Sign in as `analyst`                                                                         | The sidebar has **no** Configuration section at all                                                                                                                 | ☐      |
-| 1.11 | As `analyst`, open `/settings/configuration/vehicle-types` directly by URL                   | Redirected to the dashboard                                                                                                                                         | ☐      |
-| 1.12 | Sign in with a customer account (no admin role)                                              | Redirected to the login page; no configuration page is reachable                                                                                                    | ☐      |
-| 1.13 | As `super_admin`, open `/settings/configuration/permissions-catalog`                         | The page renders with the warning banner "Changes to role permissions affect all users with that role immediately."                                                 | ☐      |
+| #    | Check                                                                                        | Expected                                                                                                                                  | Result |
+| ---- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 1.1  | Sign in as `super_admin` and open `/settings/configuration/vehicle-types`                    | The page renders with a table and a **New vehicle type** button                                                                           | ☐      |
+| 1.2  | As `super_admin`, open the sidebar                                                           | A **Configuration** section lists the configuration pages by group                                                                        | ☐      |
+| 1.3  | As `super_admin`, open every configuration page                                              | All render without an error                                                                                                               | ☐      |
+| 1.4  | Sign in as `operations_admin` and open `/settings/configuration/vehicle-types`               | The page renders                                                                                                                          | ☐      |
+| 1.5  | As `operations_admin`, list the sidebar Configuration entries                                | Countries, Vehicles, Cargo, Verification, Platform (dispatch rules). **No** Communication, **no** Support & Safety, **no** Administration | ☐      |
+| 1.6  | As `operations_admin`, open `/settings/configuration/notification-templates` directly by URL | Redirected to the dashboard with "You do not have permission to manage this configuration."                                               | ☐      |
+| 1.7  | Sign in as `support_agent` and open `/settings/configuration/support-categories`             | The page renders                                                                                                                          | ☐      |
+| 1.8  | As `support_agent`, list the sidebar Configuration entries                                   | Only **Support Categories**                                                                                                               | ☐      |
+| 1.9  | As `support_agent`, open `/settings/configuration/cargo-types` directly by URL               | Redirected to the dashboard                                                                                                               | ☐      |
+| 1.10 | Sign in as `analyst`                                                                         | The sidebar has **no** Configuration section at all                                                                                       | ☐      |
+| 1.11 | As `analyst`, open `/settings/configuration/vehicle-types` directly by URL                   | Redirected to the dashboard                                                                                                               | ☐      |
+| 1.12 | Sign in with a customer account (no admin role)                                              | Redirected to the login page; no configuration page is reachable                                                                          | ☐      |
+| 1.13 | As `super_admin`, open `/settings/configuration/permissions-catalog`                         | The page renders with the warning banner "Changes to role permissions affect all users with that role immediately."                       | ☐      |
 
 ## 2. Reading the list
 
@@ -86,11 +86,9 @@ database.
 | 4.1 | Click **Edit** on a vehicle type                                                   | The dialog opens with the row's values already filled in                                        | ☐      |
 | 4.2 | Change the name and save                                                           | The list shows the new name and a success notice appears                                        | ☐      |
 | 4.3 | Open the **Audit** drawer of that row                                              | The change is listed with the timestamp, the actor, the action, the old value and the new value | ☐      |
-| 4.4 | On **Cancellation Policies**, change the fee type to **Tiered**                    | The **Fee tiers** field appears; the free window and the fee value fields stay                  | ☐      |
-| 4.5 | On **Cancellation Policies**, use the **Fee calculator** panel                     | Entering minutes before pickup and a quote amount shows the fee that would be charged and why   | ☐      |
-| 4.6 | On **Dispatch Rules**, use the **Resolution preview** panel                        | It names the rule that would apply for the chosen country, city and vehicle type                | ☐      |
-| 4.7 | On **Cargo Restrictions**, set the restriction type to **Cannot be combined with** | The **Restricted with cargo type** field appears                                                | ☐      |
-| 4.8 | On **Cargo Restrictions**, set the restriction type to **Requires a certificate**  | The **Restricted with cargo type** field disappears                                             | ☐      |
+| 4.4 | On **Dispatch Rules**, use the **Resolution preview** panel                        | It names the rule that would apply for the chosen country, city and vehicle type                | ☐      |
+| 4.5 | On **Cargo Restrictions**, set the restriction type to **Cannot be combined with** | The **Restricted with cargo type** field appears                                                | ☐      |
+| 4.6 | On **Cargo Restrictions**, set the restriction type to **Requires a certificate**  | The **Restricted with cargo type** field disappears                                             | ☐      |
 
 ## 5. Deactivating
 
